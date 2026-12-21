@@ -132,11 +132,17 @@ let items = ls.get('copc_items', []).filter(i => !/^EX-\d{4}$/.test(i.codigo)); 
 let settings = { ...D.DEFAULT_SETTINGS, ...ls.get('copc_settings', {}) };
 let quote = ls.get('copc_quote', { client:'', discount:0, shipping:0, payment:'' });
 
+const MODEL_STOP = new Set(['camera','cameras','cam','bullet','dome','speed','intelbras','cftv','hd','full','ip','analogica','multi','hdcvi','hdtvi','ahd','de','da','do','das','dos','para','com','sem','em','no','na','por','branca','branco','preta','preto','cinza','cor','un','und','pc','p','c','s','interno','externo','interna','externa','gravador','digital','video','fonte','chaveada','cabo','conector','switch','roteador','nobreak','central','alarme','sensor','fechadura','porteiro','videoporteiro','interfone','controlador','acesso','modulo','kit']);
+function modelTokens(str){
+  return norm(str).split(/[^a-z0-9]+/).filter((t) => t && !MODEL_STOP.has(t));
+}
 function buildAutoLinks(){
   autoLink = new Map();
   if(!peList.length || !cat.size) return;
   const byWord = new Map();
+  const byExactModel = new Map();
   const catWords = new Map();
+  const catModelWords = new Map();
   cat.forEach((c, id)=>{
     if(!c || !(c.p > 0)) return;
     const w = new Set(norm(c.n).split(/[^a-z0-9]+/).filter(Boolean));
@@ -147,30 +153,58 @@ function buildAutoLinks(){
       if(!arr){ arr = []; byWord.set(tok, arr); }
       arr.push(id);
     });
+    const mt = modelTokens(c.n);
+    if(mt.length >= 2 && mt.some(t=>/\d/.test(t))){
+      catModelWords.set(id, new Set(mt));
+      const key = [...new Set(mt)].sort().join(' ');
+      let arr = byExactModel.get(key);
+      if(!arr){ arr = []; byExactModel.set(key, arr); }
+      arr.push(id);
+    }
   });
   for(const p of peList){
     const cur = b2b.get(p.codigo);
     if(cur && cur.p > 0) continue;
+    // 1) Código exato da Tabela PE no nome do produto B2B
     const byCodHits = byWord.get(norm(p.codigo));
     if(byCodHits && byCodHits.length === 1){ autoLink.set(p.codigo, byCodHits[0]); continue; }
-    const toks = norm(p.resumo).split(/[^a-z0-9]+/).filter(Boolean);
-    if(toks.length < 2 || !toks.some(t=>/\d/.test(t))) continue;
+    // 2) Modelo puro exato (ex.: "VHL 1220 B G2" == "CAMERA BULLET - VHL 1220 B G2")
+    const mt = modelTokens(p.resumo);
+    if(mt.length < 2 || !mt.some(t=>/\d/.test(t))) continue;
+    const exactKey = [...new Set(mt)].sort().join(' ');
+    const exactHits = byExactModel.get(exactKey);
+    if(exactHits && exactHits.length === 1){ autoLink.set(p.codigo, exactHits[0]); continue; }
+    // 3) Todos os tokens do modelo da PE contidos em 1 único produto B2B (ou vice-versa)
     let smallest = null;
-    for(const t of toks){
+    for(const t of mt){
       const arr = byWord.get(t);
       if(!arr){ smallest = null; break; }
       if(!smallest || arr.length < smallest.length) smallest = arr;
     }
-    if(!smallest) continue;
-    let matchedId = '';
-    for(const id of smallest){
-      const w = catWords.get(id);
-      if(toks.every(t=>w.has(t))){
-        if(matchedId){ matchedId = ''; break; } // ambíguo: deixa aparecer separado
-        matchedId = id;
+    if(smallest){
+      let matchedId = '';
+      for(const id of smallest){
+        const w = catWords.get(id);
+        if(mt.every(t=>w.has(t))){
+          if(matchedId){ matchedId = ''; break; }
+          matchedId = id;
+        }
+      }
+      if(matchedId){ autoLink.set(p.codigo, matchedId); continue; }
+    }
+    // 4) Fallback: modelo do B2B contido por inteiro no resumo+descricao da PE (ex.: PE tem "3,6mm" extra)
+    const peFullSet = new Set(modelTokens(p.resumo + ' ' + p.descricao));
+    let subMatch = '';
+    for(const [id, mw] of catModelWords.entries()){
+      if(mw.size < 2) continue;
+      let allIn = true;
+      for(const t of mw){ if(!peFullSet.has(t)){ allIn = false; break; } }
+      if(allIn){
+        if(subMatch){ subMatch = ''; break; }
+        subMatch = id;
       }
     }
-    if(matchedId) autoLink.set(p.codigo, matchedId);
+    if(subMatch) autoLink.set(p.codigo, subMatch);
   }
 }
 function catProducts(){ const linked=new Set(); b2b.forEach(d=>{ if(d&&d.i) linked.add(String(d.i)); }); autoLink.forEach(id=>linked.add(String(id)));
@@ -233,9 +267,13 @@ function search(){
       : rule.canPP ? `<button type="button" class="kgm-pe-mini-btn m-add-pp" data-add="${esc(a.codigo)}" data-tier="pp">⚡ ${lp?`Lançar ${lp.qty} · PP`:'Orç. PP'}</button>` : '';
     const b2bBtn = b2bOf(a.codigo) ? `<button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button>` : '';
     const extraActs = (ppBtn || b2bBtn) ? `<div class="kgm-pe-actions${ppBtn && b2bBtn ? ' is-pair' : ''}">${ppBtn}${b2bBtn}</div>` : '';
+    const ruleHint = rule.canPPPlus ? `Piso liberado: PP+0,01 (${brl(rule.ppPlus)})`
+      : rule.canPP ? `Liberado trabalhar com PP (${brl(a.pp)})`
+      : rule.hasRule ? `Somente PSD ou PSCF pela regra`
+      : `Reimporte a Tabela PE (.xlsx) p/ ver regra PP+0,01`;
     return `<div class="kgm-pe-strip">
       <div class="kgm-pe-head"><strong>📊 Tabela Intelbras PE · ${esc(a.codigo)}</strong>${rulePill}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
-      <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.qm?`<div class="kgm-hint-xs">Qtd. múltipla: ${esc(String(a.qm).replace(/[.,]0+$/,''))}</div>`:''}</div></div>
+      <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}<div class="kgm-hint-xs">${esc(ruleHint)}${a.qm?` · Qtd. múltipla: ${esc(String(a.qm).replace(/[.,]0+$/,''))}`:''}</div></div></div>
       <div class="kgm-pe-price-grid">
         <div class="kgm-pe-cell${rule.canPPPlus||rule.canPP?' m-cell-pp-ok':(rule.hasRule?' m-cell-locked':'')}"><span>${rule.canPPPlus?'⚡ PP+0,01':'PP'}</span><strong class="is-pp">${rule.canPPPlus?brl(rule.ppPlus):(a.pp>0?brl(a.pp):'—')}</strong></div>
         <div class="kgm-pe-cell"><span>PSD</span><strong class="is-psd">${a.psd>0?brl(a.psd):'—'}</strong></div>
