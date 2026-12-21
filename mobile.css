@@ -130,3 +130,8 @@ body.m-lp-open { overflow: hidden; }
 .m-lp-clear { align-self: center; }
 .m-share-acts { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
 .m-share-acts [hidden] { display: none; }
+
+/* 🛒 Catálogo do B2B (itens fora da Tabela PE) */
+.m-cat-strip { border-color: rgba(56, 189, 248, .35); }
+.m-cat-strip .kgm-pe-head strong { color: #38bdf8; }
+.m-cat-new { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: rgba(250, 204, 21, .15); color: #facc15; margin-left: 6px; }
