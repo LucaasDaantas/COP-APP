@@ -650,6 +650,18 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
 
 /* ---------- início ---------- */
 (async()=>{
+  const splashT0 = Date.now();
+  const splashEl = $('m-splash');
+  let splashClosed = false;
+  const closeSplash = () => {
+    if(splashClosed || !splashEl) return;
+    splashClosed = true;
+    splashEl.classList.add('hide');
+    setTimeout(() => splashEl.remove(), 500);
+  };
+  if(splashEl) splashEl.addEventListener('click', closeSplash);
+  setTimeout(closeSplash, 3200); // garantia máxima para nunca travar
+
   renderQuote(); search();
   await openDB();
   try{ if(db){ const r=db.transaction('fotos').objectStore('fotos').openCursor(); await new Promise(res=>{ r.onsuccess=()=>{ const c=r.result; if(c){ fotos.set(c.key,c.value); c.continue(); } else res(); }; r.onerror=res; }); } }catch(e){}
@@ -660,5 +672,10 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
   const list=await idbGet('kv','pe'), m=await idbGet('kv','meta');
   if(list&&list.length&&m) setData(list,m); else { renderQuote(); search(); }
   renderCloud(); cloudPull(false);
+
+  const spSt = $('m-splash-status');
+  if(spSt) spSt.textContent = 'Pronto para cotar!';
+  const waitMs = Math.max(250, 1650 - (Date.now() - splashT0));
+  setTimeout(closeSplash, waitMs);
 })();
 }

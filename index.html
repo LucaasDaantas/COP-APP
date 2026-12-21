@@ -13,10 +13,23 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=13">
-<link rel="stylesheet" href="mobile.css?v=13">
+<link rel="stylesheet" href="styles/whatsapp.css?v=14">
+<link rel="stylesheet" href="mobile.css?v=14">
 </head>
 <body>
+<div id="m-splash" class="m-splash" aria-label="Abrindo COP-Vendas">
+  <div class="m-splash-glow"></div>
+  <div class="m-splash-emblem">
+    <div class="m-splash-ring"></div>
+    <div class="m-splash-ring r2"></div>
+    <div class="m-splash-icon">⚡</div>
+  </div>
+  <div class="m-splash-title">COP-Vendas <span class="m-splash-badge">📱 Cotação</span></div>
+  <div class="m-splash-sub">Copiloto Comercial B2B · Preços &amp; Fotos</div>
+  <div class="m-splash-bar-wrap"><div class="m-splash-bar"></div></div>
+  <div class="m-splash-status" id="m-splash-status">Carregando tabela e catálogo B2B...</div>
+  <div class="m-splash-foot">KGM LAN DISTRIBUIDORA</div>
+</div>
 <div id="kgm-wa-root">
   <aside id="kgm-wa-panel">
     <div class="kgm-wa-topbar">
@@ -232,9 +245,9 @@
     <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
   </div>
 </div>
-<script src="shared/defaults.js?v=13"></script>
-<script src="app.js?v=13"></script>
-<script src="ler-pedido.js?v=13"></script>
+<script src="shared/defaults.js?v=14"></script>
+<script src="app.js?v=14"></script>
+<script src="ler-pedido.js?v=14"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
