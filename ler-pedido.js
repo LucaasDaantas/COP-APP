@@ -197,7 +197,10 @@
     return nx;
   }
   function startBusca(r) { close(); API().startLp(lpInfo(r)); }
-  let photos = []; // dataURLs
+  let photos = []; // dataURLs (já recortadas/giradas)
+  let origs = [];  // fotos como vieram (para ↺ Voltar ao original)
+  let edits = [];  // { rot, box } de cada foto recortada
+  let cropQueue = []; // fotos novas que abrem o recorte sozinhas, uma depois da outra
   let busy = false;
   let mode = 'msg';
 
@@ -265,7 +268,8 @@
 
   function renderPhotoBox() {
     const key = lsGet(AI_KEY, '');
-    $('m-lp-photo-thumbs').innerHTML = photos.map((d, i) => `<div class="m-lp-thumb"><img src="${d}" alt=""><button type="button" data-rmphoto="${i}" title="Tirar">✕</button></div>`).join('');
+    $('m-lp-photo-thumbs').innerHTML = photos.map((d, i) => `<div class="m-lp-thumb${edits[i] ? ' is-cut' : ''}"><img src="${d}" alt="" data-crop="${i}" title="Recortar ou girar">${edits[i] ? '<span class="m-lp-cut">✂️</span>' : ''}<button type="button" data-rmphoto="${i}" title="Tirar">✕</button></div>`).join('') +
+      (photos.length ? '<div class="m-lp-thumb-hint">Toque na foto para ✂️ recortar ou 🔄 girar.</div>' : '');
     $('m-lp-photo-read').hidden = !photos.length;
     $('m-lp-photo-read').disabled = busy;
     $('m-lp-photo-read').textContent = busy ? '⏳ Lendo com a IA…' : `🤖 Ler ${photos.length > 1 ? `as ${photos.length} fotos` : 'a foto'} com a IA`;
@@ -303,6 +307,112 @@
       img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
       img.src = url;
     });
+  }
+
+  /* ---------- ✂️ recortar / 🔄 girar a foto antes da IA ---------- */
+  let crop = null; // { i, rot, box:{x,y,w,h} (0..1 da foto girada), base }
+  function loadImg(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+  async function rotatedUrl(src, rot) {
+    if (!rot) return src;
+    const im = await loadImg(src);
+    const cv = document.createElement('canvas');
+    const side = rot % 180 !== 0;
+    cv.width = side ? im.height : im.width; cv.height = side ? im.width : im.height;
+    const g = cv.getContext('2d');
+    g.translate(cv.width / 2, cv.height / 2); g.rotate(rot * Math.PI / 180); g.drawImage(im, -im.width / 2, -im.height / 2);
+    return cv.toDataURL('image/jpeg', 0.9);
+  }
+  function cropEl() {
+    let el = $('m-crop');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'm-crop'; el.className = 'm-crop'; el.hidden = true;
+    el.innerHTML = `<div class="m-crop-top"><strong>✂️ Recortar foto <span id="m-crop-n"></span></strong><span>Arraste os cantos (ou o meio) para deixar só a lista de produtos.</span></div>
+      <div class="m-crop-stage" id="m-crop-stage"><div class="m-crop-wrap" id="m-crop-wrap"><img id="m-crop-img" alt="" draggable="false"><div class="m-crop-box" id="m-crop-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div>
+      <div class="m-crop-bar"><button type="button" data-c="rot">🔄 Girar</button><button type="button" data-c="reset">↺ Original</button><button type="button" data-c="cancel">Cancelar</button><button type="button" data-c="ok" class="is-ok">✂️ Recortar</button></div>`;
+    document.body.appendChild(el);
+    el.querySelector('.m-crop-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-c]'); if (b) cropAction(b.dataset.c); });
+    const box = el.querySelector('#m-crop-box');
+    let drag = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (!crop) return;
+      e.preventDefault();
+      const wrap = $('m-crop-wrap').getBoundingClientRect();
+      drag = { h: e.target.dataset.h || 'move', x0: e.clientX, y0: e.clientY, b0: { ...crop.box }, W: wrap.width, H: wrap.height };
+      box.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag || !crop) return;
+      const dx = (e.clientX - drag.x0) / drag.W, dy = (e.clientY - drag.y0) / drag.H, b = { ...drag.b0 }, MIN = 0.08;
+      const cl = (v, a, z) => Math.max(a, Math.min(z, v));
+      if (drag.h === 'move') { b.x = cl(b.x + dx, 0, 1 - b.w); b.y = cl(b.y + dy, 0, 1 - b.h); }
+      else {
+        let x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
+        if (drag.h.includes('w')) x1 = cl(x1 + dx, 0, x2 - MIN);
+        if (drag.h.includes('e')) x2 = cl(x2 + dx, x1 + MIN, 1);
+        if (drag.h.includes('n')) y1 = cl(y1 + dy, 0, y2 - MIN);
+        if (drag.h.includes('s')) y2 = cl(y2 + dy, y1 + MIN, 1);
+        b.x = x1; b.y = y1; b.w = x2 - x1; b.h = y2 - y1;
+      }
+      crop.box = b; drawBox();
+    });
+    const end = () => { drag = null; };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+    window.addEventListener('resize', () => { if (crop) fitCrop(); });
+    return el;
+  }
+  function drawBox() {
+    const b = crop.box, box = $('m-crop-box');
+    box.style.left = (b.x * 100) + '%'; box.style.top = (b.y * 100) + '%'; box.style.width = (b.w * 100) + '%'; box.style.height = (b.h * 100) + '%';
+  }
+  function fitCrop() {
+    const st = $('m-crop-stage').getBoundingClientRect(), im = crop.base;
+    const s = Math.min(st.width / im.width, st.height / im.height);
+    const w = $('m-crop-wrap'); w.style.width = Math.floor(im.width * s) + 'px'; w.style.height = Math.floor(im.height * s) + 'px';
+    drawBox();
+  }
+  async function showBase() {
+    const url = await rotatedUrl(origs[crop.i], crop.rot);
+    crop.base = await loadImg(url);
+    $('m-crop-img').src = url;
+    fitCrop();
+  }
+  async function openCrop(i) {
+    if (!origs[i]) return;
+    const el = cropEl();
+    const ed = edits[i];
+    crop = { i, rot: ed ? ed.rot : 0, box: ed ? { ...ed.box } : { x: 0, y: 0, w: 1, h: 1 }, base: null };
+    $('m-crop-n').textContent = photos.length > 1 ? `· ${i + 1} de ${photos.length}` : '';
+    el.hidden = false;
+    document.body.classList.add('m-crop-open');
+    await showBase();
+  }
+  function closeCrop() {
+    const el = $('m-crop');
+    if (el) el.hidden = true;
+    document.body.classList.remove('m-crop-open');
+    crop = null;
+    renderPhotoBox();
+    if (cropQueue.length) setTimeout(() => openCrop(cropQueue.shift()), 150);
+  }
+  async function cropAction(c) {
+    if (!crop) return;
+    if (c === 'cancel') { closeCrop(); return; }
+    if (c === 'rot') { crop.rot = (crop.rot + 90) % 360; crop.box = { x: 0, y: 0, w: 1, h: 1 }; await showBase(); return; }
+    if (c === 'reset') { crop.rot = 0; crop.box = { x: 0, y: 0, w: 1, h: 1 }; await showBase(); return; }
+    if (c === 'ok') {
+      const { i, rot, box } = crop, im = crop.base;
+      const full = box.x < 0.005 && box.y < 0.005 && box.w > 0.99 && box.h > 0.99;
+      if (!rot && full) { photos[i] = origs[i]; edits[i] = null; }
+      else {
+        const sx = Math.round(box.x * im.width), sy = Math.round(box.y * im.height), sw = Math.max(1, Math.round(box.w * im.width)), sh = Math.max(1, Math.round(box.h * im.height));
+        const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh;
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, sw, sh); g.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+        photos[i] = cv.toDataURL('image/jpeg', 0.9);
+        edits[i] = { rot, box: { ...box } };
+      }
+      closeCrop();
+    }
   }
 
   /* ---------- IA (Gemini), mesmo pedido que a extensão faz ---------- */
@@ -390,7 +500,7 @@ Regras:
       n++;
     });
     lsSet(LEARN_KEY, learned);
-    rows = []; saveRows(); $('m-lp-text').value = ''; photos = [];
+    rows = []; saveRows(); $('m-lp-text').value = ''; photos = []; origs = []; edits = [];
     close();
     API().openTab('quote');
     toast(`✅ ${n} ite${n === 1 ? 'm' : 'ns'} do pedido no Orç.${manual ? ` · ✏️ ${manual} sem preço: digite o valor` : ''}`);
@@ -411,8 +521,13 @@ Regras:
     $('m-lp-photo-pick').onclick = () => $('m-lp-photo-file').click();
     $('m-lp-photo-file').addEventListener('change', async (e) => {
       const files = Array.from(e.target.files || []).slice(0, 6); e.target.value = '';
-      for (const f of files) { try { photos.push(await resizeToDataUrl(f)); } catch (_) {} }
-      photos = photos.slice(0, 6); renderPhotoBox();
+      const first = photos.length;
+      for (const f of files) { if (photos.length >= 6) break; try { const d = await resizeToDataUrl(f); photos.push(d); origs.push(d); edits.push(null); } catch (_) {} }
+      renderPhotoBox();
+      // B) o recorte abre sozinho em cada foto nova
+      cropQueue = [];
+      for (let i = first; i < photos.length; i++) cropQueue.push(i);
+      if (cropQueue.length) openCrop(cropQueue.shift());
     });
     $('m-lp-photo-read').onclick = readPhotos;
     $('m-lp-goto-settings').onclick = () => { close(); API().openSettings(); };
@@ -425,7 +540,9 @@ Regras:
     };
     root.addEventListener('click', (e) => {
       const rm = e.target.closest('[data-rmphoto]');
-      if (rm) { photos.splice(Number(rm.dataset.rmphoto), 1); renderPhotoBox(); }
+      if (rm) { const k = Number(rm.dataset.rmphoto); photos.splice(k, 1); origs.splice(k, 1); edits.splice(k, 1); renderPhotoBox(); return; }
+      const ci = e.target.closest('[data-crop]');
+      if (ci) { cropQueue = []; openCrop(Number(ci.dataset.crop)); }
     });
     root.addEventListener('change', (e) => {
       const t = e.target;
