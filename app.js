@@ -122,12 +122,23 @@ function setData(list,m){
 
 /* ---------- busca (mesmo cartão da Tabela PE da extensão) ---------- */
 function photoBtn(cod){ const f=fotos.get(cod); return `<button type="button" class="m-photo${f?' has':''}" data-photo="${esc(cod)}" title="Escolher foto da galeria">${f?`<img src="${f}" alt="">`:'📷<br>Foto'}</button>`; }
+/* 🔍 Ler pedido: item do cliente sendo lançado pela Busca */
+let lp=null; // {id,qty,desc,pos,total}
+function renderLpBanner(){ const b=$('m-lp-banner'); if(!b)return; const ro=$('m-lp-reopen'); if(ro) ro.style.display=lp?'none':''; if(!lp){ b.hidden=true; b.innerHTML=''; return; }
+  b.hidden=false; b.innerHTML=`<div class="m-lp-ban-top"><span>🧾 Item do cliente <b>${lp.pos} de ${lp.total}</b></span><button type="button" class="kgm-link" data-lpb="x" title="Sair do lançamento">✕</button></div>
+    <div class="m-lp-ban-desc"><b>${lp.qty}×</b> “${esc(lp.desc)}”</div>
+    <div class="m-lp-ban-hint">Toque em <b>➕</b> no produto certo: entra no Orç. com <b>${lp.qty} un.</b> e vai para o próximo item.</div>
+    <div class="m-lp-ban-acts"><button type="button" data-lpb="list">📋 Lista do pedido</button><button type="button" data-lpb="skip">Pular ▶</button><button type="button" data-lpb="manual">✏️ Sem preço</button></div>`; }
+function startLp(row){ lp=row; openTab('b2bsearch'); $('kgm-b2b-query').value=row.desc; renderLpBanner(); search(); }
+function endLp(){ lp=null; renderLpBanner(); search(); }
 function search(){
   const q=norm($('kgm-b2b-query').value).trim(); const el=$('m-results');
   if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.</div>`; return; }
   if(!q){ el.innerHTML=`<div class="kgm-empty">Digite o nome ou o código do produto.</div>`; return; }
-  const terms=q.split(/\s+/); const hits=[];
+  const terms=q.split(/\s+/); let hits=[];
   for(const p of products){ if(terms.every(t=>p._s.includes(t))){ hits.push(p); if(hits.length>=30)break; } }
+  // item do pedido: além da busca exata, mostra os produtos parecidos (mesma regra do Ler pedido)
+  if(lp && window.COP_lerPedido){ const ranked=[]; const seen=new Set(); window.COP_lerPedido.findCandidates($('kgm-b2b-query').value,15).forEach(c=>{ const p=byCod.get(c.codigo); if(p&&!seen.has(p.codigo)){ ranked.push(p); seen.add(p.codigo); } }); hits.forEach(h=>{ if(!seen.has(h.codigo)&&ranked.length<30){ ranked.push(h); seen.add(h.codigo); } }); hits=ranked; }
   if(!hits.length){ el.innerHTML=`<div class="kgm-empty">Nada encontrado para "${esc($('kgm-b2b-query').value)}".</div>`; return; }
   el.innerHTML=hits.map(a=>{ const inQ=items.filter(i=>i.codigo===a.codigo).reduce((s,i)=>s+i.qty,0);
     return `<div class="kgm-pe-strip">
@@ -140,10 +151,10 @@ function search(){
       </div>
       ${b2bLine(a.codigo)}
       <div class="kgm-pe-actions is-pair">
-        <button type="button" class="kgm-pe-mini-btn is-accent" data-add="${esc(a.codigo)}" data-tier="psd">➕ Orç. PSD</button>
-        <button type="button" class="kgm-pe-mini-btn" data-add="${esc(a.codigo)}" data-tier="pscf">➕ Orç. PSCF</button>
+        <button type="button" class="kgm-pe-mini-btn is-accent" data-add="${esc(a.codigo)}" data-tier="psd">➕ ${lp?`Lançar ${lp.qty} · PSD`:'Orç. PSD'}</button>
+        <button type="button" class="kgm-pe-mini-btn" data-add="${esc(a.codigo)}" data-tier="pscf">➕ ${lp?`Lançar ${lp.qty} · PSCF`:'Orç. PSCF'}</button>
       </div>
-      ${b2bOf(a.codigo)?`<div class="kgm-pe-actions"><button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ Orç. B2B</button></div>`:''}
+      ${b2bOf(a.codigo)?`<div class="kgm-pe-actions"><button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button></div>`:''}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }).join('');
 }
@@ -275,12 +286,12 @@ $('kgm-pe-status-bar').onclick=()=>$('m-file-xlsx').click();
 $('m-photo-bar').onclick=()=>$('m-file-fotos').click();
 $('m-file-fotos').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPhotosFile(f); });
 function quoteTier(){ return items.length&&items.every(i=>i.tier==='pscf') ? 'pscf' : 'psd'; }
-function addLine(cod,qty){ const p=byCod.get(cod); if(!p)return; let tier=quoteTier(); if(!(p[tier]>0)) tier = p.psd>0?'psd':(p.pscf>0?'pscf':tier);
+function addLine(cod,qty,forceTier){ const p=byCod.get(cod); if(!p)return; let tier=forceTier||quoteTier(); if(!forceTier&&!(p[tier]>0)) tier = p.psd>0?'psd':(p.pscf>0?'pscf':tier);
   const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=qty; else items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:cod,name:p.resumo,qty,tier,manualPrice:0});
   renderQuote(); search(); }
 function addManual(name,qty){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:'',name,qty,tier:quoteTier(),manualPrice:0}); renderQuote(); }
 function openSettingsPane(){ $('m-btn-settings').click(); }
-window.COP_api = { getProducts:()=>products, byCod:c=>byCod.get(c), addLine, addManual, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
+window.COP_api = { getProducts:()=>products, byCod:c=>byCod.get(c), addLine, addManual, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
 $('kgm-b2b-query').addEventListener('input',search);
@@ -288,7 +299,18 @@ $('m-client').value=quote.client||''; $('kgm-q-discount').value=quote.discount||
 $('kgm-q-payment').placeholder=settings.defaultPayment||'';
 for(const [id,k] of [['m-client','client'],['kgm-q-discount','discount'],['kgm-q-shipping','shipping'],['kgm-q-payment','payment']]) $(id).addEventListener('input',()=>{ quote[k]=$(id).value; save(); totals(); });
 document.addEventListener('click',e=>{
-  const a=e.target.closest('[data-add]'); if(a){ addItem(a.dataset.add,a.dataset.tier); return; }
+  const lb=e.target.closest('[data-lpb]'); if(lb){ const k=lb.dataset.lpb; const L=window.COP_lerPedido;
+    if(k==='x') endLp(); else if(k==='list'){ endLp(); L&&L.open(); } else if(k==='skip'){ const nx=L&&L.next(lp.id); nx?startLp(nx):(endLp(), L&&L.open()); }
+    else if(k==='manual'){ const cur=lp; addManual(cur.desc,cur.qty); const nx=L&&L.launched(cur.id,'',''); showToast(`✏️ “${cur.desc}” no Orç. sem preço`); nx?startLp(nx):(endLp(), openTab('quote')); }
+    return; }
+  const a=e.target.closest('[data-add]'); if(a){
+    if(lp){ const cur=lp, cod=a.dataset.add, tier=a.dataset.tier, p=byCod.get(cod);
+      if(tier==='b2b'?!b2bOf(cod):!(p&&p[tier]>0)){ showToast('⚠️ Este produto está sem '+tier.toUpperCase()+'.',true); return; }
+      addLine(cod,cur.qty,tier); const nx=window.COP_lerPedido.launched(cur.id,cod,tier);
+      showToast(`✅ ${cur.qty}× ${p.resumo} (${tier.toUpperCase()})`+(nx?` · próximo: ${nx.pos} de ${nx.total}`:' · pedido concluído'));
+      if(nx) startLp(nx); else { endLp(); openTab('quote'); }
+      return; }
+    addItem(a.dataset.add,a.dataset.tier); return; }
   const so=e.target.closest('[data-sendone]'); if(so){ openSendOne(so.dataset.sendone); return; }
   const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
   const d=e.target.closest('[data-del]'); if(d){ items.splice(+d.dataset.del,1); renderQuote(); search(); return; }

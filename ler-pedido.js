@@ -165,12 +165,38 @@
         if (a >= 99 || (a >= 3 && a >= b * 1.35)) { chosen = cands[0].codigo; how = 'auto'; }
         else how = 'many';
       } else how = 'none';
-      return { id: i, qty: it.qty, desc: it.desc, cands, chosen, how, on: true, q: '' };
+      return { id: 'r' + Date.now().toString(36) + i, qty: it.qty, desc: it.desc, cands, chosen, how, on: true, q: '' };
     });
   }
 
   /* ---------- tela ---------- */
-  let rows = [];
+  const ROWS_KEY = 'copc_lp_rows';
+  let rows = lsGet(ROWS_KEY, []);
+  function saveRows() { lsSet(ROWS_KEY, rows); refreshReopen(); }
+  function pending() { return rows.filter((r) => !r.launched); }
+  function refreshReopen() {
+    const b = $('m-lp-reopen'); if (!b) return;
+    const n = pending().length;
+    b.hidden = !n;
+    b.innerHTML = n ? `📋 Pedido do cliente: <b>${n}</b> ite${n === 1 ? 'm' : 'ns'} para lançar` : '';
+  }
+  function lpInfo(r) { return { id: r.id, qty: Math.max(1, parseInt(r.qty, 10) || 1), desc: r.desc, pos: rows.indexOf(r) + 1, total: rows.length }; }
+  // próximo item ainda não lançado, depois do atual (dá a volta)
+  function nextAfter(id) {
+    const i = rows.findIndex((r) => r.id === id);
+    for (let k = 1; k <= rows.length; k++) { const r = rows[(i + k) % rows.length]; if (r && !r.launched && r.id !== id) return lpInfo(r); }
+    return null;
+  }
+  function launched(id, cod, tier) {
+    const r = rows.find((x) => x.id === id); if (!r) return null;
+    r.launched = { cod: cod || '', tier: tier || '' };
+    if (cod) { const learned = getLearned(); learned[learnKey(r.desc)] = cod; lsSet(LEARN_KEY, learned); r.chosen = cod; } // B) lembra
+    const nx = nextAfter(id);
+    if (!nx) rows = [];
+    saveRows();
+    return nx;
+  }
+  function startBusca(r) { close(); API().startLp(lpInfo(r)); }
   let photos = []; // dataURLs
   let busy = false;
   let mode = 'msg';
@@ -180,6 +206,10 @@
 
   function rowHtml(r) {
     const A = API();
+    if (r.launched) {
+      const lp = r.launched.cod ? A.byCod(r.launched.cod) : null;
+      return `<div class="m-lp-row is-done" data-row="${r.id}"><div class="m-lp-desc"><b>${r.qty}×</b> “${esc(r.desc)}” <span class="m-lp-badge is-ok">✅ lançado</span><div class="m-lp-chosen">${lp ? esc(lp.resumo) + ' · ' + esc(String(r.launched.tier).toUpperCase()) : '✏️ sem preço (digite no Orç.)'}</div></div></div>`;
+    }
     const opts = r.cands.map((c) => {
       const p = A.byCod(c.codigo); if (!p) return '';
       const pr = priceOf(c.codigo);
@@ -201,20 +231,24 @@
       ${p ? `<div class="m-lp-chosen">${esc(p.resumo)} · <strong>${esc(tierLabel())} ${esc(A.brl(priceOf(p.codigo)))}</strong></div>`
         : r.on ? '<div class="m-lp-chosen is-manual">✏️ Vai para o Orç. com o nome que o cliente escreveu e <b>sem preço</b>: você digita o preço lá.</div>'
         : '<div class="m-lp-chosen">Fora do orçamento.</div>'}
-      <div class="m-lp-find"><input class="kgm-input" data-find="${r.id}" type="search" placeholder="🔎 Procurar outro produto (nome ou código)" value="${esc(r.q)}"></div>
+      <button type="button" class="m-lp-busca" data-busca="${r.id}">🔍 Abrir na Busca (ver fotos e preços)</button>
     </div>`;
   }
 
   function renderRows() {
     const box = $('m-lp-rows');
     if (!box) return;
-    if (!rows.length) { box.innerHTML = ''; $('m-lp-add').hidden = true; return; }
-    const n = rows.filter((r) => r.on).length;
-    const nManual = rows.filter((r) => r.on && !r.chosen).length;
-    const many = rows.filter((r) => !r.chosen && r.cands.length).length;
-    const none = rows.filter((r) => !r.chosen && !r.cands.length).length;
-    box.innerHTML = `<div class="m-lp-sum">📋 ${rows.length} ite${rows.length === 1 ? 'm' : 'ns'} no pedido · ✅ ${rows.length - many - none} achados${many ? ` · ⚠️ ${many} para escolher` : ''}${none ? ` · ❌ ${none} não achados` : ''}</div>` + rows.map(rowHtml).join('');
-    $('m-lp-add').hidden = false;
+    if (!rows.length) { box.innerHTML = ''; $('m-lp-add').hidden = true; $('m-lp-copy-miss').hidden = true; $('m-lp-oneby').hidden = true; $('m-lp-clear').hidden = true; return; }
+    const open = pending();
+    const n = open.filter((r) => r.on).length;
+    const nManual = open.filter((r) => r.on && !r.chosen).length;
+    const many = open.filter((r) => !r.chosen && r.cands.length).length;
+    const none = open.filter((r) => !r.chosen && !r.cands.length).length;
+    const done = rows.length - open.length;
+    box.innerHTML = `<div class="m-lp-sum">📋 ${rows.length} ite${rows.length === 1 ? 'm' : 'ns'} no pedido${done ? ` · ✅ ${done} lançado${done === 1 ? '' : 's'}` : ''} · 🎯 ${open.length - many - none} achados${many ? ` · ⚠️ ${many} para escolher` : ''}${none ? ` · ❌ ${none} não achados` : ''}</div>` + rows.map(rowHtml).join('');
+    $('m-lp-oneby').hidden = !open.length;
+    $('m-lp-clear').hidden = false;
+    $('m-lp-add').hidden = !open.length;
     $('m-lp-add').disabled = !n;
     $('m-lp-add').textContent = `➕ Adicionar ${n} ite${n === 1 ? 'm' : 'ns'} ao Orç. (${tierLabel()})${nManual ? ` · ${nManual} sem preço` : ''}`;
     $('m-lp-copy-miss').hidden = !(many + none);
@@ -250,7 +284,7 @@
   function readTyped() {
     const items = parseText($('m-lp-text').value);
     if (!items.length) { toast('Não achei produtos nesse texto. Cole a mensagem com a lista do cliente.', true); return; }
-    rows = buildRows(items);
+    rows = buildRows(items); saveRows();
     renderRows();
     $('m-lp-rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -335,7 +369,7 @@ Regras:
       const raw = await callGemini(key, photos);
       const items = parseAiJson(raw).map((it) => sanitizeItem(it && (it.desc || it.name || it.produto), it && (it.qty ?? it.qtd ?? it.quantidade ?? 1))).filter(Boolean);
       if (!items.length) toast('A IA não achou produtos legíveis. Tente uma foto mais nítida ou só a parte da lista.', true);
-      else { rows = buildRows(items); toast(`✅ ${items.length} itens encontrados na foto`); }
+      else { rows = buildRows(items); saveRows(); toast(`✅ ${items.length} itens encontrados na foto`); }
     } catch (e) {
       toast('❌ ' + (e.message || 'Erro ao ler a foto.'), true);
     } finally {
@@ -349,14 +383,14 @@ Regras:
     let n = 0;
     let manual = 0;
     rows.forEach((r) => {
-      if (!r.on) return;
+      if (!r.on || r.launched) return;
       if (!r.chosen) { API().addManual(r.desc, Math.max(1, parseInt(r.qty, 10) || 1)); manual++; n++; return; }
       API().addLine(r.chosen, Math.max(1, parseInt(r.qty, 10) || 1));
       if (r.how === 'picked' || r.how === 'learned') learned[learnKey(r.desc)] = r.chosen; // B) lembra o que você escolheu
       n++;
     });
     lsSet(LEARN_KEY, learned);
-    rows = []; $('m-lp-text').value = ''; photos = [];
+    rows = []; saveRows(); $('m-lp-text').value = ''; photos = [];
     close();
     API().openTab('quote');
     toast(`✅ ${n} ite${n === 1 ? 'm' : 'ns'} do pedido no Orç.${manual ? ` · ✏️ ${manual} sem preço: digite o valor` : ''}`);
@@ -395,27 +429,20 @@ Regras:
     });
     root.addEventListener('change', (e) => {
       const t = e.target;
-      if (t.dataset.on !== undefined) { const r = rows[+t.dataset.on]; r.on = t.checked; renderRows(); }
-      else if (t.dataset.sel !== undefined) { const r = rows[+t.dataset.sel]; r.chosen = t.value; r.on = !!t.value; r.how = 'picked'; renderRows(); }
-      else if (t.dataset.qty !== undefined) { const r = rows[+t.dataset.qty]; r.qty = Math.max(1, parseInt(t.value, 10) || 1); }
+      const byId = (id) => rows.find((x) => x.id === id);
+      if (t.dataset.on !== undefined) { const r = byId(t.dataset.on); r.on = t.checked; saveRows(); renderRows(); }
+      else if (t.dataset.sel !== undefined) { const r = byId(t.dataset.sel); r.chosen = t.value; r.on = true; r.how = 'picked'; saveRows(); renderRows(); }
+      else if (t.dataset.qty !== undefined) { const r = byId(t.dataset.qty); r.qty = Math.max(1, parseInt(t.value, 10) || 1); saveRows(); }
     });
-    let findT;
-    root.addEventListener('input', (e) => {
-      const t = e.target;
-      if (t.dataset.find === undefined) return;
-      const r = rows[+t.dataset.find]; r.q = t.value;
-      clearTimeout(findT);
-      findT = setTimeout(() => {
-        const q = r.q.trim();
-        if (q.length < 2) return;
-        r.cands = findCandidates(q, 8);
-        r.chosen = ''; r.on = false; r.how = r.cands.length ? 'many' : 'none';
-        renderRows();
-        const el = document.querySelector(`[data-find="${r.id}"]`); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
-      }, 450);
+    root.addEventListener('click', (e) => {
+      const bb = e.target.closest('[data-busca]');
+      if (bb) { const r = rows.find((x) => x.id === bb.dataset.busca); if (r) startBusca(r); }
     });
+    $('m-lp-oneby').onclick = () => { const r = pending()[0]; if (r) startBusca(r); };
+    $('m-lp-clear').onclick = () => { rows = []; saveRows(); renderRows(); toast('🗑️ Lista do pedido limpa'); };
+    refreshReopen();
   }
 
-  window.COP_lerPedido = { parseText, sanitizeItem, findCandidates, init };
+  window.COP_lerPedido = { parseText, sanitizeItem, findCandidates, init, open: () => open(), next: nextAfter, launched };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

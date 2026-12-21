@@ -53,6 +53,8 @@
     <!-- BUSCA NA TABELA PE -->
     <section id="kgm-pane-b2bsearch" class="kgm-wa-pane active">
       <strong class="kgm-sec-label">🔍 Preço Rápido (Tabela PE)</strong>
+      <div id="m-lp-banner" class="m-lp-banner" hidden></div>
+      <button type="button" id="m-lp-reopen" class="m-lp-reopen" hidden data-lp-open></button>
       <div class="kgm-card">
         <label class="kgm-mini-field">
           <span>Nome ou código do produto</span>
@@ -162,7 +164,9 @@
       <button type="button" id="m-lp-photo-read" class="kgm-btn-primary" hidden>🤖 Ler com a IA</button>
     </div>
     <div id="m-lp-rows" class="m-lp-rows"></div>
+    <button type="button" id="m-lp-oneby" class="kgm-btn-secondary m-lp-oneby" hidden>🔍 Lançar um por um na Busca (ver fotos e preços)</button>
     <button type="button" id="m-lp-copy-miss" class="kgm-btn-secondary" hidden>📋 Copiar lista dos não identificados</button>
+    <button type="button" id="m-lp-clear" class="kgm-link m-lp-clear" hidden>🗑️ Limpar lista do pedido</button>
     <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
   </div>
 </div>
