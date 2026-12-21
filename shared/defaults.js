@@ -145,6 +145,38 @@
       text: "Os endereços{empresa_de} para retirada{nome_virgula}:\n• *Matriz:* [escreva aqui o endereço]\n• *Filial:* [escreva aqui o endereço]\nQual fica melhor para você?",
     },
     {
+      id: "sc-olinda",
+      category: "Entrega",
+      favorite: false,
+      shortcut: "/olinda",
+      title: "Unidade: Matriz Olinda",
+      text: "Segue a localização da *Matriz Olinda*{nome_virgula}:\n📍 *Endereço:* Av. Chico Science, 68 — Bultrins, Olinda/PE (CEP 53320-105)\n📞 *Telefone:* (81) 3011-9300\n🕒 *Horário:* Seg a Sex, das 08:00 às 18:00 (sem intervalo de almoço)\n🗺️ *Google Maps:* https://www.google.com.br/maps/place/KGMlan+Distribuidora/@-7.9991669,-34.8537732,17z/data=!3m1!4b1!4m6!3m5!1s0x7ab3d51e1a46b39:0x522bf98379dc7308!8m2!3d-7.9991722!4d-34.8511983!16s%2Fg%2F11c31r71c6\n🚗 *Waze:* https://waze.com/ul?ll=-7.9991722,-34.8511983&navigate=yes"
+    },
+    {
+      id: "sc-recife",
+      category: "Entrega",
+      favorite: false,
+      shortcut: "/recife",
+      title: "Unidade: Filial Recife",
+      text: "Segue a localização da *Filial Recife*{nome_virgula}:\n📍 *Endereço:* Av. Marechal Mascarenhas de Morais, 841 — Imbiribeira, Recife/PE (CEP 51150-000)\n📞 *Telefone:* (81) 3011-9310\n🕒 *Horário:* Seg a Sex, das 08:00 às 18:00 (sem intervalo de almoço)\n🗺️ *Google Maps:* https://www.google.com/maps/search/?api=1&query=KGMlan+Av+Marechal+Mascarenhas+de+Morais+841+Imbiribeira+Recife+PE\n🚗 *Waze:* https://waze.com/ul?q=Av+Marechal+Mascarenhas+de+Morais+841+Imbiribeira+Recife+PE&navigate=yes"
+    },
+    {
+      id: "sc-natal",
+      category: "Entrega",
+      favorite: false,
+      shortcut: "/natal",
+      title: "Unidade: Filial Natal",
+      text: "Segue a localização da *Filial Natal*{nome_virgula}:\n📍 *Endereço:* Av. Dão Silveira, 3646 (Lote 151) — Candelária, Natal/RN (CEP 59066-180)\n📞 *Telefone:* (84) 4042-1001\n🕒 *Horário:* Seg a Sex, das 08:00 às 18:00 (sem intervalo de almoço)\n🗺️ *Google Maps:* https://www.google.com/maps/search/?api=1&query=KGMlan+Av+Dao+Silveira+3646+Candelaria+Natal+RN\n🚗 *Waze:* https://waze.com/ul?q=Av+Dao+Silveira+3646+Candelaria+Natal+RN&navigate=yes"
+    },
+    {
+      id: "sc-unidades",
+      category: "Entrega",
+      favorite: false,
+      shortcut: "/unidades",
+      title: "Todas as unidades (Olinda, Recife e Natal)",
+      text: "Nossas unidades{empresa_de}{nome_virgula} (Seg a Sex, 08:00 às 18:00, sem intervalo de almoço):\n\n• *Matriz Olinda:* Av. Chico Science, 68 — Bultrins, Olinda/PE · (81) 3011-9300\n• *Filial Recife:* Av. Marechal Mascarenhas de Morais, 841 — Imbiribeira, Recife/PE · (81) 3011-9310\n• *Filial Natal:* Av. Dão Silveira, 3646 — Candelária, Natal/RN · (84) 4042-1001\n\nQual fica melhor para você? Me avisa que já te mando o link do Maps e do Waze!"
+    },
+    {
       id: "sc-entrega",
       category: "Entrega",
       favorite: false,
@@ -1285,8 +1317,8 @@
       Array.isArray(requiredTokens) && requiredTokens.length > 0
         ? requiredTokens.map(normalizeB2BQueryKey).filter((t) => t.length >= 2)
         : normQuery
-            .split(/\s+/)
-            .filter((t) => t.length >= 2 && !["de", "da", "do", "dos", "das", "para", "com", "em"].includes(t));
+          .split(/\s+/)
+          .filter((t) => t.length >= 2 && !["de", "da", "do", "dos", "das", "para", "com", "em"].includes(t));
 
     if (tokens.length === 0) return products;
 
@@ -1924,6 +1956,9 @@
     items = [],
     contactName = "",
     contactAliases = null,
+    clientCompany = "",
+    clientCode = "",
+    requesterName = "",
     discountPct = 0,
     shipping = 0,
     installments = 1,
@@ -1932,7 +1967,9 @@
     includeCrossSell = false,
     settings = DEFAULT_SETTINGS
   }) {
-    const firstName = extractEmployeeName(contactName, contactAliases);
+    const firstName = String(requesterName || "").trim() || extractEmployeeName(contactName, contactAliases);
+    const comp = String(clientCompany || "").trim();
+    const cod = String(clientCode || "").replace(/\D/g, "");
     const greeting = firstName ? `Olá, *${firstName}*! Segue sua cotação:` : "Olá! Segue sua cotação:";
     const safeDiscountPct = clampDiscountPct(discountPct, 100);
     const safeShipping = Math.max(0, Number(shipping) || 0);
@@ -1943,7 +1980,12 @@
     const discountValue = subtotal * (safeDiscountPct / 100);
     const total = Math.max(0, subtotal - discountValue + safeShipping);
 
-    const lines = [greeting, ""];
+    const lines = [greeting];
+    if (comp) {
+      lines.push(`🏢 *Empresa:* ${comp}${cod ? ` (#${cod})` : ""}`);
+      if (firstName) lines.push(`👤 *Solicitante:* ${firstName}`);
+    }
+    lines.push("");
 
     items.forEach((item, idx) => {
       const qty = Math.max(1, Number(item.qty) || 1);
@@ -2012,6 +2054,9 @@
     items = [],
     contactName = "",
     contactAliases = null,
+    clientCompany = "",
+    clientCode = "",
+    requesterName = "",
     discountPct = 0,
     shipping = 0,
     installments = 1,
@@ -2019,9 +2064,12 @@
     validityNote = "",
     settings = DEFAULT_SETTINGS
   }) {
+    const comp = String(clientCompany || "").trim();
+    const cod = String(clientCode || "").replace(/\D/g, "");
+    const personName = String(requesterName || "").trim() || extractEmployeeName(contactName, contactAliases);
     const width = 820;
     const rowH = 56;
-    const headerH = 115;
+    const headerH = comp ? 134 : 115;
     const footerH = 190;
     const height = Math.max(380, headerH + 46 + items.length * rowH + footerH);
 
@@ -2047,13 +2095,26 @@
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 28px Segoe UI, Arial, sans-serif";
-    ctx.fillText(company ? `COTAÇÃO COMERCIAL — ${company.toUpperCase()}` : "COTAÇÃO COMERCIAL", 32, 48);
+    ctx.fillText(company ? `COTAÇÃO COMERCIAL — ${company.toUpperCase()}` : "COTAÇÃO COMERCIAL", 32, 46);
 
-    ctx.fillStyle = "#d1fae5";
-    ctx.font = "16px Segoe UI, Arial, sans-serif";
-    const personName = extractEmployeeName(contactName, contactAliases);
-    const clientLabel = personName ? `Cliente: ${personName}` : "Proposta B2B";
-    ctx.fillText(`${clientLabel}   •   Data: ${todayStr}`, 32, 82);
+    if (comp) {
+      const compShort = comp.length > 62 ? comp.slice(0, 62) + "…" : comp;
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 16px Segoe UI, Arial, sans-serif";
+      ctx.fillText(`Empresa: ${compShort}${cod ? `  (#${cod})` : ""}`, 32, 78);
+
+      ctx.fillStyle = "#d1fae5";
+      ctx.font = "15px Segoe UI, Arial, sans-serif";
+      const subLine = personName
+        ? `Solicitante: ${personName}   •   Data: ${todayStr}`
+        : `Data: ${todayStr}`;
+      ctx.fillText(subLine, 32, 106);
+    } else {
+      ctx.fillStyle = "#d1fae5";
+      ctx.font = "16px Segoe UI, Arial, sans-serif";
+      const clientLabel = personName ? `Cliente: ${personName}` : "Proposta B2B";
+      ctx.fillText(`${clientLabel}   •   Data: ${todayStr}`, 32, 82);
+    }
 
     // Cabeçalho da tabela
     let y = headerH + 30;
@@ -2086,9 +2147,8 @@
 
       ctx.fillStyle = "#f8fafc";
       ctx.font = "bold 15px Segoe UI, Arial, sans-serif";
-      const title = `${idx + 1}. ${String(item.name || "").slice(0, 52)}${
-        String(item.name || "").length > 52 ? "…" : ""
-      }`;
+      const title = `${idx + 1}. ${String(item.name || "").slice(0, 52)}${String(item.name || "").length > 52 ? "…" : ""
+        }`;
       ctx.fillText(title, 32, y + 12);
 
       if (item.sku) {
@@ -2182,6 +2242,9 @@
     items = [],
     contactName = "",
     contactAliases = null,
+    clientCompany = "",
+    clientCode = "",
+    requesterName = "",
     discountPct = 0,
     shipping = 0,
     installments = 1,
@@ -2189,7 +2252,9 @@
     validityNote = "",
     settings = DEFAULT_SETTINGS
   }) {
-    const personName = extractEmployeeName(contactName, contactAliases);
+    const comp = String(clientCompany || "").trim();
+    const cod = String(clientCode || "").replace(/\D/g, "");
+    const personName = String(requesterName || "").trim() || extractEmployeeName(contactName, contactAliases);
     const safeDiscountPct = clampDiscountPct(discountPct, 100);
     const safeShipping = Math.max(0, Number(shipping) || 0);
     const subtotal = items.reduce(
@@ -2260,7 +2325,12 @@
     <div class="top">
       <div>
         <h1>COTAÇÃO COMERCIAL${settings.companyName ? " — " + esc(settings.companyName) : ""}</h1>
-        <p>${personName ? `Cliente: ${esc(personName)}` : "Proposta Comercial B2B"}</p>
+        ${
+          comp
+            ? `<p style="font-weight:700;opacity:1;font-size:14px;">Empresa: ${esc(comp)}${cod ? ` (#${esc(cod)})` : ""}</p>
+               ${personName ? `<p>Solicitante: ${esc(personName)}</p>` : ""}`
+            : `<p>${personName ? `Cliente: ${esc(personName)}` : "Proposta Comercial B2B"}</p>`
+        }
       </div>
       <div style="text-align:right;font-size:13px;">
         <div><strong>Data:</strong> ${new Date().toLocaleDateString("pt-BR")}</div>
@@ -2425,7 +2495,7 @@
     chrome.storage.onChanged.addListener((ch, area) => {
       if (area === "local" && ch.kgm_settings) emailPrefCache = readEmailPref(ch.kgm_settings.newValue);
     });
-  } catch (_) {}
+  } catch (_) { }
   function buildGmailComposeUrl({ to = "", subject = "", body = "", account = "" } = {}) {
     const q = ["view=cm", "fs=1"];
     if (to) q.push(`to=${encodeURIComponent(to)}`);

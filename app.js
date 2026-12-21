@@ -257,7 +257,7 @@ async function importPhotosFile(file){
 const CLOUD_URL='https://mobhuejrezwjbpkrxktc.supabase.co';
 const CLOUD_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vYmh1ZWpyZXp3amJwa3J4a3RjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1Njc0ODIsImV4cCI6MjExMzE0MzQ4Mn0.H7UWKTcpiYQs2EDbht_YGIMn_h_omBMVApPWIbc8KFM'; // chave pública do projeto: só chama as funções do COP
 let cloudBusy=false;
-async function cloudRpc(name, body){ const r=await fetch(`${CLOUD_URL}/rest/v1/rpc/${name}`,{method:'POST',headers:{'Content-Type':'application/json',apikey:CLOUD_KEY,Authorization:'Bearer '+CLOUD_KEY},body:JSON.stringify(body)}); const t=await r.text(); if(!r.ok) throw new Error('nuvem '+r.status); return t?JSON.parse(t):null; }
+async function cloudRpc(name, body){ const ctrl=new AbortController(); const tm=setTimeout(()=>ctrl.abort(),15000); try{ const r=await fetch(`${CLOUD_URL}/rest/v1/rpc/${name}`,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json',apikey:CLOUD_KEY,Authorization:'Bearer '+CLOUD_KEY},body:JSON.stringify(body)}); const t=await r.text(); if(!r.ok) throw new Error('nuvem '+r.status); return t?JSON.parse(t):null; } finally{ clearTimeout(tm); } }
 function cloudWhen(iso){ const t=Date.parse(iso||''); if(!Number.isFinite(t)) return ''; const d=new Date(t), n=new Date(); const hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(); const diff=Math.round((day(n)-day(d))/86400000); return diff===0?`hoje às ${hm}`:diff===1?`ontem às ${hm}`:`${d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} às ${hm}`; }
 function renderCloud(msg){ const on=!!(cloud&&cloud.dev); const o=$('m-cloud-on'), f=$('m-cloud-off'); if(!o||!f) return; o.hidden=!on; f.hidden=on;
   if(on) $('m-cloud-info').textContent = msg || (cloud.at ? `☁️ Preços de ${cloudWhen(cloud.at)} · conferido ${cloudWhen(cloud.checkedAt)}` : '☁️ Esperando o computador mandar os preços');
@@ -331,7 +331,7 @@ async function share({ files, text, preview }){
   let why='';
   if(navigator.share){
     try{ const data={text}; if(files.length&&navigator.canShare&&navigator.canShare({files})) data.files=files; await navigator.share(data); showToast('✅ Enviado para o compartilhamento. O texto também ficou copiado.'); return; }
-    catch(e){ if(e&&e.name==='AbortError') return; why='O compartilhamento do iPhone não é liberado dentro do Claude.'; }
+    catch(e){ if(e&&e.name==='AbortError') return; why='Este navegador não liberou o compartilhamento nativo.'; }
   } else why='Este navegador não tem o compartilhamento aqui.';
   $('m-share-msg').textContent=why+' No app instalado, este botão abre direto o compartilhamento com '+(files.length?files.length+' imagem(ns) e o texto.':'o texto.')+' Aqui você confere o que iria:';
   $('m-share-imgs').innerHTML=preview.map(src=>`<img src="${src}" alt="">`).join('');
