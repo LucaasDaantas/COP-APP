@@ -229,7 +229,9 @@ async function importPhotosFile(file){
 /* ---------- envio ---------- */
 function dataUrlToFile(d,name){ const [h,b]=d.split(','); const bin=atob(b); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new File([u],name,{type:(/:(.*?);/.exec(h)||[0,'image/jpeg'])[1]}); }
 let lastText='';
+let lastShare=null;
 async function share({ files, text, preview }){
+  lastShare={files,text};
   try{ await navigator.clipboard.writeText(text); }catch(e){}
   let why='';
   if(navigator.share){
@@ -239,8 +241,15 @@ async function share({ files, text, preview }){
   $('m-share-msg').textContent=why+' No app instalado, este botão abre direto o compartilhamento com '+(files.length?files.length+' imagem(ns) e o texto.':'o texto.')+' Aqui você confere o que iria:';
   $('m-share-imgs').innerHTML=preview.map(src=>`<img src="${src}" alt="">`).join('');
   $('m-share-text').textContent=text; openTab('quote'); $('m-share-box').classList.remove('kgm-hidden');
+  $('m-share-dl').hidden=!files.length;
   $('m-share-box').scrollIntoView({behavior:'smooth',block:'start'});
 }
+$('m-share-again').onclick=async()=>{ if(!lastShare)return; const {files,text}=lastShare;
+  if(navigator.share){ try{ const data={text}; if(files.length&&navigator.canShare&&navigator.canShare({files})) data.files=files; await navigator.share(data); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+  showToast('Aqui não abre o compartilhamento. Use 🟢 Abrir WhatsApp e ⬇️ Baixar imagem.',true); };
+$('m-share-wa').onclick=()=>{ if(!lastShare)return; window.open('https://wa.me/?text='+encodeURIComponent(lastShare.text),'_blank','noopener'); };
+$('m-share-dl').onclick=()=>{ if(!lastShare)return; lastShare.files.forEach((f,i)=>setTimeout(()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),30000); },i*400)); showToast('⬇️ Imagem baixada: anexe no WhatsApp junto com o texto.'); };
+$('m-share-copy').onclick=async()=>{ if(!lastShare)return; try{ await navigator.clipboard.writeText(lastShare.text); showToast('📋 Texto copiado'); }catch(e){ showToast('Não consegui copiar: selecione o texto acima.',true); } };
 function needItems(){ if(!items.length){ showToast('Adicione pelo menos 1 item ao orçamento primeiro.',true); return false; } return true; }
 $('m-send').onclick=()=>{ if(!needItems())return; lastText=D.formatQuoteMessage(msgArgs());
   const codes=[...new Set(items.map(i=>i.codigo))].filter(c=>fotos.get(c));

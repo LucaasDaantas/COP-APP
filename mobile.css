@@ -128,3 +128,5 @@ body.m-lp-open { overflow: hidden; }
 .m-lp-oneby { border-color: rgba(56, 189, 248, .5) !important; color: #38bdf8 !important; font-weight: 700; }
 .m-lp-oneby[hidden], #m-lp-copy-miss[hidden], .m-lp-clear[hidden] { display: none; }
 .m-lp-clear { align-self: center; }
+.m-share-acts { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+.m-share-acts [hidden] { display: none; }
