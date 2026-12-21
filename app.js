@@ -57,7 +57,16 @@ async function streamRows(file,en,ss,onRow,onProg){
     if(done)break; }
 }
 const nh = v => norm(clean(v)).replace(/[^a-z0-9]/g,'');
-const ALIAS = {'codigo produto':['codigo do produto','cod produto','cod. produto'],'produto/resumo':['produto resumo','resumo','produto'],'descricao do produto':['descricao produto','descricao'],'qtd. multipla':['qtd multipla','quantidade multipla','qtde multipla']};
+const ALIAS = {'codigo produto':['codigo do produto','cod produto','cod. produto'],'produto/resumo':['produto resumo','resumo','produto'],'descricao do produto':['descricao produto','descricao'],'qtd. multipla':['qtd multipla','quantidade multipla','qtde multipla'],'preco referencia':['preco de referencia','preco ref','preco ref.']};
+function normPrecoRef(val){ const s=clean(val); if(!s) return ''; const l=norm(s); if(l.includes('controle')) return 'S/Controle de Venda'; if(l==='psd') return 'PSD'; if(l==='pp') return 'PP'; if(l==='pmp') return 'PMP'; return s; }
+function ppPlusOf(p){ return p && p.pp > 0 ? Math.round(p.pp * 100 + 1) / 100 : 0; }
+function priceRuleOf(p){
+  const ref = normPrecoRef(p && p.precoRef);
+  const pp = p && p.pp > 0 ? p.pp : 0;
+  const canPPPlus = ref === 'PP' && pp > 0;
+  const canPP = (ref === 'PMP' || ref === 'S/Controle de Venda') && pp > 0;
+  return { ref, hasRule: !!ref, canPPPlus, canPP, ppPlus: canPPPlus ? ppPlusOf(p) : 0 };
+}
 function hcol(hm,key){ let c=hm.get(nh(key)); if(c)return c; for(const a of (ALIAS[key]||[])){ c=hm.get(nh(a)); if(c)return c; } return 0; }
 function price(v){ if(v==null||v==='')return null; let n; if(typeof v==='number') n=v; else { let t=String(v).replace(/R\$|%|\s/g,''); if(t.includes(','))t=t.replace(/\./g,'').replace(',','.'); n=Number(t);} return Number.isFinite(n)&&n>0?Math.round(n*100)/100:null; }
 
@@ -83,7 +92,7 @@ async function importXlsx(file){
       if(clean(g('uf destino')).toUpperCase()!=='PE') return;
       const codigo=normCod(clean(g('codigo produto'))); if(!codigo) return;
       const resumo=clean(g('produto/resumo')), desc=clean(g('descricao do produto'));
-      const rec={codigo,resumo:resumo||desc,descricao:desc||resumo,familia:clean(g('familia')),pp:price(g('pp')),psd:price(g('psd')),pscf:price(g('pscf')),qm:clean(g('qtd. multipla'))};
+      const rec={codigo,resumo:resumo||desc,descricao:desc||resumo,familia:clean(g('familia')),pp:price(g('pp')),psd:price(g('psd')),pscf:price(g('pscf')),qm:clean(g('qtd. multipla')),precoRef:normPrecoRef(g('preco referencia'))};
       const prev=map.get(codigo); const sc=r=>(r.pp?1:0)+(r.psd?1:0)+(r.pscf?1:0); if(!prev||sc(rec)>=sc(prev)) map.set(codigo,rec);
     }, r=>setP(.15+r*.8));
     if(!hm) throw new Error('Cabeçalho da aba "Tabela" não reconhecido.');
@@ -216,11 +225,19 @@ function search(){
       <div class="kgm-pe-actions"><button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button></div>
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }
+    const rule=priceRuleOf(a);
+    const rulePill = rule.canPPPlus ? '<span class="m-rule-pill m-rule-pp">⚡ Regra PP · PP+0,01</span>'
+      : rule.canPP ? `<span class="m-rule-pill m-rule-free">✅ ${rule.ref==='PMP'?'PMP':'S/ Controle'} · pode PP</span>`
+      : rule.hasRule ? `<span class="m-rule-pill m-rule-psd">🔒 Regra ${esc(rule.ref)}</span>` : '';
+    const ppBtn = rule.canPPPlus ? `<button type="button" class="kgm-pe-mini-btn m-add-pp" data-add="${esc(a.codigo)}" data-tier="ppplus">⚡ ${lp?`Lançar ${lp.qty} · PP+0,01`:'Orç. PP+0,01'}</button>`
+      : rule.canPP ? `<button type="button" class="kgm-pe-mini-btn m-add-pp" data-add="${esc(a.codigo)}" data-tier="pp">⚡ ${lp?`Lançar ${lp.qty} · PP`:'Orç. PP'}</button>` : '';
+    const b2bBtn = b2bOf(a.codigo) ? `<button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button>` : '';
+    const extraActs = (ppBtn || b2bBtn) ? `<div class="kgm-pe-actions${ppBtn && b2bBtn ? ' is-pair' : ''}">${ppBtn}${b2bBtn}</div>` : '';
     return `<div class="kgm-pe-strip">
-      <div class="kgm-pe-head"><strong>📊 Tabela Intelbras PE · ${esc(a.codigo)}</strong>${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
+      <div class="kgm-pe-head"><strong>📊 Tabela Intelbras PE · ${esc(a.codigo)}</strong>${rulePill}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
       <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.qm?`<div class="kgm-hint-xs">Qtd. múltipla: ${esc(String(a.qm).replace(/[.,]0+$/,''))}</div>`:''}</div></div>
       <div class="kgm-pe-price-grid">
-        <div class="kgm-pe-cell"><span>PP</span><strong class="is-pp">${a.pp>0?brl(a.pp):'—'}</strong></div>
+        <div class="kgm-pe-cell${rule.canPPPlus||rule.canPP?' m-cell-pp-ok':(rule.hasRule?' m-cell-locked':'')}"><span>${rule.canPPPlus?'⚡ PP+0,01':'PP'}</span><strong class="is-pp">${rule.canPPPlus?brl(rule.ppPlus):(a.pp>0?brl(a.pp):'—')}</strong></div>
         <div class="kgm-pe-cell"><span>PSD</span><strong class="is-psd">${a.psd>0?brl(a.psd):'—'}</strong></div>
         <div class="kgm-pe-cell"><span>PSCF</span><strong class="is-pscf">${a.pscf>0?brl(a.pscf):'—'}</strong></div>
       </div>
@@ -229,14 +246,14 @@ function search(){
         <button type="button" class="kgm-pe-mini-btn is-accent" data-add="${esc(a.codigo)}" data-tier="psd">➕ ${lp?`Lançar ${lp.qty} · PSD`:'Orç. PSD'}</button>
         <button type="button" class="kgm-pe-mini-btn" data-add="${esc(a.codigo)}" data-tier="pscf">➕ ${lp?`Lançar ${lp.qty} · PSCF`:'Orç. PSCF'}</button>
       </div>
-      ${b2bOf(a.codigo)?`<div class="kgm-pe-actions"><button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button></div>`:''}
+      ${extraActs}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }).join('');
 }
 
 /* ---------- orçamento (mesmo cartão de item da aba 🧾 Orç.) ---------- */
 function save(){ ls.set('copc_items',items); ls.set('copc_quote',quote); }
-function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; if(it.tier==='b2b'){ const d=b2bOf(it.codigo); return d?d.p:(it.lastPrice||0); } const p=byCod.get(it.codigo); return p ? (p[it.tier]||0) : (it.lastPrice||0); }
+function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; if(it.tier==='b2b'){ const d=b2bOf(it.codigo); return d?d.p:(it.lastPrice||0); } const p=byCod.get(it.codigo); if(!p) return it.lastPrice||0; if(it.tier==='ppplus') return ppPlusOf(p)||(it.lastPrice||0); return p[it.tier]||0; }
 function pricedItems(){ return items.map(it=>({ name:it.name, sku:it.codigo, qty:it.qty, price:unitOf(it) })); }
 function msgArgs(){ return { items:pricedItems(), contactName:quote.client, discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
 function renderQuote(){
@@ -253,7 +270,7 @@ function renderQuote(){
           <div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">-</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div>
         </div>
         <div class="kgm-qi-controls">
-          <span class="m-tier ${it.manualPrice>0||!it.codigo?'':it.tier}">${it.manualPrice>0?'✏️ manual':!it.codigo?'⚠️ digite o preço':it.tier.toUpperCase()}</span>
+          <span class="m-tier ${it.manualPrice>0||!it.codigo?'':it.tier}">${it.manualPrice>0?'✏️ manual':!it.codigo?'⚠️ digite o preço':(it.tier==='ppplus'?'⚡ PP+0,01':it.tier.toUpperCase())}</span>
           <div class="kgm-qi-right"><input class="kgm-price-inline${it.tier==='pscf'&&!(it.manualPrice>0)?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${u>0?u.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div>
         </div>
       </div></div></div>`; }).join('');
@@ -267,6 +284,13 @@ function addItem(cod,tier){ const p=byCod.get(cod); if(!p)return;
   if(tier==='b2b'){ const d=b2bOf(cod); if(!d){ showToast('⚠️ Sem preço do B2B para este produto.',true); return; }
     const ex=items.find(i=>i.codigo===cod&&i.tier==='b2b'&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier:'b2b',manualPrice:0});
     renderQuote(); search(); showToast(`✅ ${ex?'+1 · ':''}${p.resumo} (B2B ${brl(d.p)})`); return; }
+  if(tier==='ppplus'||tier==='pp'){
+    const rule=priceRuleOf(p);
+    const val=tier==='ppplus' ? (rule.canPPPlus ? rule.ppPlus : 0) : (rule.canPP ? p.pp : 0);
+    if(!(val>0)){ showToast('⚠️ Este produto não permite '+(tier==='ppplus'?'PP+0,01':'PP')+' pela regra da Tabela PE.',true); return; }
+    const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier,manualPrice:0});
+    renderQuote(); search(); showToast(`✅ ${ex?'+1 · ':''}${p.resumo} (${tier==='ppplus'?'PP+0,01':'PP'} ${brl(val)})`); return;
+  }
   if(!(p[tier]>0)){ showToast('⚠️ Este produto está sem '+tier.toUpperCase()+' na Tabela PE.',true); return; }
   const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier,manualPrice:0});
   renderQuote(); search(); showToast(`✅ ${ex?'+1 · ':''}${p.resumo} (${tier.toUpperCase()} ${brl(p[tier])})`); }
@@ -417,17 +441,25 @@ function qmTxt(v){ const n=Number(String(v||'').replace(',','.')); return Number
 function oneText(p,tier){ const L=[`*${p.resumo}*`]; if(!p.cat) L.push(`Cód.: ${p.codigo}`);
   if(tier==='ambos'){ if(p.psd>0)L.push(`💰 Revenda (PSD): ${brl(p.psd)}`); if(p.pscf>0)L.push(`💰 Consumidor (PSCF): ${brl(p.pscf)}`); }
   else if(tier==='b2b'){ const d=b2bOf(p.codigo); L.push(`💰 ${brl(d?d.p:0)}`); }
+  else if(tier==='ppplus'){ L.push(`💰 ${brl(ppPlusOf(p))}`); }
   else L.push(`💰 ${brl(p[tier])}`);
   return L.join('\n'); }
 function sendOne(cod,tier){ const p=byCod.get(cod); if(!p)return; const f=getFoto(cod); lastText=oneText(p,tier);
   if(!f) showToast('ℹ️ Sem foto salva para este código: vai só o texto. Toque em 📷 Foto para adicionar.');
   share({ files:f?[dataUrlToFile(f,`${cod}.jpg`)]:[], text:lastText, preview:f?[f]:[] }); }
 function openSendOne(cod){ const p=byCod.get(cod); if(!p)return; document.querySelector('.m-sheet')?.remove();
-  const opts=[]; if(p.psd>0)opts.push(['psd',`Preço PSD · ${brl(p.psd)}`,'is-psd']); if(p.pscf>0)opts.push(['pscf',`Preço PSCF · ${brl(p.pscf)}`,'is-pscf']); if(p.psd>0&&p.pscf>0)opts.push(['ambos','PSD + PSCF','']);
+  const rule = !p.cat ? priceRuleOf(p) : { hasRule:false, canPPPlus:false, canPP:false, ref:'', ppPlus:0 };
+  const opts=[];
+  if(rule.canPPPlus) opts.push(['ppplus',`⚡ Preço PP+0,01 · ${brl(rule.ppPlus)}`,'is-pp']);
+  if(rule.canPP) opts.push(['pp',`⚡ Preço PP (liberado) · ${brl(p.pp)}`,'is-pp']);
+  if(p.psd>0)opts.push(['psd',`Preço PSD · ${brl(p.psd)}`,'is-psd']);
+  if(p.pscf>0)opts.push(['pscf',`Preço PSCF · ${brl(p.pscf)}`,'is-pscf']);
+  if(p.psd>0&&p.pscf>0)opts.push(['ambos','PSD + PSCF','']);
   const bd=b2bOf(cod); if(bd){ const age=b2bAgeDays(bd); opts.push(['b2b',`Preço B2B · ${brl(bd.p)}${age>B2B_OLD_DAYS?` <small>⚠️ de ${esc(b2bWhen(bd))}</small>`:''}`,'is-b2b']); }
   if(!opts.length){ showToast('⚠️ Este produto está sem preço na Tabela PE e no B2B.',true); return; }
   const f=getFoto(cod); const m=document.createElement('div'); m.className='m-sheet';
-  m.innerHTML=`<div class="m-sheet-box"><div class="m-sheet-head">${f?`<img src="${f}" alt="">`:''}<div><strong>${esc(p.resumo)}</strong><div class="kgm-hint-xs">${p.cat?'🛒 Só no B2B':'Cód. '+esc(p.codigo)} · ${f?'com foto':'sem foto (só texto)'}</div></div></div>
+  const ruleSub = p.cat ? '🛒 Só no B2B' : (rule.hasRule ? `Cód. ${esc(p.codigo)} · Regra: ${esc(rule.ref)}` : `Cód. ${esc(p.codigo)} · reimporte o .xlsx p/ regra PP+0,01`);
+  m.innerHTML=`<div class="m-sheet-box"><div class="m-sheet-head">${f?`<img src="${f}" alt="">`:''}<div><strong>${esc(p.resumo)}</strong><div class="kgm-hint-xs">${ruleSub} · ${f?'com foto':'sem foto (só texto)'}</div></div></div>
     ${opts.map(([t,l,c])=>`<button type="button" class="m-sheet-opt ${c}" data-t="${t}">${l}</button>`).join('')}
     <button type="button" class="m-sheet-cancel" data-t="x">Cancelar</button></div>`;
   m.addEventListener('click',e=>{ const t=e.target.closest('[data-t]')?.dataset.t; if(e.target===m||t==='x'){ m.remove(); return; } if(t){ m.remove(); sendOne(cod,t); } });
@@ -491,9 +523,11 @@ document.addEventListener('click',e=>{
     return; }
   const a=e.target.closest('[data-add]'); if(a){
     if(lp){ const cur=lp, cod=a.dataset.add, tier=a.dataset.tier, p=byCod.get(cod);
-      if(tier==='b2b'?!b2bOf(cod):!(p&&p[tier]>0)){ showToast('⚠️ Este produto está sem '+tier.toUpperCase()+'.',true); return; }
+      const rule = p ? priceRuleOf(p) : {};
+      const ok = tier==='b2b' ? !!b2bOf(cod) : tier==='ppplus' ? rule.canPPPlus : tier==='pp' ? rule.canPP : !!(p&&p[tier]>0);
+      if(!ok){ showToast('⚠️ Este produto não permite '+(tier==='ppplus'?'PP+0,01':tier.toUpperCase())+'.',true); return; }
       addLine(cod,cur.qty,tier); const nx=window.COP_lerPedido.launched(cur.id,cod,tier);
-      showToast(`✅ ${cur.qty}× ${p.resumo} (${tier.toUpperCase()})`+(nx?` · próximo: ${nx.pos} de ${nx.total}`:' · pedido concluído'));
+      showToast(`✅ ${cur.qty}× ${p.resumo} (${tier==='ppplus'?'PP+0,01':tier.toUpperCase()})`+(nx?` · próximo: ${nx.pos} de ${nx.total}`:' · pedido concluído'));
       if(nx) startLp(nx); else { endLp(); openTab('quote'); }
       return; }
     addItem(a.dataset.add,a.dataset.tier); return; }

@@ -163,3 +163,14 @@ body.m-lp-open { overflow: hidden; }
 .m-crop-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px 12px 14px; background: #111b21; border-top: 1px solid #2a3942; }
 .m-crop-bar button { min-height: 48px; border-radius: 10px; border: 1px solid #2a3942; background: #202c33; color: #e9edef; font-weight: 700; font-size: 13px; padding: 0 4px; white-space: nowrap; }
 .m-crop-bar button.is-ok { background: #00a884; border-color: #00a884; color: #0b141a; }
+
+/* ⚡ Regra de preços da Tabela PE (PP+0,01 / PMP / S/ Controle / PSD) */
+.m-rule-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap; margin-left: auto; }
+.m-rule-pp { background: rgba(250, 204, 21, .16); color: #fde047; border: 1px solid rgba(250, 204, 21, .42); }
+.m-rule-free { background: rgba(56, 189, 248, .15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, .38); }
+.m-rule-psd { background: rgba(52, 211, 153, .14); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, .32); }
+.kgm-pe-cell.m-cell-locked { opacity: .48; }
+.kgm-pe-cell.m-cell-pp-ok { border-color: rgba(250, 204, 21, .45); background: rgba(250, 204, 21, .08); }
+.kgm-pe-mini-btn.m-add-pp { width: 100%; border-color: rgba(250, 204, 21, .45); background: rgba(250, 204, 21, .12); color: #fde047; }
+.m-tier.pp, .m-tier.ppplus { background: rgba(250, 204, 21, .16); color: #fde047; }
+.m-sheet-opt.is-pp { border-color: rgba(250, 204, 21, .48); background: rgba(250, 204, 21, .1); color: #fef08a; }
