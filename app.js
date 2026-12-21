@@ -245,7 +245,6 @@ function oneText(p,tier){ const L=[`*${p.resumo}*`,`Cód.: ${p.codigo}`];
   if(tier==='ambos'){ if(p.psd>0)L.push(`💰 Revenda (PSD): ${brl(p.psd)}`); if(p.pscf>0)L.push(`💰 Consumidor (PSCF): ${brl(p.pscf)}`); }
   else if(tier==='b2b'){ const d=b2bOf(p.codigo); L.push(`💰 ${brl(d?d.p:0)}`); }
   else L.push(`💰 ${brl(p[tier])}`);
-  if(p.qm) L.push(`📦 Venda em múltiplos de ${qmTxt(p.qm)} un.`);
   const d=b2bOf(p.codigo); if(d&&b2bAgeDays(d)<=B2B_OLD_DAYS){ if(b2bStockOk(d)) L.push('✅ Pronta entrega'); else if(b2bStockNo(d)) L.push('❌ Sem estoque no momento'); }
   return L.join('\n'); }
 function sendOne(cod,tier){ const p=byCod.get(cod); if(!p)return; const f=fotos.get(cod); lastText=oneText(p,tier);
