@@ -130,7 +130,61 @@ function b2bLine(cod){ const d=b2bOf(cod); if(!d) return b2b.size?`<div class="m
   return `<div class="m-b2b-line${old?' is-old':''}">🛒 B2B <strong>${brl(d.p)}</strong> · <span class="m-b2b-date">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span></div>`; }
 let items = ls.get('copc_items', []).filter(i => !/^EX-\d{4}$/.test(i.codigo)); // limpa itens de teste antigos           // {id,codigo,name,qty,tier,manualPrice}
 let settings = { ...D.DEFAULT_SETTINGS, ...ls.get('copc_settings', {}) };
-let quote = ls.get('copc_quote', { client:'', discount:0, shipping:0, payment:'' });
+let quote = { client:'', discount:0, shipping:0, payment:'', paymentMethods:[], installments:1, ...ls.get('copc_quote', {}) };
+
+const PAYMENT_METHOD_OPTIONS = [
+  { id: 'pix', group: 'vista', label: 'PIX', installments: 1, needsAnalysis: false },
+  { id: 'dinheiro', group: 'vista', label: 'Dinheiro - À vista', installments: 1, needsAnalysis: false },
+  { id: 'debito', group: 'vista', label: 'Cartão de Débito', installments: 1, needsAnalysis: false },
+  { id: 'rotativo', group: 'vista', label: 'Cartão Rotativo', installments: 1, needsAnalysis: false },
+  { id: 'deposito_30', group: 'vista', label: 'Depósito 30 dias', installments: 1, needsAnalysis: true },
+  { id: 'carteira_30', group: 'vista', label: 'Carteira 30 dias', installments: 1, needsAnalysis: false },
+  { id: 'cc_2x', group: 'cc', label: '2x', installments: 2, needsAnalysis: false },
+  { id: 'cc_3x', group: 'cc', label: '3x', installments: 3, needsAnalysis: false },
+  { id: 'cc_4x', group: 'cc', label: '4x', installments: 4, needsAnalysis: false },
+  { id: 'cc_5x', group: 'cc', label: '5x', installments: 5, needsAnalysis: false },
+  { id: 'cc_6x', group: 'cc', label: '6x', installments: 6, needsAnalysis: false },
+  { id: 'bol_1x', group: 'boleto', label: '30 dias', installments: 1, needsAnalysis: true },
+  { id: 'bol_2x', group: 'boleto', label: '30/60', installments: 2, needsAnalysis: true },
+  { id: 'bol_3x', group: 'boleto', label: '30/60/90', installments: 3, needsAnalysis: true },
+  { id: 'bol_4x', group: 'boleto', label: '30/60/90/120', installments: 4, needsAnalysis: true },
+  { id: 'bol_5x', group: 'boleto', label: '30/60/90/120/150', installments: 5, needsAnalysis: true },
+  { id: 'bol_6x', group: 'boleto', label: '30/60/90/120/150/180', installments: 6, needsAnalysis: true }
+];
+const PAYMENT_METHOD_MAP = Object.fromEntries(PAYMENT_METHOD_OPTIONS.map(o => [o.id, o]));
+function formatNaturalListPT(parts){ if(!parts||!parts.length) return ''; if(parts.length===1) return parts[0]; if(parts.length===2) return `${parts[0]} ou ${parts[1]}`; return `${parts.slice(0,-1).join(', ')} ou ${parts[parts.length-1]}`; }
+function buildPaymentConditionFromMethods(methodIds){
+  const valid = (Array.isArray(methodIds) ? methodIds : []).filter(id => PAYMENT_METHOD_MAP[id]);
+  if(!valid.length) return { text: '', installments: 1 };
+  const opts = valid.map(id => PAYMENT_METHOD_MAP[id]);
+  const immediateParts = [], analysisParts = [];
+  opts.filter(o => o.group==='vista' && !o.needsAnalysis).forEach(o => immediateParts.push(o.label));
+  const ccOpts = opts.filter(o => o.group==='cc').sort((a,b) => a.installments - b.installments);
+  if(ccOpts.length) immediateParts.push(`Cartão de Crédito ${formatNaturalListPT(ccOpts.map(o => o.label))}`);
+  const bolOpts = opts.filter(o => o.group==='boleto').sort((a,b) => a.installments - b.installments);
+  if(bolOpts.length) analysisParts.push(`Boleto ${formatNaturalListPT(bolOpts.map(o => o.label))}`);
+  if(opts.some(o => o.id==='deposito_30')) analysisParts.push('Depósito 30 dias');
+  const allParts = [...immediateParts];
+  if(analysisParts.length) allParts.push(`${formatNaturalListPT(analysisParts)} (sujeito a análise)`);
+  const maxInstallments = opts.reduce((mx, o) => Math.max(mx, o.installments || 1), 1);
+  return { text: formatNaturalListPT(allParts), installments: maxInstallments };
+}
+function renderPaymentPicker(){
+  const sel = new Set(Array.isArray(quote.paymentMethods) ? quote.paymentMethods : []);
+  document.querySelectorAll('#kgm-q-payment-picker .kgm-pay-chip').forEach(btn => btn.classList.toggle('active', sel.has(btn.dataset.pay)));
+  const clr = $('kgm-q-pay-clear');
+  if(clr) clr.classList.toggle('kgm-hidden', sel.size === 0);
+}
+function applyPaymentMethods(nextIds){
+  quote.paymentMethods = nextIds;
+  const built = buildPaymentConditionFromMethods(nextIds);
+  quote.payment = built.text;
+  quote.installments = built.installments;
+  if($('kgm-q-payment')) $('kgm-q-payment').value = quote.payment;
+  renderPaymentPicker();
+  save();
+  totals();
+}
 
 const MODEL_STOP = new Set(['camera','cameras','cam','bullet','dome','speed','intelbras','cftv','hd','full','ip','analogica','multi','hdcvi','hdtvi','ahd','de','da','do','das','dos','para','com','sem','em','no','na','por','branca','branco','preta','preto','cinza','cor','un','und','pc','p','c','s','interno','externo','interna','externa','gravador','digital','video','fonte','chaveada','cabo','conector','switch','roteador','nobreak','central','alarme','sensor','fechadura','porteiro','videoporteiro','interfone','controlador','acesso','modulo','kit']);
 function modelTokens(str){
@@ -293,7 +347,7 @@ function search(){
 function save(){ ls.set('copc_items',items); ls.set('copc_quote',quote); }
 function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; if(it.tier==='b2b'){ const d=b2bOf(it.codigo); return d?d.p:(it.lastPrice||0); } const p=byCod.get(it.codigo); if(!p) return it.lastPrice||0; if(it.tier==='ppplus') return ppPlusOf(p)||(it.lastPrice||0); return p[it.tier]||0; }
 function pricedItems(){ return items.map(it=>({ name:it.name, sku:it.codigo, qty:it.qty, price:unitOf(it) })); }
-function msgArgs(){ return { items:pricedItems(), contactName:quote.client, discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
+function msgArgs(){ return { items:pricedItems(), contactName:quote.client, discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, installments:Number(quote.installments)||1, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
 function renderQuote(){
   const el=$('kgm-quote-list');
   $('kgm-tab-quote-count').textContent=items.length;
@@ -317,7 +371,7 @@ function renderQuote(){
   $('m-tier-btn').classList.toggle('is-active', !!allPscf);
   totals(); save();
 }
-function totals(){ const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); }
+function totals(){ const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); const instEl=$('kgm-q-inst-preview'); if(instEl){ const n=Math.max(1,Number(quote.installments)||1); instEl.textContent = (t>0 && n>1) ? `Parcelado: ${n}x de ${brl(t/n)}` : ''; } }
 function addItem(cod,tier){ const p=byCod.get(cod); if(!p)return;
   if(tier==='b2b'){ const d=b2bOf(cod); if(!d){ showToast('⚠️ Sem preço do B2B para este produto.',true); return; }
     const ex=items.find(i=>i.codigo===cod&&i.tier==='b2b'&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier:'b2b',manualPrice:0});
@@ -553,6 +607,17 @@ $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.tar
 $('kgm-b2b-query').addEventListener('input',search);
 $('m-client').value=quote.client||''; $('kgm-q-discount').value=quote.discount||0; $('kgm-q-shipping').value=quote.shipping||0; $('kgm-q-payment').value=quote.payment||'';
 $('kgm-q-payment').placeholder=settings.defaultPayment||'';
+renderPaymentPicker();
+$('kgm-q-payment-picker')?.addEventListener('click', e => {
+  const chip = e.target.closest('.kgm-pay-chip');
+  if(!chip) return;
+  const id = chip.dataset.pay;
+  const cur = Array.isArray(quote.paymentMethods) ? [...quote.paymentMethods] : [];
+  const idx = cur.indexOf(id);
+  if(idx >= 0) cur.splice(idx, 1); else cur.push(id);
+  applyPaymentMethods(cur);
+});
+$('kgm-q-pay-clear')?.addEventListener('click', () => applyPaymentMethods([]));
 for(const [id,k] of [['m-client','client'],['kgm-q-discount','discount'],['kgm-q-shipping','shipping'],['kgm-q-payment','payment']]) $(id).addEventListener('input',()=>{ quote[k]=$(id).value; save(); totals(); });
 document.addEventListener('click',e=>{
   const lb=e.target.closest('[data-lpb]'); if(lb){ const k=lb.dataset.lpb; const L=window.COP_lerPedido;

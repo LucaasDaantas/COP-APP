@@ -174,3 +174,4 @@ body.m-lp-open { overflow: hidden; }
 .kgm-pe-mini-btn.m-add-pp { width: 100%; border-color: rgba(250, 204, 21, .45); background: rgba(250, 204, 21, .12); color: #fde047; }
 .m-tier.pp, .m-tier.ppplus { background: rgba(250, 204, 21, .16); color: #fde047; }
 .m-sheet-opt.is-pp { border-color: rgba(250, 204, 21, .48); background: rgba(250, 204, 21, .1); color: #fef08a; }
+.kgm-pay-chip { min-height: 36px; padding: 6px 11px; font-size: 13px; }

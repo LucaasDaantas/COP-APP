@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=12">
-<link rel="stylesheet" href="mobile.css?v=12">
+<link rel="stylesheet" href="styles/whatsapp.css?v=13">
+<link rel="stylesheet" href="mobile.css?v=13">
 </head>
 <body>
 <div id="kgm-wa-root">
@@ -92,6 +92,43 @@
             <input id="kgm-q-shipping" class="kgm-input" type="text" inputmode="decimal" value="0">
           </label>
         </div>
+        <div id="kgm-q-payment-picker" class="kgm-pay-picker">
+          <div class="kgm-row-between">
+            <span class="kgm-pay-title">Formas de pagamento <span class="kgm-pay-hint">(marque 1 ou mais)</span></span>
+            <button type="button" id="kgm-q-pay-clear" class="kgm-link kgm-hidden" title="Desmarcar formas selecionadas">Limpar</button>
+          </div>
+          <div class="kgm-pay-group">
+            <div class="kgm-pay-chips" data-group="vista">
+              <button type="button" class="kgm-pay-chip" data-pay="pix">PIX</button>
+              <button type="button" class="kgm-pay-chip" data-pay="dinheiro">Dinheiro (à vista)</button>
+              <button type="button" class="kgm-pay-chip" data-pay="debito">Débito</button>
+              <button type="button" class="kgm-pay-chip" data-pay="rotativo">Cartão Rotativo</button>
+              <button type="button" class="kgm-pay-chip" data-pay="deposito_30">Depósito 30d</button>
+              <button type="button" class="kgm-pay-chip" data-pay="carteira_30">Carteira 30d</button>
+            </div>
+          </div>
+          <div class="kgm-pay-group">
+            <span class="kgm-pay-sub">💳 Cartão Parcelado:</span>
+            <div class="kgm-pay-chips" data-group="cc">
+              <button type="button" class="kgm-pay-chip" data-pay="cc_2x">2x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="cc_3x">3x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="cc_4x">4x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="cc_5x">5x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="cc_6x">6x</button>
+            </div>
+          </div>
+          <div class="kgm-pay-group">
+            <span class="kgm-pay-sub">🧾 Boleto (30 em 30d · sujeito a análise):</span>
+            <div class="kgm-pay-chips" data-group="boleto">
+              <button type="button" class="kgm-pay-chip" data-pay="bol_1x" title="Boleto 30 dias">1x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="bol_2x" title="Boleto 30/60 dias">2x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="bol_3x" title="Boleto 30/60/90 dias">3x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="bol_4x" title="Boleto 30/60/90/120 dias">4x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="bol_5x" title="Boleto 30/60/90/120/150 dias">5x</button>
+              <button type="button" class="kgm-pay-chip" data-pay="bol_6x" title="Boleto 30/60/90/120/150/180 dias">6x</button>
+            </div>
+          </div>
+        </div>
         <label class="kgm-mini-field">
           <span>Condição de pagamento (texto na cotação)</span>
           <input id="kgm-q-payment" class="kgm-input" type="text">
@@ -101,6 +138,7 @@
             <span>Total da cotação:</span>
             <strong id="kgm-q-total" class="kgm-total-value">R$ 0,00</strong>
           </div>
+          <div id="kgm-q-inst-preview" class="kgm-hint-xs"></div>
         </div>
         <button id="m-send" class="kgm-btn-primary kgm-btn-lg">📲 Enviar no WhatsApp (texto + fotos)</button>
         <div class="kgm-grid-2">
@@ -194,9 +232,9 @@
     <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
   </div>
 </div>
-<script src="shared/defaults.js?v=12"></script>
-<script src="app.js?v=12"></script>
-<script src="ler-pedido.js?v=12"></script>
+<script src="shared/defaults.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<script src="ler-pedido.js?v=13"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
