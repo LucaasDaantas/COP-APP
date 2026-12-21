@@ -55,3 +55,17 @@ html, body { margin: 0; background: #111b21; }
 .m-sheet-opt, .m-sheet-cancel { min-height: 48px; border-radius: 10px; border: 1px solid #2a3942; background: #111b21; color: #e9edef; font-size: 15px; font-weight: 700; }
 .m-sheet-opt.is-psd { color: #34d399; } .m-sheet-opt.is-pscf { color: #fb7185; }
 .m-sheet-cancel { background: transparent; color: #8696a0; font-weight: 600; }
+
+/* Preço e estoque do B2B (arquivo do Dashboard) */
+.m-tier.b2b { background: rgba(56, 189, 248, .15); color: #38bdf8; }
+.m-b2b-line { margin: 6px 0 2px; padding: 6px 9px; border-radius: 8px; background: rgba(56, 189, 248, .08); border: 1px solid rgba(56, 189, 248, .25); font-size: 12.5px; color: #cbd5e1; line-height: 1.4; }
+.m-b2b-line strong { color: #38bdf8; font-size: 14px; }
+.m-b2b-line.is-none { color: #8696a0; background: transparent; border-style: dashed; }
+.m-b2b-line.is-old { border-color: rgba(251, 191, 36, .45); }
+.m-b2b-line.is-old .m-b2b-date { color: #fbbf24; }
+.m-b2b-ok { color: #34d399; font-weight: 600; }
+.m-b2b-no { color: #fb7185; font-weight: 600; }
+.m-b2b-date { color: #8696a0; }
+.kgm-pe-mini-btn.m-add-b2b { width: 100%; border-color: rgba(56, 189, 248, .45); color: #38bdf8; }
+.m-sheet-opt.is-b2b { border-color: rgba(56, 189, 248, .5); color: #38bdf8; }
+.m-sheet-opt small { color: #fbbf24; font-weight: 500; }
