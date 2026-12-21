@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=8">
-<link rel="stylesheet" href="mobile.css?v=8">
+<link rel="stylesheet" href="styles/whatsapp.css?v=10">
+<link rel="stylesheet" href="mobile.css?v=10">
 </head>
 <body>
 <div id="kgm-wa-root">
@@ -26,6 +26,7 @@
           <div class="kgm-wa-title">COP-Vendas <span class="kgm-v-tag">v1.0</span> <span class="kgm-v-tag m-tag">📱 Cotação</span></div>
         </div>
         <div class="kgm-wa-top-actions">
+          <button id="m-btn-refresh-app" class="kgm-wa-icon-btn" title="Atualizar aplicativo, preços e fotos">🔄</button>
           <button id="m-btn-settings" class="kgm-wa-icon-btn" title="Configurações">⚙️</button>
         </div>
       </div>
@@ -154,6 +155,11 @@
         <div class="kgm-hint-xs">Ficam salvos só neste celular.</div>
         <button id="m-set-save" class="kgm-btn-primary">💾 Salvar</button>
       </div>
+      <div class="kgm-card">
+        <strong>🔄 Atualização do aplicativo</strong>
+        <div class="kgm-hint-xs">Puxa preços e fotos novos da nuvem e baixa a versão mais recente do app sem apagar sua Tabela PE, fotos ou orçamento.</div>
+        <button type="button" id="m-btn-app-update" class="kgm-btn-secondary">🔄 Atualizar aplicativo e dados</button>
+      </div>
     </section>
   </aside>
 </div>
@@ -188,9 +194,9 @@
     <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
   </div>
 </div>
-<script src="shared/defaults.js?v=8"></script>
-<script src="app.js?v=8"></script>
-<script src="ler-pedido.js?v=8"></script>
+<script src="shared/defaults.js?v=10"></script>
+<script src="app.js?v=10"></script>
+<script src="ler-pedido.js?v=10"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

@@ -99,13 +99,19 @@ async function importXlsx(file){
 let products = [], byCod = new Map(), meta = null;
 const fotos = new Map();
 let fotoRef = new Map();   // código da Tabela PE → id do produto no catálogo B2B (mesma foto, guardada uma vez)
-function getFoto(cod){ return fotos.get(cod) || (fotoRef.has(cod) ? fotos.get('B2B-'+fotoRef.get(cod)) : undefined); }
+let autoLink = new Map();  // código da Tabela PE → id do catálogo B2B ligado automaticamente por código/modelo exato
+function getFoto(cod){ const aid = fotoRef.get(cod) || autoLink.get(cod); return fotos.get(cod) || (aid ? fotos.get('B2B-'+aid) : undefined); }
 let cat = new Map();       // 🛒 catálogo do B2B: id → {n,p,m,d,at,novo}
 let peList = [];
 let b2b = new Map(); let b2bAt = '';   // preço/estoque do B2B vindos do arquivo do Dashboard {p,e,at}
 const B2B_OLD_DAYS = 3;
 let cloud = ls.get('copc_cloud', null); // ☁️ {dev, at, fotosAt, fotosAfter, pairedAt, checkedAt}
-function b2bOf(cod){ if(String(cod).startsWith('B2B-')){ const c=cat.get(String(cod).slice(4)); return c&&c.p>0 ? {p:c.p,at:c.at} : null; } const d=b2b.get(cod); return d&&d.p>0 ? d : null; }
+function b2bOf(cod){
+  if(String(cod).startsWith('B2B-')){ const c=cat.get(String(cod).slice(4)); return c&&c.p>0 ? {p:c.p,at:c.at} : null; }
+  const d=b2b.get(cod); if(d&&d.p>0) return d;
+  const aid=autoLink.get(cod); if(aid){ const c=cat.get(aid); if(c&&c.p>0) return {p:c.p,at:c.at,i:aid}; }
+  return null;
+}
 function b2bAgeDays(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(t) ? Math.floor((Date.now()-t)/86400000) : 99; }
 function b2bWhen(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : ''; }
 function b2bStockOk(d){ return /em\s*estoque/i.test(d&&d.e||''); }
@@ -117,11 +123,52 @@ let items = ls.get('copc_items', []).filter(i => !/^EX-\d{4}$/.test(i.codigo)); 
 let settings = { ...D.DEFAULT_SETTINGS, ...ls.get('copc_settings', {}) };
 let quote = ls.get('copc_quote', { client:'', discount:0, shipping:0, payment:'' });
 
-function catProducts(){ const linked=new Set(); b2b.forEach(d=>{ if(d&&d.i) linked.add(String(d.i)); });
+function buildAutoLinks(){
+  autoLink = new Map();
+  if(!peList.length || !cat.size) return;
+  const byWord = new Map();
+  const catWords = new Map();
+  cat.forEach((c, id)=>{
+    if(!c || !(c.p > 0)) return;
+    const w = new Set(norm(c.n).split(/[^a-z0-9]+/).filter(Boolean));
+    if(!w.size) return;
+    catWords.set(id, w);
+    w.forEach(tok=>{
+      let arr = byWord.get(tok);
+      if(!arr){ arr = []; byWord.set(tok, arr); }
+      arr.push(id);
+    });
+  });
+  for(const p of peList){
+    const cur = b2b.get(p.codigo);
+    if(cur && cur.p > 0) continue;
+    const byCodHits = byWord.get(norm(p.codigo));
+    if(byCodHits && byCodHits.length === 1){ autoLink.set(p.codigo, byCodHits[0]); continue; }
+    const toks = norm(p.resumo).split(/[^a-z0-9]+/).filter(Boolean);
+    if(toks.length < 2 || !toks.some(t=>/\d/.test(t))) continue;
+    let smallest = null;
+    for(const t of toks){
+      const arr = byWord.get(t);
+      if(!arr){ smallest = null; break; }
+      if(!smallest || arr.length < smallest.length) smallest = arr;
+    }
+    if(!smallest) continue;
+    let matchedId = '';
+    for(const id of smallest){
+      const w = catWords.get(id);
+      if(toks.every(t=>w.has(t))){
+        if(matchedId){ matchedId = ''; break; } // ambíguo: deixa aparecer separado
+        matchedId = id;
+      }
+    }
+    if(matchedId) autoLink.set(p.codigo, matchedId);
+  }
+}
+function catProducts(){ const linked=new Set(); b2b.forEach(d=>{ if(d&&d.i) linked.add(String(d.i)); }); autoLink.forEach(id=>linked.add(String(id)));
   const out=[]; cat.forEach((c,id)=>{ if(linked.has(String(id))||!(c.p>0)) return; const cod='B2B-'+id;
     out.push({ codigo:cod, resumo:c.n, descricao:c.m||'', familia:c.d||'', pp:0, psd:0, pscf:0, qm:'', cat:true, marca:c.m||'', dept:c.d||'', novo:!!c.novo, _s:norm(c.n+' '+(c.m||'')+' '+(c.d||'')) }); });
   return out; }
-function rebuildProducts(){ products=peList.concat(catProducts()); byCod=new Map(products.map(p=>[p.codigo,p])); }
+function rebuildProducts(){ buildAutoLinks(); products=catProducts().concat(peList); byCod=new Map(products.map(p=>[p.codigo,p])); }
 function setData(list,m){
   peList=list.map(p=>({...p,_s:norm(p.codigo+' '+p.resumo+' '+p.descricao+' '+p.familia)})); meta=m;
   rebuildProducts();
@@ -144,8 +191,19 @@ function search(){
   const q=norm($('kgm-b2b-query').value).trim(); const el=$('m-results');
   if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.</div>`; return; }
   if(!q){ el.innerHTML=`<div class="kgm-empty">Digite o nome ou o código do produto.</div>`; return; }
-  const terms=q.split(/\s+/); let hits=[];
-  for(const p of products){ if(terms.every(t=>p._s.includes(t))){ hits.push(p); if(hits.length>=30)break; } }
+  const terms=q.split(/\s+/);
+  const b2bWithPhoto=[], b2bNoPhoto=[], peOnly=[];
+  for(const p of products){
+    if(!terms.every(t=>p._s.includes(t))) continue;
+    const hasB2b = p.cat || !!b2bOf(p.codigo);
+    if(hasB2b){
+      if(getFoto(p.codigo)) b2bWithPhoto.push(p);
+      else b2bNoPhoto.push(p);
+    } else {
+      peOnly.push(p);
+    }
+  }
+  let hits = b2bWithPhoto.concat(b2bNoPhoto, peOnly).slice(0, 30);
   // item do pedido: além da busca exata, mostra os produtos parecidos (mesma regra do Ler pedido)
   if(lp && window.COP_lerPedido){ const ranked=[]; const seen=new Set(); window.COP_lerPedido.findCandidates($('kgm-b2b-query').value,15).forEach(c=>{ const p=byCod.get(c.codigo); if(p&&!seen.has(p.codigo)){ ranked.push(p); seen.add(p.codigo); } }); hits.forEach(h=>{ if(!seen.has(h.codigo)&&ranked.length<30){ ranked.push(h); seen.add(h.codigo); } }); hits=ranked; }
   if(!hits.length){ el.innerHTML=`<div class="kgm-empty">Nada encontrado para "${esc($('kgm-b2b-query').value)}".</div>`; return; }
@@ -383,6 +441,31 @@ $('m-tier-btn').onclick=()=>{ if(!items.length)return; const to=items.every(i=>i
 function openTab(tab){ document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('.kgm-wa-pane').forEach(p=>p.classList.remove('active')); $(tab==='settings'?'m-pane-settings':'kgm-pane-'+tab).classList.add('active'); window.scrollTo(0,0); }
 document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
 $('m-btn-settings').onclick=()=>{ $('m-set-seller').value=settings.sellerName||''; $('m-set-company').value=settings.companyName||''; $('m-set-pay').value=settings.defaultPayment||''; $('m-set-val').value=settings.defaultValidity||''; $('m-set-aikey').value=ls.get('copc_ai_key',''); openTab('settings'); };
+async function fullAppUpdate(){
+  const bTop=$('m-btn-refresh-app'), bSet=$('m-btn-app-update');
+  if(bTop) bTop.disabled=true;
+  if(bSet){ bSet.disabled=true; bSet.textContent='⏳ Atualizando...'; }
+  try{
+    showToast('🔄 Atualizando dados e versão do aplicativo...');
+    if(cloud && cloud.dev) await cloudPull(true);
+    if('serviceWorker' in navigator){
+      const regs = await navigator.serviceWorker.getRegistrations().catch(()=>[]);
+      await Promise.all(regs.map(r=>r.update().catch(()=>{})));
+    }
+    if('caches' in window){
+      const keys = await caches.keys().catch(()=>[]);
+      await Promise.all(keys.map(k=>caches.delete(k).catch(()=>{})));
+    }
+    showToast('✅ Recarregando na versão mais nova...');
+    setTimeout(()=>location.reload(), 450);
+  }catch(e){
+    showToast('❌ Não consegui atualizar agora. Confira a internet.', true);
+    if(bTop) bTop.disabled=false;
+    if(bSet){ bSet.disabled=false; bSet.textContent='🔄 Atualizar aplicativo e dados'; }
+  }
+}
+if($('m-btn-refresh-app')) $('m-btn-refresh-app').onclick=fullAppUpdate;
+if($('m-btn-app-update')) $('m-btn-app-update').onclick=fullAppUpdate;
 $('m-settings-back').onclick=()=>openTab('quote');
 $('m-set-save').onclick=()=>{ settings={...settings,sellerName:$('m-set-seller').value.trim(),companyName:$('m-set-company').value.trim(),defaultPayment:$('m-set-pay').value.trim(),defaultValidity:$('m-set-val').value.trim()}; ls.set('copc_settings',{sellerName:settings.sellerName,companyName:settings.companyName,defaultPayment:settings.defaultPayment,defaultValidity:settings.defaultValidity}); ls.set('copc_ai_key',$('m-set-aikey').value.trim()); showToast('💾 Configurações salvas'); openTab('quote'); };
 $('kgm-pe-status-bar').onclick=()=>$('m-file-xlsx').click();
@@ -435,6 +518,7 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
   try{ if(db){ const r=db.transaction('fotos').objectStore('fotos').openCursor(); await new Promise(res=>{ r.onsuccess=()=>{ const c=r.result; if(c){ fotos.set(c.key,c.value); c.continue(); } else res(); }; r.onerror=res; }); } }catch(e){}
   try{ const bb=await idbGet('kv','b2b'); if(bb&&typeof bb==='object') b2b=new Map(Object.entries(bb)); b2bAt=(await idbGet('kv','b2bAt'))||''; }catch(e){}
   try{ const cc=await idbGet('kv','cat'); if(cc&&typeof cc==='object') cat=new Map(Object.entries(cc)); const fr=await idbGet('kv','fotoRef'); if(fr&&typeof fr==='object') fotoRef=new Map(Object.entries(fr)); }catch(e){}
+  rebuildProducts();
   renderPhotoBar();
   const list=await idbGet('kv','pe'), m=await idbGet('kv','meta');
   if(list&&list.length&&m) setData(list,m); else { renderQuote(); search(); }
