@@ -46,3 +46,12 @@ html, body { margin: 0; background: #111b21; }
 .kgm-wa-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kgm-pscf-bar { flex-wrap: wrap; }
 .kgm-pscf-bar .kgm-hint-xs { white-space: nowrap; }
+/* Enviar foto + preço (1 produto) */
+.m-send-one { width: 100%; margin-top: 8px; border-color: #2563eb !important; background: #12233d !important; color: #bfdbfe !important; font-weight: 700; }
+.m-sheet { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; position: fixed; inset: 0; z-index: 2147483647; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
+.m-sheet-box { width: 100%; max-width: 640px; background: #202c33; border-radius: 16px 16px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 10px; }
+.m-sheet-head { display: flex; gap: 10px; align-items: center; color: #e9edef; font-size: 14px; }
+.m-sheet-head img { width: 52px; height: 52px; object-fit: contain; background: #fff; border-radius: 8px; flex: none; }
+.m-sheet-opt, .m-sheet-cancel { min-height: 48px; border-radius: 10px; border: 1px solid #2a3942; background: #111b21; color: #e9edef; font-size: 15px; font-weight: 700; }
+.m-sheet-opt.is-psd { color: #34d399; } .m-sheet-opt.is-pscf { color: #fb7185; }
+.m-sheet-cancel { background: transparent; color: #8696a0; font-weight: 600; }

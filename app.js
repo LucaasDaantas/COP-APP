@@ -121,7 +121,7 @@ function search(){
   el.innerHTML=hits.map(a=>{ const inQ=items.filter(i=>i.codigo===a.codigo).reduce((s,i)=>s+i.qty,0);
     return `<div class="kgm-pe-strip">
       <div class="kgm-pe-head"><strong>📊 Tabela Intelbras PE · ${esc(a.codigo)}</strong>${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
-      <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.qm?`<div class="kgm-hint-xs">Qtd. múltipla: ${esc(a.qm)}</div>`:''}</div></div>
+      <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.qm?`<div class="kgm-hint-xs">Qtd. múltipla: ${esc(String(a.qm).replace(/[.,]0+$/,''))}</div>`:''}</div></div>
       <div class="kgm-pe-price-grid">
         <div class="kgm-pe-cell"><span>PP</span><strong class="is-pp">${a.pp>0?brl(a.pp):'—'}</strong></div>
         <div class="kgm-pe-cell"><span>PSD</span><strong class="is-psd">${a.psd>0?brl(a.psd):'—'}</strong></div>
@@ -130,7 +130,9 @@ function search(){
       <div class="kgm-pe-actions is-pair">
         <button type="button" class="kgm-pe-mini-btn is-accent" data-add="${esc(a.codigo)}" data-tier="psd">➕ Orç. PSD</button>
         <button type="button" class="kgm-pe-mini-btn" data-add="${esc(a.codigo)}" data-tier="pscf">➕ Orç. PSCF</button>
-      </div></div>`; }).join('');
+      </div>
+      </div>
+      <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button></div>`; }).join('');
 }
 
 /* ---------- orçamento (mesmo cartão de item da aba 🧾 Orç.) ---------- */
@@ -201,7 +203,7 @@ async function share({ files, text, preview }){
   } else why='Este navegador não tem o compartilhamento aqui.';
   $('m-share-msg').textContent=why+' No app instalado, este botão abre direto o compartilhamento com '+(files.length?files.length+' imagem(ns) e o texto.':'o texto.')+' Aqui você confere o que iria:';
   $('m-share-imgs').innerHTML=preview.map(src=>`<img src="${src}" alt="">`).join('');
-  $('m-share-text').textContent=text; $('m-share-box').classList.remove('kgm-hidden');
+  $('m-share-text').textContent=text; openTab('quote'); $('m-share-box').classList.remove('kgm-hidden');
   $('m-share-box').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function needItems(){ if(!items.length){ showToast('Adicione pelo menos 1 item ao orçamento primeiro.',true); return false; } return true; }
@@ -213,6 +215,25 @@ $('m-send-img').onclick=()=>{ if(!needItems())return; const cv=D.renderQuoteCard
   share({ files:[dataUrlToFile(d,'cotacao.png')], text:lastText, preview:[d] }); };
 $('m-copy').onclick=async()=>{ if(!needItems())return; const t=D.formatQuoteMessage(msgArgs()); try{ await navigator.clipboard.writeText(t); showToast('📋 Texto da cotação copiado'); }catch(e){ $('m-share-msg').textContent='Não deu para copiar automático aqui: segure o texto abaixo e copie.'; $('m-share-imgs').innerHTML=''; $('m-share-text').textContent=t; $('m-share-box').classList.remove('kgm-hidden'); } };
 $('m-share-close').onclick=()=>$('m-share-box').classList.add('kgm-hidden');
+/* envio de 1 produto (foto + preço), como na extensão */
+function qmTxt(v){ const n=Number(String(v||'').replace(',','.')); return Number.isFinite(n)&&n>0 ? String(n).replace('.',',') : clean(v); }
+function oneText(p,tier){ const L=[`*${p.resumo}*`,`Cód.: ${p.codigo}`];
+  if(tier==='ambos'){ if(p.psd>0)L.push(`💰 Revenda (PSD): ${brl(p.psd)}`); if(p.pscf>0)L.push(`💰 Consumidor (PSCF): ${brl(p.pscf)}`); }
+  else L.push(`💰 ${brl(p[tier])}`);
+  if(p.qm) L.push(`📦 Venda em múltiplos de ${qmTxt(p.qm)} un.`);
+  return L.join('\n'); }
+function sendOne(cod,tier){ const p=byCod.get(cod); if(!p)return; const f=fotos.get(cod); lastText=oneText(p,tier);
+  if(!f) showToast('ℹ️ Sem foto salva para este código: vai só o texto. Toque em 📷 Foto para adicionar.');
+  share({ files:f?[dataUrlToFile(f,`${cod}.jpg`)]:[], text:lastText, preview:f?[f]:[] }); }
+function openSendOne(cod){ const p=byCod.get(cod); if(!p)return; document.querySelector('.m-sheet')?.remove();
+  const opts=[]; if(p.psd>0)opts.push(['psd',`Preço PSD · ${brl(p.psd)}`,'is-psd']); if(p.pscf>0)opts.push(['pscf',`Preço PSCF · ${brl(p.pscf)}`,'is-pscf']); if(p.psd>0&&p.pscf>0)opts.push(['ambos','PSD + PSCF','']);
+  if(!opts.length){ showToast('⚠️ Este produto está sem PSD e PSCF na Tabela PE.',true); return; }
+  const f=fotos.get(cod); const m=document.createElement('div'); m.className='m-sheet';
+  m.innerHTML=`<div class="m-sheet-box"><div class="m-sheet-head">${f?`<img src="${f}" alt="">`:''}<div><strong>${esc(p.resumo)}</strong><div class="kgm-hint-xs">Cód. ${esc(p.codigo)} · ${f?'com foto':'sem foto (só texto)'}</div></div></div>
+    ${opts.map(([t,l,c])=>`<button type="button" class="m-sheet-opt ${c}" data-t="${t}">${l}</button>`).join('')}
+    <button type="button" class="m-sheet-cancel" data-t="x">Cancelar</button></div>`;
+  m.addEventListener('click',e=>{ const t=e.target.closest('[data-t]')?.dataset.t; if(e.target===m||t==='x'){ m.remove(); return; } if(t){ m.remove(); sendOne(cod,t); } });
+  document.body.appendChild(m); }
 $('m-clear').onclick=()=>{ if(!items.length)return; const old=items; items=[]; renderQuote(); search();
   const t=$('kgm-wa-toast'); t.innerHTML='🗑️ Orçamento limpo · <button type="button" class="kgm-link" id="m-undo">Desfazer</button>'; t.className='kgm-wa-toast show'; clearTimeout(toastT);
   $('m-undo').onclick=()=>{ items=old; renderQuote(); search(); t.className='kgm-wa-toast'; }; toastT=setTimeout(()=>t.className='kgm-wa-toast',6000); };
@@ -235,6 +256,7 @@ $('kgm-q-payment').placeholder=settings.defaultPayment||'';
 for(const [id,k] of [['m-client','client'],['kgm-q-discount','discount'],['kgm-q-shipping','shipping'],['kgm-q-payment','payment']]) $(id).addEventListener('input',()=>{ quote[k]=$(id).value; save(); totals(); });
 document.addEventListener('click',e=>{
   const a=e.target.closest('[data-add]'); if(a){ addItem(a.dataset.add,a.dataset.tier); return; }
+  const so=e.target.closest('[data-sendone]'); if(so){ openSendOne(so.dataset.sendone); return; }
   const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
   const d=e.target.closest('[data-del]'); if(d){ items.splice(+d.dataset.del,1); renderQuote(); search(); return; }
   const inc=e.target.closest('[data-inc]'); if(inc){ items[+inc.dataset.inc].qty++; renderQuote(); return; }
