@@ -1,0 +1,273 @@
+/* COP Cotação (celular) — usa o shared/defaults.js da extensão (mesma mensagem e mesma imagem de cotação) */
+{
+const D = window.KGMCopilotoDefaults;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl = n => D.formatBRL(n);
+const norm = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const clean = v => v==null ? '' : String(v).replace(/_x000[dDaA]_/g,' ').replace(/[\r\n\t]+/g,' ').replace(/\s{2,}/g,' ').trim();
+const normCod = v => { const s = String(v||'').trim(); return /^\d+\.0+$/.test(s) ? s.replace(/\.0+$/,'') : s; };
+const yieldUI = () => new Promise(r => setTimeout(r,0));
+let toastT;
+function showToast(msg, isErr){ const t=$('kgm-wa-toast'); t.textContent=msg; t.className='kgm-wa-toast show'+(isErr?' err':''); clearTimeout(toastT); toastT=setTimeout(()=>t.className='kgm-wa-toast',3200); }
+
+/* ---------- armazenamento só no celular ---------- */
+let db = null;
+function openDB(){ return new Promise(res => { try { const r = indexedDB.open('cop_cotacao',1); r.onupgradeneeded=()=>{ r.result.createObjectStore('kv'); r.result.createObjectStore('fotos'); }; r.onsuccess=()=>{db=r.result;res(db)}; r.onerror=()=>res(null); } catch(e){ res(null); } }); }
+function idbGet(store,key){ return new Promise(res=>{ if(!db) return res(undefined); try{ const q=db.transaction(store).objectStore(store).get(key); q.onsuccess=()=>res(q.result); q.onerror=()=>res(undefined);}catch(e){res(undefined)} }); }
+function idbPut(store,key,val){ return new Promise(res=>{ if(!db) return res(false); try{ const tx=db.transaction(store,'readwrite'); tx.objectStore(store).put(val,key); tx.oncomplete=()=>res(true); tx.onerror=()=>res(false);}catch(e){res(false)} }); }
+const ls = { get(k,d){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+
+/* ---------- leitor .xlsx (mesma lógica do Dashboard) ---------- */
+function decodeXml(str){ if(!str||str.indexOf('&')===-1) return str; return str.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g,(m,c)=>{ if(c==='amp')return'&'; if(c==='lt')return'<'; if(c==='gt')return'>'; if(c==='quot')return'"'; if(c==='apos')return"'"; const n=c[1]==='x'||c[1]==='X'?parseInt(c.slice(2),16):parseInt(c.slice(1),10); return Number.isFinite(n)?String.fromCodePoint(n):m; }); }
+function colIdx(ref){ let c=0; for(let i=0;i<ref.length;i++){ const k=ref.charCodeAt(i); if(k>=65&&k<=90)c=c*26+(k-64); else if(k>=97&&k<=122)c=c*26+(k-96); else break; } return c; }
+async function zipEntries(file){
+  const tl=Math.min(65557,file.size); const tb=await file.slice(file.size-tl).arrayBuffer(); const t=new DataView(tb);
+  let e=-1; for(let i=tl-22;i>=0;i--) if(t.getUint32(i,true)===0x06054b50){e=i;break;}
+  if(e<0) throw new Error('O arquivo não é um .xlsx válido.');
+  const tot=t.getUint16(e+10,true), sz=t.getUint32(e+12,true), off=t.getUint32(e+16,true);
+  const cb=await file.slice(off,off+sz).arrayBuffer(); const cd=new DataView(cb); const dec=new TextDecoder(); const m=new Map(); let p=0;
+  for(let i=0;i<tot&&p<sz;i++){ if(cd.getUint32(p,true)!==0x02014b50)break; const nl=cd.getUint16(p+28,true), xl=cd.getUint16(p+30,true), cl=cd.getUint16(p+32,true);
+    const name=dec.decode(new Uint8Array(cb,p+46,nl)); m.set(name,{name,method:cd.getUint16(p+10,true),compSize:cd.getUint32(p+20,true),uncompSize:cd.getUint32(p+24,true),localOffset:cd.getUint32(p+42,true)}); p+=46+nl+xl+cl; }
+  return m;
+}
+async function entryStream(file,en){
+  const lh=new DataView(await file.slice(en.localOffset,en.localOffset+30).arrayBuffer());
+  const start=en.localOffset+30+lh.getUint16(26,true)+lh.getUint16(28,true); const s=file.slice(start,start+en.compSize);
+  if(en.method===0) return s.stream();
+  if(typeof DecompressionStream==='undefined') throw new Error('Atualize o iOS para importar a planilha (precisa do iOS 16.4 ou mais novo).');
+  return s.stream().pipeThrough(new DecompressionStream('deflate-raw'));
+}
+const entryText = async (f,e) => new Response(await entryStream(f,e)).text();
+function sharedStrings(x){ const out=[]; let p=0; while(true){ const s=x.indexOf('<si',p); if(s<0)break; const te=x.indexOf('>',s); if(x[te-1]==='/'){out.push('');p=te+1;continue;} const e=x.indexOf('</si>',te); if(e<0)break; const b=x.slice(te+1,e); let acc='',q=0;
+  while(true){ const ts=b.indexOf('<t',q); if(ts<0)break; const nc=b[ts+2]; if(nc!=='>'&&nc!==' '&&nc!=='/'){q=ts+2;continue;} const tE=b.indexOf('>',ts); if(b[tE-1]==='/'){q=tE+1;continue;} const tc=b.indexOf('</t>',tE); if(tc<0)break; acc+=b.slice(tE+1,tc); q=tc+4; }
+  out.push(decodeXml(acc)); p=e+5; } return out; }
+function rowCells(x,ss){ const cells=new Map(); let p=0,last=0; while(true){ const cs=x.indexOf('<c ',p); if(cs<0)break; const ce=x.indexOf('>',cs); const open=x.slice(cs,ce); const rM=/\br="([A-Za-z]+)\d+"/.exec(open);
+  if(x[ce-1]==='/'){ last=rM?colIdx(rM[1]):last+1; p=ce+1; continue; }
+  const end=x.indexOf('</c>',ce); if(end<0)break; const ci=rM?colIdx(rM[1]):last+1; last=ci; const tM=/\bt="([^"]+)"/.exec(open); const ty=tM?tM[1]:''; const inner=x.slice(ce+1,end); let v='';
+  if(ty==='inlineStr'){ let q=0; while(true){ const ts=inner.indexOf('<t',q); if(ts<0)break; const te=inner.indexOf('>',ts); if(inner[te-1]==='/'){q=te+1;continue;} const tc=inner.indexOf('</t>',te); if(tc<0)break; v+=inner.slice(te+1,tc); q=tc+4; } v=decodeXml(v); }
+  else { const vs=inner.indexOf('<v>'); if(vs>=0){ const ve=inner.indexOf('</v>',vs); const raw=inner.slice(vs+3,ve); v= ty==='s' ? (ss[parseInt(raw,10)]||'') : (ty==='str'?decodeXml(raw):raw); } }
+  if(v!=='') cells.set(ci,v); p=end+4; } return cells; }
+async function streamRows(file,en,ss,onRow,onProg){
+  const rd=(await entryStream(file,en)).getReader(); const dec=new TextDecoder(); let buf='',read=0,seen=0; const total=Math.max(en.uncompSize||1,1);
+  while(true){ const {value,done}=await rd.read(); if(value){read+=value.byteLength; buf+=dec.decode(value,{stream:true});} else if(done) buf+=dec.decode();
+    let cur=0; while(true){ const rs=buf.indexOf('<row ',cur); if(rs<0){ buf=done?'':buf.slice(Math.max(cur,buf.length-16)); break; } const te=buf.indexOf('>',rs); if(te<0){buf=buf.slice(rs);break;} if(buf[te-1]==='/'){cur=te+1;continue;}
+      const re=buf.indexOf('</row>',te); if(re<0){buf=buf.slice(rs);break;} const rn=parseInt((/\br="(\d+)"/.exec(buf.slice(rs,te))||[0,0])[1],10); const cells=rowCells(buf.slice(te+1,re),ss); cur=re+6; seen++;
+      if(cells.size) onRow(rn,cells); if(seen%2500===0){ onProg&&onProg(read/total); await yieldUI(); } }
+    if(done)break; }
+}
+const nh = v => norm(clean(v)).replace(/[^a-z0-9]/g,'');
+const ALIAS = {'codigo produto':['codigo do produto','cod produto','cod. produto'],'produto/resumo':['produto resumo','resumo','produto'],'descricao do produto':['descricao produto','descricao'],'qtd. multipla':['qtd multipla','quantidade multipla','qtde multipla']};
+function hcol(hm,key){ let c=hm.get(nh(key)); if(c)return c; for(const a of (ALIAS[key]||[])){ c=hm.get(nh(a)); if(c)return c; } return 0; }
+function price(v){ if(v==null||v==='')return null; let n; if(typeof v==='number') n=v; else { let t=String(v).replace(/R\$|%|\s/g,''); if(t.includes(','))t=t.replace(/\./g,'').replace(',','.'); n=Number(t);} return Number.isFinite(n)&&n>0?Math.round(n*100)/100:null; }
+
+
+async function importXlsx(file){
+  const pg=$('m-prog'); pg.style.display='block'; const bar=pg.firstElementChild; const setP=r=>bar.style.width=Math.round(r*100)+'%';
+  $('kgm-pe-status-text').textContent='⏳ Lendo '+file.name+'...'; setP(.02);
+  try{
+    const ents=await zipEntries(file); const wb=ents.get('xl/workbook.xml'), rels=ents.get('xl/_rels/workbook.xml.rels');
+    if(!wb||!rels) throw new Error('Estrutura do .xlsx não encontrada.');
+    const [wbX,relX]=await Promise.all([entryText(file,wb),entryText(file,rels)]);
+    const rel=new Map(); for(const m of relX.matchAll(/<Relationship\b[^>]*>/g)){ const id=/\bId="([^"]+)"/.exec(m[0]), tg=/\bTarget="([^"]+)"/.exec(m[0]); if(id&&tg){ let t=tg[1].replace(/^\/+/,''); if(!t.startsWith('xl/'))t='xl/'+t; rel.set(id[1],t);} }
+    const sheets=[]; for(const m of wbX.matchAll(/<sheet\b[^>]*>/g)){ const n=/\bname="([^"]+)"/.exec(m[0]), r=/\br:id="([^"]+)"/.exec(m[0]); if(n&&r) sheets.push({name:decodeXml(n[1]),path:rel.get(r[1])||''}); }
+    const find=n=>sheets.find(s=>norm(s.name)===norm(n));
+    const tab=find('Tabela'); if(!tab||!ents.has(tab.path)) throw new Error('Aba "Tabela" não encontrada nesta planilha.');
+    let ss=[]; const se=ents.get('xl/sharedStrings.xml'); if(se) ss=sharedStrings(await entryText(file,se)); setP(.12);
+    let mes=''; const ori=find('Orientacoes')||find('Orientações');
+    if(ori&&ents.has(ori.path)) await streamRows(file,ents.get(ori.path),ss,(rn,cells)=>{ for(const v of cells.values()){ const c=clean(v); if(/tabela referente ao m[eê]s/i.test(c)) mes=c.replace(/^tabela referente ao m[eê]s de\s*/i,'').trim(); } });
+    let hm=null,hr=0; const map=new Map();
+    await streamRows(file,ents.get(tab.path),ss,(rn,cells)=>{
+      if(!hm){ const m=new Map(); for(const [ci,v] of cells.entries()){ const k=nh(v); if(k&&!m.has(k)) m.set(k,ci);} if(m.has('tabela')&&(hcol(m,'codigo produto')||m.has('ufdestino'))){hm=m;hr=rn;} return; }
+      if(rn<=hr) return; const g=k=>{ const c=hcol(hm,k); return c?(cells.get(c)||''):''; };
+      if(clean(g('uf destino')).toUpperCase()!=='PE') return;
+      const codigo=normCod(clean(g('codigo produto'))); if(!codigo) return;
+      const resumo=clean(g('produto/resumo')), desc=clean(g('descricao do produto'));
+      const rec={codigo,resumo:resumo||desc,descricao:desc||resumo,familia:clean(g('familia')),pp:price(g('pp')),psd:price(g('psd')),pscf:price(g('pscf')),qm:clean(g('qtd. multipla'))};
+      const prev=map.get(codigo); const sc=r=>(r.pp?1:0)+(r.psd?1:0)+(r.pscf?1:0); if(!prev||sc(rec)>=sc(prev)) map.set(codigo,rec);
+    }, r=>setP(.15+r*.8));
+    if(!hm) throw new Error('Cabeçalho da aba "Tabela" não reconhecido.');
+    const list=[...map.values()]; if(!list.length) throw new Error('Nenhum produto com UF Destino = PE.');
+    const m={mes,n:list.length,quando:new Date().toLocaleDateString('pt-BR'),demo:false};
+    await idbPut('kv','pe',list); await idbPut('kv','meta',m);
+    setData(list,m); setP(1); showToast('✅ '+list.length.toLocaleString('pt-BR')+' produtos PE carregados');
+  }catch(err){ $('kgm-pe-status-text').textContent='📂 Importar Tabela Intelbras PE (.xlsx)'; showToast('❌ '+err.message,true); }
+  setTimeout(()=>pg.style.display='none',800);
+}
+
+const DEMO = [
+  ['EX-0001','EXEMPLO Câmera IP Bullet 2MP 30m',189.90,249.00,'Câmeras IP'],
+  ['EX-0002','EXEMPLO Câmera IP Dome 2MP 30m',179.90,239.00,'Câmeras IP'],
+  ['EX-0003','EXEMPLO Gravador NVR 8 canais',639.00,829.00,'Gravadores'],
+  ['EX-0004','EXEMPLO Switch 8 portas PoE',389.00,499.00,'Switches'],
+  ['EX-0005','EXEMPLO HD 1TB para CFTV',359.00,459.00,'Armazenamento'],
+  ['EX-0006','EXEMPLO Fonte 12V 5A',39.90,54.90,'Acessórios'],
+  ['EX-0007','EXEMPLO Central de alarme 8 zonas',349.00,449.00,'Alarmes'],
+  ['EX-0008','EXEMPLO Sensor infravermelho sem fio',69.90,92.00,'Alarmes'],
+].map(([codigo,resumo,psd,pscf,familia])=>({codigo,resumo,descricao:resumo,familia,psd,pscf,qm:''}));
+
+/* ---------- estado ---------- */
+let products = [], byCod = new Map(), meta = null;
+const fotos = new Map();
+let items = ls.get('copc_items', []);           // {id,codigo,name,qty,tier,manualPrice}
+let settings = { ...D.DEFAULT_SETTINGS, ...ls.get('copc_settings', {}) };
+let quote = ls.get('copc_quote', { client:'', discount:0, shipping:0, payment:'' });
+
+function setData(list,m){
+  products=list.map(p=>({...p,_s:norm(p.codigo+' '+p.resumo+' '+p.descricao+' '+p.familia)}));
+  byCod=new Map(products.map(p=>[p.codigo,p])); meta=m;
+  $('kgm-pe-status-text').textContent = m.demo ? '🧪 Exemplo com preços fictícios (só para testar)' :
+    '📊 Tabela PE'+(m.mes?' · '+m.mes:'')+' · '+m.n.toLocaleString('pt-BR')+' itens';
+  search(); renderQuote();
+}
+
+/* ---------- busca (mesmo cartão da Tabela PE da extensão) ---------- */
+function photoBtn(cod){ const f=fotos.get(cod); return `<button type="button" class="m-photo${f?' has':''}" data-photo="${esc(cod)}" title="Escolher foto da galeria">${f?`<img src="${f}" alt="">`:'📷<br>Foto'}</button>`; }
+function search(){
+  const q=norm($('kgm-b2b-query').value).trim(); const el=$('m-results');
+  if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.<br/>Ou toque em <em>Usar exemplo</em> para testar.</div>`; return; }
+  if(!q){ el.innerHTML=`<div class="kgm-empty">Digite o nome ou o código do produto.</div>`; return; }
+  const terms=q.split(/\s+/); const hits=[];
+  for(const p of products){ if(terms.every(t=>p._s.includes(t))){ hits.push(p); if(hits.length>=30)break; } }
+  if(!hits.length){ el.innerHTML=`<div class="kgm-empty">Nada encontrado para "${esc($('kgm-b2b-query').value)}".</div>`; return; }
+  el.innerHTML=hits.map(a=>{ const inQ=items.filter(i=>i.codigo===a.codigo).reduce((s,i)=>s+i.qty,0);
+    return `<div class="kgm-pe-strip">
+      <div class="kgm-pe-head"><strong>📊 Tabela Intelbras PE · ${esc(a.codigo)}</strong>${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
+      <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.qm?`<div class="kgm-hint-xs">Qtd. múltipla: ${esc(a.qm)}</div>`:''}</div></div>
+      <div class="kgm-pe-price-grid">
+        <div class="kgm-pe-cell"><span>PP</span><strong class="is-pp">${a.pp>0?brl(a.pp):'—'}</strong></div>
+        <div class="kgm-pe-cell"><span>PSD</span><strong class="is-psd">${a.psd>0?brl(a.psd):'—'}</strong></div>
+        <div class="kgm-pe-cell"><span>PSCF</span><strong class="is-pscf">${a.pscf>0?brl(a.pscf):'—'}</strong></div>
+      </div>
+      <div class="kgm-pe-actions is-pair">
+        <button type="button" class="kgm-pe-mini-btn is-accent" data-add="${esc(a.codigo)}" data-tier="psd">➕ Orç. PSD</button>
+        <button type="button" class="kgm-pe-mini-btn" data-add="${esc(a.codigo)}" data-tier="pscf">➕ Orç. PSCF</button>
+      </div></div>`; }).join('');
+}
+
+/* ---------- orçamento (mesmo cartão de item da aba 🧾 Orç.) ---------- */
+function save(){ ls.set('copc_items',items); ls.set('copc_quote',quote); }
+function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; const p=byCod.get(it.codigo); return p ? (p[it.tier]||0) : (it.lastPrice||0); }
+function pricedItems(){ return items.map(it=>({ name:it.name, sku:it.codigo, qty:it.qty, price:unitOf(it) })); }
+function msgArgs(){ return { items:pricedItems(), contactName:quote.client, discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
+function renderQuote(){
+  const el=$('kgm-quote-list');
+  $('kgm-tab-quote-count').textContent=items.length;
+  if(!items.length){ el.innerHTML=`<div class="kgm-empty">Nenhum item ainda.<br/>Busque na aba <strong>🔍 Busca</strong> e toque em <strong>➕ Orç. PSD</strong> ou <strong>➕ Orç. PSCF</strong>.</div>`; }
+  else el.innerHTML=items.map((it,idx)=>{ const u=unitOf(it); it.lastPrice=u;
+    return `<div class="kgm-quote-item">
+      <div class="kgm-qi-head"><div class="kgm-qi-name">${esc(it.name)}</div>
+        <div class="kgm-qi-head-actions"><button type="button" class="kgm-mini-icon kgm-qi-del" data-del="${idx}" title="Remover">✕</button></div></div>
+      <div class="m-qi-row">${photoBtn(it.codigo)}<div>
+        <div class="kgm-qi-controls">
+          <span class="kgm-tag">${esc(it.codigo)}</span>
+          <div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">-</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div>
+        </div>
+        <div class="kgm-qi-controls">
+          <span class="m-tier ${it.manualPrice>0?'':it.tier}">${it.manualPrice>0?'✏️ manual':it.tier.toUpperCase()}</span>
+          <div class="kgm-qi-right"><input class="kgm-price-inline${it.tier==='pscf'&&!(it.manualPrice>0)?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${u>0?u.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div>
+        </div>
+      </div></div></div>`; }).join('');
+  const allPscf=items.length&&items.every(i=>i.tier==='pscf');
+  $('m-tier-btn').textContent= allPscf ? '🏷️ Voltar tudo para PSD (revenda)' : '🏷️ Usar PSCF (consumidor) em tudo';
+  $('m-tier-btn').classList.toggle('is-active', !!allPscf);
+  totals(); save();
+}
+function totals(){ const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); }
+function addItem(cod,tier){ const p=byCod.get(cod); if(!p)return; if(!(p[tier]>0)){ showToast('⚠️ Este produto está sem '+tier.toUpperCase()+' na Tabela PE.',true); return; }
+  const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier,manualPrice:0});
+  renderQuote(); search(); showToast(`✅ ${ex?'+1 · ':''}${p.resumo} (${tier.toUpperCase()} ${brl(p[tier])})`); }
+
+/* ---------- fotos ---------- */
+let photoCod=null;
+function resizeImage(file){ return new Promise((res,rej)=>{ const img=new Image(); const url=URL.createObjectURL(file); img.onload=()=>{ const s=Math.min(1,1000/Math.max(img.width,img.height)); const cv=document.createElement('canvas'); cv.width=Math.round(img.width*s); cv.height=Math.round(img.height*s); const g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); g.drawImage(img,0,0,cv.width,cv.height); URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg',.85)); }; img.onerror=()=>rej(new Error('img')); img.src=url; }); }
+$('m-file-photo').addEventListener('change', async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f||!photoCod)return; try{ const d=await resizeImage(f); fotos.set(photoCod,d); await idbPut('fotos',photoCod,d); manualPhotos.add(photoCod); ls.set('copc_manual_photos',[...manualPhotos]); renderPhotoBar(); renderQuote(); search(); showToast('📷 Foto salva para o código '+photoCod); }catch(err){ showToast('❌ Não consegui abrir essa imagem',true); } });
+
+/* ---------- arquivo de fotos do Dashboard (📱 Fotos p/ celular) ---------- */
+let manualPhotos = new Set(ls.get('copc_manual_photos', []));
+function renderPhotoBar(){ const n=fotos.size; $('m-photo-text').textContent = n ? `📷 ${n.toLocaleString('pt-BR')} foto${n===1?'':'s'} no celular` : '📷 Nenhuma foto importada'; }
+async function importPhotosFile(file){
+  try{
+    const data=JSON.parse(await file.text());
+    if(!data||data.tipo!=='cop-fotos'||!data.fotos||typeof data.fotos!=='object') throw new Error('Este não é o arquivo de fotos do COP (COP-fotos).');
+    let n=0, kept=0;
+    for(const [code,d] of Object.entries(data.fotos)){
+      if(typeof d!=='string'||!/^data:image\/(jpeg|png|webp);base64,/.test(d)) continue;
+      if(manualPhotos.has(code)&&fotos.get(code)){ kept++; continue; }
+      fotos.set(code,d); await idbPut('fotos',code,d); n++;
+    }
+    renderPhotoBar(); renderQuote(); search();
+    showToast(`📷 ${n.toLocaleString('pt-BR')} fotos importadas${kept?` · ${kept} suas da galeria mantidas`:''}`);
+  }catch(err){ showToast('❌ '+(err.message||'Não consegui ler o arquivo de fotos.'),true); }
+}
+
+/* ---------- envio ---------- */
+function dataUrlToFile(d,name){ const [h,b]=d.split(','); const bin=atob(b); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new File([u],name,{type:(/:(.*?);/.exec(h)||[0,'image/jpeg'])[1]}); }
+let lastText='';
+async function share({ files, text, preview }){
+  try{ await navigator.clipboard.writeText(text); }catch(e){}
+  let why='';
+  if(navigator.share){
+    try{ const data={text}; if(files.length&&navigator.canShare&&navigator.canShare({files})) data.files=files; await navigator.share(data); showToast('✅ Enviado para o compartilhamento. O texto também ficou copiado.'); return; }
+    catch(e){ if(e&&e.name==='AbortError') return; why='O compartilhamento do iPhone não é liberado dentro do Claude.'; }
+  } else why='Este navegador não tem o compartilhamento aqui.';
+  $('m-share-msg').textContent=why+' No app instalado, este botão abre direto o compartilhamento com '+(files.length?files.length+' imagem(ns) e o texto.':'o texto.')+' Aqui você confere o que iria:';
+  $('m-share-imgs').innerHTML=preview.map(src=>`<img src="${src}" alt="">`).join('');
+  $('m-share-text').textContent=text; $('m-share-box').classList.remove('kgm-hidden');
+  $('m-share-box').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function needItems(){ if(!items.length){ showToast('Adicione pelo menos 1 item ao orçamento primeiro.',true); return false; } return true; }
+$('m-send').onclick=()=>{ if(!needItems())return; lastText=D.formatQuoteMessage(msgArgs());
+  const codes=[...new Set(items.map(i=>i.codigo))].filter(c=>fotos.get(c));
+  share({ files:codes.map((c,i)=>dataUrlToFile(fotos.get(c),`${i+1}-${c}.jpg`)), text:lastText, preview:codes.map(c=>fotos.get(c)) }); };
+$('m-send-img').onclick=()=>{ if(!needItems())return; const cv=D.renderQuoteCardCanvas(msgArgs()); const d=cv.toDataURL('image/png');
+  lastText=D.applyTemplateVars('Segue sua cotação{nome_virgula}! Qualquer dúvida ou ajuste, é só me avisar.',{contactName:quote.client,settings});
+  share({ files:[dataUrlToFile(d,'cotacao.png')], text:lastText, preview:[d] }); };
+$('m-copy').onclick=async()=>{ if(!needItems())return; const t=D.formatQuoteMessage(msgArgs()); try{ await navigator.clipboard.writeText(t); showToast('📋 Texto da cotação copiado'); }catch(e){ $('m-share-msg').textContent='Não deu para copiar automático aqui: segure o texto abaixo e copie.'; $('m-share-imgs').innerHTML=''; $('m-share-text').textContent=t; $('m-share-box').classList.remove('kgm-hidden'); } };
+$('m-share-close').onclick=()=>$('m-share-box').classList.add('kgm-hidden');
+$('m-clear').onclick=()=>{ if(!items.length)return; const old=items; items=[]; renderQuote(); search();
+  const t=$('kgm-wa-toast'); t.innerHTML='🗑️ Orçamento limpo · <button type="button" class="kgm-link" id="m-undo">Desfazer</button>'; t.className='kgm-wa-toast show'; clearTimeout(toastT);
+  $('m-undo').onclick=()=>{ items=old; renderQuote(); search(); t.className='kgm-wa-toast'; }; toastT=setTimeout(()=>t.className='kgm-wa-toast',6000); };
+$('m-tier-btn').onclick=()=>{ if(!items.length)return; const to=items.every(i=>i.tier==='pscf')?'psd':'pscf'; items.forEach(i=>{ const p=byCod.get(i.codigo); if(!p||p[to]>0){ i.tier=to; i.manualPrice=0; } }); renderQuote(); showToast(to==='pscf'?'🏷️ Orçamento em PSCF (consumidor)':'🏷️ Orçamento em PSD (revenda)'); };
+
+/* ---------- abas e eventos ---------- */
+function openTab(tab){ document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('.kgm-wa-pane').forEach(p=>p.classList.remove('active')); $(tab==='settings'?'m-pane-settings':'kgm-pane-'+tab).classList.add('active'); window.scrollTo(0,0); }
+document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+$('m-btn-settings').onclick=()=>{ $('m-set-seller').value=settings.sellerName||''; $('m-set-company').value=settings.companyName||''; $('m-set-pay').value=settings.defaultPayment||''; $('m-set-val').value=settings.defaultValidity||''; openTab('settings'); };
+$('m-settings-back').onclick=()=>openTab('quote');
+$('m-set-save').onclick=()=>{ settings={...settings,sellerName:$('m-set-seller').value.trim(),companyName:$('m-set-company').value.trim(),defaultPayment:$('m-set-pay').value.trim(),defaultValidity:$('m-set-val').value.trim()}; ls.set('copc_settings',{sellerName:settings.sellerName,companyName:settings.companyName,defaultPayment:settings.defaultPayment,defaultValidity:settings.defaultValidity}); showToast('💾 Configurações salvas'); openTab('quote'); };
+$('kgm-pe-status-bar').onclick=()=>$('m-file-xlsx').click();
+$('m-photo-bar').onclick=()=>$('m-file-fotos').click();
+$('m-file-fotos').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPhotosFile(f); });
+window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
+$('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
+$('m-demo').onclick=()=>{ setData(DEMO,{demo:true,n:DEMO.length}); $('kgm-b2b-query').value='exemplo'; search(); };
+$('kgm-b2b-query').addEventListener('input',search);
+$('m-client').value=quote.client||''; $('kgm-q-discount').value=quote.discount||0; $('kgm-q-shipping').value=quote.shipping||0; $('kgm-q-payment').value=quote.payment||'';
+$('kgm-q-payment').placeholder=settings.defaultPayment||'';
+for(const [id,k] of [['m-client','client'],['kgm-q-discount','discount'],['kgm-q-shipping','shipping'],['kgm-q-payment','payment']]) $(id).addEventListener('input',()=>{ quote[k]=$(id).value; save(); totals(); });
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-add]'); if(a){ addItem(a.dataset.add,a.dataset.tier); return; }
+  const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
+  const d=e.target.closest('[data-del]'); if(d){ items.splice(+d.dataset.del,1); renderQuote(); search(); return; }
+  const inc=e.target.closest('[data-inc]'); if(inc){ items[+inc.dataset.inc].qty++; renderQuote(); return; }
+  const dec=e.target.closest('[data-dec]'); if(dec){ const it=items[+dec.dataset.dec]; if(it.qty>1){ it.qty--; renderQuote(); } return; }
+});
+document.addEventListener('input',e=>{
+  const qi=e.target.dataset.q, ui=e.target.dataset.u;
+  if(qi!==undefined){ const n=parseInt(e.target.value,10); if(n>0){ items[+qi].qty=n; save(); totals(); } }
+  if(ui!==undefined){ const it=items[+ui]; const v=D.parsePriceBRL(e.target.value); const p=byCod.get(it.codigo); const tab=p?p[it.tier]:0; it.manualPrice = v>0 && Math.abs(v-tab)>0.004 ? v : 0; save(); totals(); }
+});
+document.addEventListener('change',e=>{ if(e.target.dataset.u!==undefined||e.target.dataset.q!==undefined) renderQuote(); });
+const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-top',document.querySelector('.kgm-wa-topbar').offsetHeight+'px')); ro.observe(document.querySelector('.kgm-wa-topbar'));
+
+/* ---------- início ---------- */
+(async()=>{
+  renderQuote(); search();
+  await openDB();
+  try{ if(db){ const r=db.transaction('fotos').objectStore('fotos').openCursor(); await new Promise(res=>{ r.onsuccess=()=>{ const c=r.result; if(c){ fotos.set(c.key,c.value); c.continue(); } else res(); }; r.onerror=res; }); } }catch(e){}
+  renderPhotoBar();
+  const list=await idbGet('kv','pe'), m=await idbGet('kv','meta');
+  if(list&&list.length&&m) setData(list,m); else { renderQuote(); search(); }
+})();
+}

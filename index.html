@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>COP Cotação</title>
+<meta name="claude:search" content="Versão de celular do painel de orçamento de uma extensão de vendas para WhatsApp: busca produtos na tabela de preços importada de uma planilha .xlsx, monta o orçamento com quantidade, preço e foto de cada item e envia o texto, as fotos e a imagem da cotação pelo compartilhamento do telefone. Visual escuro no estilo do WhatsApp, com abas Busca e Orçamento.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="COP Cotação">
+<meta name="theme-color" content="#202c33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles/whatsapp.css">
+<link rel="stylesheet" href="mobile.css">
+</head>
+<body>
+<div id="kgm-wa-root">
+  <aside id="kgm-wa-panel">
+    <div class="kgm-wa-topbar">
+      <div class="kgm-wa-topbar-main">
+        <div class="kgm-wa-brand">
+          <span class="kgm-wa-logo">⚡</span>
+          <div class="kgm-wa-title">COP-Vendas <span class="kgm-v-tag">v1.0</span> <span class="kgm-v-tag m-tag">📱 Cotação</span></div>
+        </div>
+        <div class="kgm-wa-top-actions">
+          <button id="m-btn-settings" class="kgm-wa-icon-btn" title="Configurações">⚙️</button>
+        </div>
+      </div>
+      <button type="button" id="kgm-pe-status-bar" class="kgm-pe-status-bar" title="Importar Tabela Intelbras PE (.xlsx)">
+        <span id="kgm-pe-status-text" class="kgm-pe-status-text">📂 Importar Tabela Intelbras PE (.xlsx)</span>
+        <span class="m-pe-status-act">Importar</span>
+      </button>
+      <button type="button" id="m-photo-bar" class="kgm-pe-status-bar" title="Importar o arquivo de fotos gerado no Dashboard (📱 Fotos p/ celular)">
+        <span id="m-photo-text" class="kgm-pe-status-text">📷 Nenhuma foto importada</span>
+        <span class="m-pe-status-act">Importar fotos</span>
+      </button>
+      <div class="m-prog" id="m-prog"><i></i></div>
+      <input type="file" id="m-file-xlsx" accept=".xlsx" hidden>
+      <input type="file" id="m-file-photo" accept="image/*" hidden>
+      <input type="file" id="m-file-fotos" accept=".json,application/json" hidden>
+    </div>
+
+    <nav class="kgm-wa-tabs">
+      <button class="kgm-wa-tab active" data-tab="b2bsearch">🔍 Busca</button>
+      <button class="kgm-wa-tab" data-tab="quote">🧾 Orç.<span id="kgm-tab-quote-count" class="kgm-mini-pill">0</span></button>
+    </nav>
+
+    <div id="kgm-wa-toast" class="kgm-wa-toast"></div>
+
+    <!-- BUSCA NA TABELA PE -->
+    <section id="kgm-pane-b2bsearch" class="kgm-wa-pane active">
+      <div class="kgm-row-between">
+        <strong class="kgm-sec-label">🔍 Preço Rápido (Tabela PE)</strong>
+        <button id="m-demo" class="kgm-link">Usar exemplo</button>
+      </div>
+      <div class="kgm-card">
+        <label class="kgm-mini-field">
+          <span>Nome ou código do produto</span>
+          <input id="kgm-b2b-query" class="kgm-input" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Ex: VIP 1230 ou 4564058">
+        </label>
+      </div>
+      <div id="m-results" class="kgm-list"></div>
+    </section>
+
+    <!-- ORÇAMENTO -->
+    <section id="kgm-pane-quote" class="kgm-wa-pane">
+      <div class="kgm-card">
+        <label class="kgm-mini-field">
+          <span>Nome do cliente (aparece no "Olá, Nome!")</span>
+          <input id="m-client" class="kgm-input" type="text" autocomplete="off" placeholder="Ex: KGM - Seg Total Caruaru 11493 - João">
+        </label>
+      </div>
+
+      <div id="kgm-quote-list" class="kgm-list"></div>
+
+      <div class="kgm-card kgm-quote-calc">
+        <div class="kgm-pscf-bar">
+          <span class="kgm-hint-xs">Preço da Tabela PE:</span>
+          <button type="button" id="m-tier-btn" class="kgm-pscf-toggle">🏷️ Usar PSCF (consumidor)</button>
+        </div>
+        <div class="kgm-grid-2">
+          <label class="kgm-mini-field">
+            <span>Desc. (%)</span>
+            <input id="kgm-q-discount" class="kgm-input" type="number" inputmode="decimal" min="0" max="90" step="0.5" value="0">
+          </label>
+          <label class="kgm-mini-field">
+            <span>Frete (R$)</span>
+            <input id="kgm-q-shipping" class="kgm-input" type="text" inputmode="decimal" value="0">
+          </label>
+        </div>
+        <label class="kgm-mini-field">
+          <span>Condição de pagamento (texto na cotação)</span>
+          <input id="kgm-q-payment" class="kgm-input" type="text">
+        </label>
+        <div class="kgm-quote-totals">
+          <div class="kgm-row-between">
+            <span>Total da cotação:</span>
+            <strong id="kgm-q-total" class="kgm-total-value">R$ 0,00</strong>
+          </div>
+        </div>
+        <button id="m-send" class="kgm-btn-primary kgm-btn-lg">📲 Enviar no WhatsApp (texto + fotos)</button>
+        <div class="kgm-grid-2">
+          <button id="m-send-img" class="kgm-btn-secondary">🖼️ Enviar Imagem</button>
+          <button id="m-copy" class="kgm-btn-secondary">📋 Copiar Texto</button>
+        </div>
+        <button id="m-clear" class="kgm-btn-secondary">🗑️ Limpar orçamento</button>
+      </div>
+
+      <div id="m-share-box" class="kgm-card kgm-hidden">
+        <div class="kgm-row-between">
+          <strong class="kgm-sec-label">📲 O que vai para o WhatsApp</strong>
+          <button id="m-share-close" class="kgm-link">Fechar</button>
+        </div>
+        <div id="m-share-msg" class="kgm-hint-xs"></div>
+        <div id="m-share-imgs" class="m-share-imgs"></div>
+        <pre id="m-share-text" class="m-share-text"></pre>
+      </div>
+    </section>
+
+    <!-- CONFIGURAÇÕES -->
+    <section id="m-pane-settings" class="kgm-wa-pane">
+      <div class="kgm-row-between">
+        <strong class="kgm-sec-label">⚙️ Configurações</strong>
+        <button id="m-settings-back" class="kgm-link">← Voltar</button>
+      </div>
+      <div class="kgm-card">
+        <label class="kgm-mini-field"><span>Seu nome (assinatura)</span><input id="m-set-seller" class="kgm-input" type="text"></label>
+        <label class="kgm-mini-field"><span>Empresa / Distribuidora</span><input id="m-set-company" class="kgm-input" type="text"></label>
+        <label class="kgm-mini-field"><span>Pagamento padrão</span><input id="m-set-pay" class="kgm-input" type="text"></label>
+        <label class="kgm-mini-field"><span>Validade padrão</span><input id="m-set-val" class="kgm-input" type="text"></label>
+        <div class="kgm-hint-xs">Ficam salvos só neste celular.</div>
+        <button id="m-set-save" class="kgm-btn-primary">💾 Salvar</button>
+      </div>
+    </section>
+  </aside>
+</div>
+<script src="shared/defaults.js"></script>
+<script src="app.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
