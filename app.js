@@ -95,29 +95,17 @@ async function importXlsx(file){
   setTimeout(()=>pg.style.display='none',800);
 }
 
-const DEMO = [
-  ['EX-0001','EXEMPLO Câmera IP Bullet 2MP 30m',189.90,249.00,'Câmeras IP'],
-  ['EX-0002','EXEMPLO Câmera IP Dome 2MP 30m',179.90,239.00,'Câmeras IP'],
-  ['EX-0003','EXEMPLO Gravador NVR 8 canais',639.00,829.00,'Gravadores'],
-  ['EX-0004','EXEMPLO Switch 8 portas PoE',389.00,499.00,'Switches'],
-  ['EX-0005','EXEMPLO HD 1TB para CFTV',359.00,459.00,'Armazenamento'],
-  ['EX-0006','EXEMPLO Fonte 12V 5A',39.90,54.90,'Acessórios'],
-  ['EX-0007','EXEMPLO Central de alarme 8 zonas',349.00,449.00,'Alarmes'],
-  ['EX-0008','EXEMPLO Sensor infravermelho sem fio',69.90,92.00,'Alarmes'],
-].map(([codigo,resumo,psd,pscf,familia])=>({codigo,resumo,descricao:resumo,familia,psd,pscf,qm:''}));
-
 /* ---------- estado ---------- */
 let products = [], byCod = new Map(), meta = null;
 const fotos = new Map();
-let items = ls.get('copc_items', []);           // {id,codigo,name,qty,tier,manualPrice}
+let items = ls.get('copc_items', []).filter(i => !/^EX-\d{4}$/.test(i.codigo)); // limpa itens de teste antigos           // {id,codigo,name,qty,tier,manualPrice}
 let settings = { ...D.DEFAULT_SETTINGS, ...ls.get('copc_settings', {}) };
 let quote = ls.get('copc_quote', { client:'', discount:0, shipping:0, payment:'' });
 
 function setData(list,m){
   products=list.map(p=>({...p,_s:norm(p.codigo+' '+p.resumo+' '+p.descricao+' '+p.familia)}));
   byCod=new Map(products.map(p=>[p.codigo,p])); meta=m;
-  $('kgm-pe-status-text').textContent = m.demo ? '🧪 Exemplo com preços fictícios (só para testar)' :
-    '📊 Tabela PE'+(m.mes?' · '+m.mes:'')+' · '+m.n.toLocaleString('pt-BR')+' itens';
+  $('kgm-pe-status-text').textContent = '📊 Tabela PE'+(m.mes?' · '+m.mes:'')+' · '+m.n.toLocaleString('pt-BR')+' itens';
   search(); renderQuote();
 }
 
@@ -125,7 +113,7 @@ function setData(list,m){
 function photoBtn(cod){ const f=fotos.get(cod); return `<button type="button" class="m-photo${f?' has':''}" data-photo="${esc(cod)}" title="Escolher foto da galeria">${f?`<img src="${f}" alt="">`:'📷<br>Foto'}</button>`; }
 function search(){
   const q=norm($('kgm-b2b-query').value).trim(); const el=$('m-results');
-  if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.<br/>Ou toque em <em>Usar exemplo</em> para testar.</div>`; return; }
+  if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.</div>`; return; }
   if(!q){ el.innerHTML=`<div class="kgm-empty">Digite o nome ou o código do produto.</div>`; return; }
   const terms=q.split(/\s+/); const hits=[];
   for(const p of products){ if(terms.every(t=>p._s.includes(t))){ hits.push(p); if(hits.length>=30)break; } }
@@ -241,7 +229,6 @@ $('m-photo-bar').onclick=()=>$('m-file-fotos').click();
 $('m-file-fotos').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPhotosFile(f); });
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
-$('m-demo').onclick=()=>{ setData(DEMO,{demo:true,n:DEMO.length}); $('kgm-b2b-query').value='exemplo'; search(); };
 $('kgm-b2b-query').addEventListener('input',search);
 $('m-client').value=quote.client||''; $('kgm-q-discount').value=quote.discount||0; $('kgm-q-shipping').value=quote.shipping||0; $('kgm-q-payment').value=quote.payment||'';
 $('kgm-q-payment').placeholder=settings.defaultPayment||'';
