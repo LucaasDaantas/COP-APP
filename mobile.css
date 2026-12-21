@@ -69,3 +69,46 @@ html, body { margin: 0; background: #111b21; }
 .kgm-pe-mini-btn.m-add-b2b { width: 100%; border-color: rgba(56, 189, 248, .45); color: #38bdf8; }
 .m-sheet-opt.is-b2b { border-color: rgba(56, 189, 248, .5); color: #38bdf8; }
 .m-sheet-opt small { color: #fbbf24; font-weight: 500; }
+
+/* 🔍 Ler pedido do cliente */
+.m-lp-open-btn { display: block; width: 100%; margin: 0 0 10px; min-height: 48px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, .45); background: rgba(56, 189, 248, .1); color: #38bdf8; font-weight: 700; font-size: 15px; }
+.m-lp-open-btn small { font-weight: 500; color: #8696a0; }
+.m-lp { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; position: fixed; inset: 0; z-index: 2147483647; background: rgba(0, 0, 0, .6); display: flex; align-items: flex-end; }
+.m-lp[hidden] { display: none; }
+body.m-lp-open { overflow: hidden; }
+.m-lp-box { width: 100%; max-height: 94vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #111b21; border-top: 2px solid #00a884; border-radius: 16px 16px 0 0; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+.m-lp-head { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+.m-lp-tabs { display: flex; gap: 6px; }
+.m-lp-tab { flex: 1; min-height: 42px; border-radius: 8px; border: 1px solid #2a3942; background: #202c33; color: #8696a0; font-weight: 700; }
+.m-lp-tab.active { background: #00a884; border-color: #00a884; color: #0b141a; }
+#m-lp-msg, #m-lp-photo { display: flex; flex-direction: column; gap: 8px; }
+#m-lp-msg[hidden], #m-lp-photo[hidden] { display: none; }
+.m-lp-text { min-height: 110px; font-size: 16px; resize: vertical; }
+.m-lp-nokey { font-size: 13px; color: #fbbf24; background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .35); border-radius: 8px; padding: 8px 10px; }
+.m-lp-nokey[hidden] { display: none; }
+.m-lp-thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.m-lp-thumb { position: relative; width: 74px; height: 74px; border-radius: 8px; overflow: hidden; border: 1px solid #2a3942; }
+.m-lp-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.m-lp-thumb button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .7); color: #fff; font-size: 12px; }
+.m-lp-rows { display: flex; flex-direction: column; gap: 8px; }
+.m-lp-sum { font-size: 13px; color: #cbd5e1; font-weight: 600; }
+.m-lp-row { background: #202c33; border: 1px solid #2a3942; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.m-lp-row.is-off { opacity: .6; }
+.m-lp-top { display: flex; gap: 8px; align-items: flex-start; }
+.m-lp-check input { width: 22px; height: 22px; margin: 6px 0 0; accent-color: #00a884; }
+.m-lp-qty { width: 54px; min-height: 36px; text-align: center; border-radius: 8px; border: 1px solid #2a3942; background: #111b21; color: #e9edef; font-size: 16px; font-weight: 700; }
+.m-lp-desc { flex: 1; font-size: 14px; color: #e9edef; line-height: 1.35; }
+.m-lp-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; margin-left: 2px; }
+.m-lp-badge.is-ok { background: rgba(52, 211, 153, .15); color: #34d399; }
+.m-lp-badge.is-learned { background: rgba(167, 139, 250, .18); color: #c4b5fd; }
+.m-lp-badge.is-many { background: rgba(251, 191, 36, .15); color: #fbbf24; }
+.m-lp-badge.is-none { background: rgba(251, 113, 133, .15); color: #fb7185; }
+.m-lp-sel { font-size: 14px; min-height: 40px; }
+.m-lp-chosen { font-size: 12.5px; color: #8696a0; }
+.m-lp-chosen strong { color: #34d399; }
+.m-lp-find input { font-size: 15px; min-height: 36px; }
+.m-lp-add { position: sticky; bottom: 0; min-height: 50px; font-size: 16px; }
+.m-lp-add[hidden] { display: none; }
+.m-lp-toast { position: sticky; top: 0; z-index: 2; font-size: 13.5px; font-weight: 600; padding: 9px 11px; border-radius: 9px; background: #064e3b; color: #d1fae5; }
+.m-lp-toast.is-err { background: #4c0519; color: #fecdd3; }
+.m-lp-toast[hidden] { display: none; }

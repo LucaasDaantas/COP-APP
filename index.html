@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=5">
-<link rel="stylesheet" href="mobile.css?v=5">
+<link rel="stylesheet" href="styles/whatsapp.css?v=6">
+<link rel="stylesheet" href="mobile.css?v=6">
 </head>
 <body>
 <div id="kgm-wa-root">
@@ -64,6 +64,7 @@
 
     <!-- ORÇAMENTO -->
     <section id="kgm-pane-quote" class="kgm-wa-pane">
+      <button type="button" class="m-lp-open-btn" data-lp-open>🔍 Ler pedido do cliente <small>(mensagem ou foto)</small></button>
       <div class="kgm-card">
         <label class="kgm-mini-field">
           <span>Nome do cliente (aparece no "Olá, Nome!")</span>
@@ -128,14 +129,45 @@
         <label class="kgm-mini-field"><span>Empresa / Distribuidora</span><input id="m-set-company" class="kgm-input" type="text"></label>
         <label class="kgm-mini-field"><span>Pagamento padrão</span><input id="m-set-pay" class="kgm-input" type="text"></label>
         <label class="kgm-mini-field"><span>Validade padrão</span><input id="m-set-val" class="kgm-input" type="text"></label>
+        <label class="kgm-mini-field"><span>🤖 Chave da IA (Gemini) para ler fotos de pedido</span><input id="m-set-aikey" class="kgm-input" type="password" autocomplete="off" placeholder="Cole aqui a mesma chave da extensão (AIza… ou AQ.…)"></label>
+        <div class="kgm-hint-xs">A chave fica só neste celular. Ao ler uma foto, a imagem vai para o Google (Gemini) para ser lida.</div>
         <div class="kgm-hint-xs">Ficam salvos só neste celular.</div>
         <button id="m-set-save" class="kgm-btn-primary">💾 Salvar</button>
       </div>
     </section>
   </aside>
 </div>
-<script src="shared/defaults.js?v=5"></script>
-<script src="app.js?v=5"></script>
+
+<!-- 🔍 LER PEDIDO DO CLIENTE -->
+<div id="m-lp" class="m-lp" hidden>
+  <div class="m-lp-box">
+    <div id="m-lp-toast" class="m-lp-toast" hidden></div>
+    <div class="m-lp-head"><strong>🔍 Ler pedido do cliente</strong><button type="button" id="m-lp-close" class="kgm-link">✕ Fechar</button></div>
+    <div class="m-lp-tabs">
+      <button type="button" id="m-lp-tab-msg" class="m-lp-tab active">💬 Mensagem</button>
+      <button type="button" id="m-lp-tab-photo" class="m-lp-tab">📸 Foto (IA)</button>
+    </div>
+    <div id="m-lp-msg">
+      <div class="kgm-hint-xs">No WhatsApp, segure a mensagem do cliente e toque em <strong>Copiar</strong>. Depois toque em <strong>📋 Colar e ler</strong>.<br>📸 Pedido em foto ou print? Abra a imagem, segure o dedo no texto e toque em <strong>Copiar</strong> (Texto ao Vivo do iPhone): funciona igual, sem IA.</div>
+      <button type="button" id="m-lp-paste" class="kgm-btn-primary">📋 Colar e ler</button>
+      <textarea id="m-lp-text" class="kgm-input m-lp-text" rows="5" placeholder="Ou cole/digite aqui a lista do cliente, um item por linha. Ex.:&#10;10 câmeras vhd 1220&#10;2 DVR mhdx 1104&#10;fonte 12v 5a x4"></textarea>
+      <button type="button" id="m-lp-read" class="kgm-btn-secondary">🔍 Ler texto</button>
+    </div>
+    <div id="m-lp-photo" hidden>
+      <div class="kgm-hint-xs">Escolha a foto ou o print do pedido (até 6). A IA lê os produtos e as quantidades, igual ao 🔍 Ler chat da extensão.</div>
+      <div id="m-lp-nokey" class="m-lp-nokey" hidden>🤖 Falta a chave da IA. <button type="button" id="m-lp-goto-settings" class="kgm-link">Colocar em ⚙️ Configurações</button></div>
+      <button type="button" id="m-lp-photo-pick" class="kgm-btn-secondary">🖼️ Escolher foto ou print</button>
+      <input id="m-lp-photo-file" type="file" accept="image/*" multiple hidden>
+      <div id="m-lp-photo-thumbs" class="m-lp-thumbs"></div>
+      <button type="button" id="m-lp-photo-read" class="kgm-btn-primary" hidden>🤖 Ler com a IA</button>
+    </div>
+    <div id="m-lp-rows" class="m-lp-rows"></div>
+    <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
+  </div>
+</div>
+<script src="shared/defaults.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script src="ler-pedido.js?v=6"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

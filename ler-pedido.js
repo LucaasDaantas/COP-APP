@@ -1,0 +1,409 @@
+/* COP Cotação — 🔍 Ler pedido do cliente (igual ao "🔍 Ler chat" da extensão)
+   1) Mensagem colada  2) Texto copiado de foto/print (Texto ao Vivo do iPhone)  3) Foto lida pela IA (Gemini, chave só no celular)
+   A) várias opções quando o item bate com mais de um produto  B) lembra a escolha para a próxima vez */
+(function () {
+  'use strict';
+  const API = () => window.COP_api;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const LEARN_KEY = 'copc_learned';
+  const AI_KEY = 'copc_ai_key';
+  let lpToastT;
+  function toast(msg, isErr) {
+    const box = $('m-lp');
+    if (!box || box.hidden) { API().toast(msg, isErr); return; }
+    const t = $('m-lp-toast'); t.textContent = msg; t.className = 'm-lp-toast' + (isErr ? ' is-err' : ''); t.hidden = false;
+    clearTimeout(lpToastT); lpToastT = setTimeout(() => { t.hidden = true; }, 4000);
+  }
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+  /* ---------- quantidade + descrição (mesmas regras da extensão) ---------- */
+  const WORD_NUMBERS = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, 'três': 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12, treze: 13, catorze: 14, quatorze: 14, quinze: 15, dezesseis: 16, dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100 };
+  const WORD_NUM_RE = new RegExp(`^(${Object.keys(WORD_NUMBERS).join('|')})\\s+(.+)$`, 'i');
+  function isLeadingTechSpec(str) {
+    const s = String(str || '').trim();
+    if (!s) return false;
+    if (/^\d+\s*\/\s*\d+\b/.test(s)) return true;
+    if (/^\d+[.,]\d+/.test(s)) return true;
+    if (/^\d+(?:[.,]\d+)?\s*[x×]\s*\d+/i.test(s)) return true;
+    return /^\d+(?:[.,]\d+)?\s*(?:v|vac|vdc|va|kva|w|kw|a|ma|ah|mah|mp|k|gb|tb|mb|ghz|mhz|khz|hz|awg|mm|cm|pol|polegadas?|["']|db|dbi|rpm|kg|g|ml|l|cat\d)\b/i.test(s);
+  }
+  function sanitizeItem(rawDesc, rawQty = 1) {
+    let qty = Math.max(1, parseInt(rawQty, 10) || 1);
+    let desc = String(rawDesc || '').replace(/\s+/g, ' ').replace(/^[\-\*•▪►➤✅☑️🔹🔸➡️👉]+\s*/u, '').trim();
+    if (!desc) return null;
+    const mOrd = desc.match(/^\d{1,3}\s*[°ºª]\s*(?:[-–—.):\/]\s*)?(.+)$/);
+    if (mOrd && /[a-zA-ZÀ-ÿ]/.test(mOrd[1])) desc = mOrd[1].trim();
+    const mItem = desc.match(/^(?:itens|item|n[°ºª.]?|#)\s*\d{1,3}\s*(?:[-–—.):\/]\s*|\s+)(.+)$/i);
+    if (mItem && /[a-zA-ZÀ-ÿ]/.test(mItem[1])) desc = mItem[1].trim();
+    const mDouble = desc.match(/^\d{1,3}\s*(?:\.|[)]|[-–—])\s*(.+)$/);
+    if (mDouble) {
+      const rest = mDouble[1].trim();
+      const restStartsWithQty = (!isLeadingTechSpec(rest) && /^\d{1,4}(?:\s*(?:[x×]|un\.?|und\.?|p[cç]s?\.?)(?=\s|[-–—.):\/]|$)|\s+[a-zA-ZÀ-ÿ])/i.test(rest)) || WORD_NUM_RE.test(rest);
+      if (restStartsWithQty) desc = rest;
+    }
+    if (!isLeadingTechSpec(desc)) {
+      const mUnitPhrase = desc.match(/^(\d{1,4})\s+((?:metros?|mts?\.?|caixas?|cxs?\.?|rolos?|pacotes?|pcts?\.?|kits?|pares?|barras?|tubos?|bobinas?)\s+(?:de\s+|da\s+|do\s+|dos\s+|das\s+)?[a-zA-ZÀ-ÿ].+)$/i);
+      const mSuffixed = !mUnitPhrase ? desc.match(/^(\d{1,4})\s*(?:(?:[x×]|un\.?|und\.?|unid\.?|unidades?|p[cç]s?\.?|pe[cç]as?)(?=\s|[-–—.):\/])|\.|[-–—)])\s*(.+)$/i) : null;
+      const mNumSpace = !mUnitPhrase && !mSuffixed ? desc.match(/^(\d{1,4})\s+(.+)$/) : null;
+      const mLead = mUnitPhrase || mSuffixed || mNumSpace;
+      if (mLead) {
+        const n = parseInt(mLead[1], 10);
+        const rest = (mLead[2] || '').replace(/^[-–—.):\/\s]+/, '').trim();
+        if (n > 0 && n <= 9999 && /[a-zA-ZÀ-ÿ]/.test(rest) && (qty <= 1 || qty === n)) { qty = n; desc = rest; }
+      } else {
+        const mWord = desc.match(WORD_NUM_RE);
+        if (mWord) {
+          const wNum = WORD_NUMBERS[mWord[1].toLowerCase()];
+          const rest = (mWord[2] || '').trim();
+          if (wNum && /[a-zA-ZÀ-ÿ]/.test(rest) && (qty <= 1 || qty === wNum)) { qty = wNum; desc = rest; }
+        }
+      }
+    }
+    if (qty <= 1) {
+      const mEnd =
+        desc.match(/^(.+?)\s*(?:[-–—,|/]\s*)?\(?\b(?:qtde?|qtd|quant(?:idade)?)\b\.?\s*[:=]?\s*(\d{1,4})\s*(?:[x×]|un\.?|und\.?|p[cç]s?\.?|cx\.?|rolos?)?\s*\)?$/i) ||
+        desc.match(/^(.+?)\s*\(\s*(?:[x×]\s*(\d{1,4})|(\d{1,4})\s*(?:[x×]|un\.?|und\.?|p[cç]s?\.?)?)\s*\)$/i) ||
+        desc.match(/^(.+?)\s*(?:[-–—,|]\s*|\s+)(\d{1,4})\s*(?:un\.?|und\.?|unid\.?|p[cç]s?\.?|pe[cç]as?|cx\.?|rolos?)$/i) ||
+        desc.match(/^(.+?)\s+[x×]\s*(\d{1,4})$/i);
+      if (mEnd) {
+        const left = mEnd[1].replace(/[-–—,|/\s]+$/, '').trim();
+        const n = parseInt(mEnd[2] || mEnd[3], 10);
+        if (n > 0 && n <= 9999 && /[a-zA-ZÀ-ÿ]/.test(left)) { qty = n; desc = left; }
+      }
+    }
+    desc = desc.replace(/\s+/g, ' ').trim();
+    return desc ? { qty: Math.max(1, qty), desc } : null;
+  }
+
+  const NOISE_RE = /^(oi+|ol[áa]+|bom\s*dia|boa\s*tarde|boa\s*noite|tudo\s*bem\??|blz|beleza|ok+|okay|obrigad[oa]|valeu+|vlw|show|perfeito|fechado|certo|combinado|sim|n[ãa]o|pode\s*sim|t[áa]\s*bom|t[áa]\s*certo|joia|top|massa|legal|entendi|aguardo|manda|envia|passa\s*a[ií])[\s!.?👍🙏🤝]*$/i;
+  const ASK_RE = /^(me\s+)?(manda|passa|faz|faça|preciso|gostaria|quero|qual|quanto|tem|teria|voc[eê]s?\s+tem|cota[çc][aã]o|or[çc]amento|segue|pre[çc]o)\b[^0-9]*[:?]?$/i;
+
+  // Texto colado (mensagem do WhatsApp ou texto copiado de foto) → itens
+  function parseText(text) {
+    const out = [];
+    String(text || '')
+      .replace(/\r/g, '')
+      .split(/\n|;|\s+[•·]\s+/)
+      .forEach((raw) => {
+        let line = raw
+          .replace(/^\s*\[\d{1,2}:\d{2}(?:,\s*[\d/]+)?\]\s*[^:]{1,40}:\s*/, '') // "[08:12, 21/12/2026] Fulano: "
+          .replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}\s*-\s*[^:]{1,40}:\s*/, '') // "21/12/2026 08:12 - Fulano: "
+          .replace(/\s+\d{1,2}:\d{2}\s*$/, '')
+          .trim();
+        if (!line || !/[a-zA-ZÀ-ÿ]/.test(line)) return;
+        if (NOISE_RE.test(line) || ASK_RE.test(line)) return;
+        if (line.length > 160) return;
+        const it = sanitizeItem(line, 1);
+        if (it && it.desc.length >= 2) out.push(it);
+      });
+    return out;
+  }
+
+  /* ---------- achar na Tabela PE ---------- */
+  const STOP = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'c', 'p', 'para', 'pra', 'e', 'a', 'o', 'em', 'un', 'und', 'unid', 'unidade', 'unidades', 'pc', 'pcs', 'peca', 'pecas', 'x', 'cx', 'kit', 'intelbras', 'mais', 'tipo', 'modelo', 'cor']);
+  const compact = (s) => norm(s).replace(/[^a-z0-9]/g, '');
+  function tokens(desc) {
+    return norm(desc).replace(/[^a-z0-9/.,]+/g, ' ').split(' ').map((t) => t.replace(/^[.,]+|[.,]+$/g, '')).filter((t) => t && !STOP.has(t));
+  }
+  function productIndex(p) {
+    if (!p._ix) p._ix = { s: ' ' + norm(p.resumo + ' ' + (p.descricao || '')).replace(/[^a-z0-9/.,]+/g, ' ') + ' ', c: compact(p.resumo), n: ' ' + norm(p.resumo).replace(/[^a-z0-9/.,]+/g, ' ') + ' ' };
+    return p._ix;
+  }
+  function findCandidates(desc, limit = 6) {
+    const products = API().getProducts();
+    if (!products.length) return [];
+    const toks = tokens(desc);
+    if (!toks.length) return [];
+    const cdesc = compact(desc);
+    const exact = products.find((p) => toks.includes(String(p.codigo).toLowerCase()));
+    // pares "vhd 1220" também valem grudados ("vhd1220")
+    const pairs = [];
+    for (let i = 0; i < toks.length - 1; i++) if (/[a-z]/.test(toks[i]) && /\d/.test(toks[i + 1])) pairs.push(toks[i] + toks[i + 1]);
+    const scored = [];
+    for (const p of products) {
+      const ix = productIndex(p);
+      let sc = 0, hitDigits = 0, needDigits = 0;
+      for (const t of toks) {
+        const w = /\d/.test(t) ? 3 : t.length <= 2 ? 0.5 : 1;
+        if (/\d/.test(t)) needDigits++;
+        const isNum = /^\d+$/.test(t);
+        const hit = ix.s.includes(' ' + t + ' ') ? 1
+          : isNum ? (new RegExp('(^|[^0-9])' + t + '([^0-9]|$)').test(ix.s) ? 0.8 : 0) // número só vale inteiro (1104 ≠ 4581104)
+          : ix.s.includes(t) ? 0.6 : ix.c.includes(t) ? 0.5 : 0;
+        if (hit && /\d/.test(t)) hitDigits++;
+        sc += w * hit;
+        if (hit && ix.n.includes(' ' + t + ' ')) sc += w * 0.5; // está no nome do produto (vale mais que só na descrição)
+      }
+      for (const pr of pairs) if (ix.c.includes(pr)) sc += 3;
+      if (cdesc.length >= 6 && ix.c.includes(cdesc)) sc += 4;
+      if (needDigits && !hitDigits) sc *= 0.35; // pediu um modelo/medida e o produto não tem
+      if (sc > 0) scored.push({ p, sc });
+    }
+    scored.sort((a, b) => b.sc - a.sc || (a.p.resumo.length - b.p.resumo.length));
+    const list = scored.slice(0, limit).map((x) => ({ codigo: x.p.codigo, sc: x.sc }));
+    if (exact) return [{ codigo: exact.codigo, sc: 99 }, ...list.filter((x) => x.codigo !== exact.codigo)].slice(0, limit);
+    return list;
+  }
+  const learnKey = (desc) => norm(desc).replace(/[^a-z0-9]+/g, ' ').trim();
+  function getLearned() { return lsGet(LEARN_KEY, {}); }
+
+  function buildRows(items) {
+    const learned = getLearned();
+    const byCod = (c) => API().byCod(c);
+    return items.map((it, i) => {
+      const cands = findCandidates(it.desc);
+      const lk = learnKey(it.desc);
+      let chosen = '', how = '';
+      if (learned[lk] && byCod(learned[lk])) {
+        chosen = learned[lk]; how = 'learned';
+        if (!cands.some((c) => c.codigo === chosen)) cands.unshift({ codigo: chosen, sc: 99 });
+      } else if (cands.length) {
+        const a = cands[0].sc, b = cands[1] ? cands[1].sc : 0;
+        if (a >= 99 || (a >= 3 && a >= b * 1.35)) { chosen = cands[0].codigo; how = 'auto'; }
+        else how = 'many';
+      } else how = 'none';
+      return { id: i, qty: it.qty, desc: it.desc, cands, chosen, how, on: !!chosen, q: '' };
+    });
+  }
+
+  /* ---------- tela ---------- */
+  let rows = [];
+  let photos = []; // dataURLs
+  let busy = false;
+  let mode = 'msg';
+
+  function tierLabel() { return API().currentTier() === 'pscf' ? 'PSCF' : 'PSD'; }
+  function priceOf(cod) { const p = API().byCod(cod); const t = API().currentTier(); return p ? (p[t] || 0) : 0; }
+
+  function rowHtml(r) {
+    const A = API();
+    const opts = r.cands.map((c) => {
+      const p = A.byCod(c.codigo); if (!p) return '';
+      const pr = priceOf(c.codigo);
+      return `<option value="${esc(c.codigo)}"${c.codigo === r.chosen ? ' selected' : ''}>${esc(p.resumo.slice(0, 70))} · ${esc(c.codigo)}${pr ? ' · ' + esc(A.brl(pr)) : ''}</option>`;
+    }).join('');
+    const p = r.chosen ? A.byCod(r.chosen) : null;
+    const badge = r.how === 'learned' && r.chosen ? '<span class="m-lp-badge is-learned">🧠 lembrado</span>'
+      : r.how === 'many' && !r.chosen ? `<span class="m-lp-badge is-many">⚠️ ${r.cands.length} opções: escolha</span>`
+      : r.how === 'none' && !r.chosen ? '<span class="m-lp-badge is-none">❌ não achei na Tabela PE</span>'
+      : r.how === 'picked' && r.chosen ? '<span class="m-lp-badge is-ok">👆 escolhido</span>'
+      : r.chosen ? '<span class="m-lp-badge is-ok">✅ achado</span>' : '';
+    return `<div class="m-lp-row${r.on ? '' : ' is-off'}" data-row="${r.id}">
+      <div class="m-lp-top">
+        <label class="m-lp-check"><input type="checkbox" data-on="${r.id}"${r.on ? ' checked' : ''}${r.chosen ? '' : ' disabled'}></label>
+        <input class="m-lp-qty" data-qty="${r.id}" type="text" inputmode="numeric" value="${r.qty}" aria-label="Quantidade">
+        <div class="m-lp-desc">“${esc(r.desc)}” ${badge}</div>
+      </div>
+      ${r.cands.length ? `<select class="kgm-input m-lp-sel" data-sel="${r.id}">${r.chosen ? '' : '<option value="">— escolha o produto —</option>'}${opts}</select>` : ''}
+      ${p ? `<div class="m-lp-chosen">${esc(p.resumo)} · <strong>${esc(tierLabel())} ${esc(A.brl(priceOf(p.codigo)))}</strong></div>` : ''}
+      <div class="m-lp-find"><input class="kgm-input" data-find="${r.id}" type="search" placeholder="🔎 Procurar outro produto (nome ou código)" value="${esc(r.q)}"></div>
+    </div>`;
+  }
+
+  function renderRows() {
+    const box = $('m-lp-rows');
+    if (!box) return;
+    if (!rows.length) { box.innerHTML = ''; $('m-lp-add').hidden = true; return; }
+    const n = rows.filter((r) => r.on && r.chosen).length;
+    const many = rows.filter((r) => !r.chosen && r.cands.length).length;
+    const none = rows.filter((r) => !r.chosen && !r.cands.length).length;
+    box.innerHTML = `<div class="m-lp-sum">📋 ${rows.length} ite${rows.length === 1 ? 'm' : 'ns'} no pedido · ✅ ${rows.length - many - none} achados${many ? ` · ⚠️ ${many} para escolher` : ''}${none ? ` · ❌ ${none} não achados` : ''}</div>` + rows.map(rowHtml).join('');
+    $('m-lp-add').hidden = false;
+    $('m-lp-add').disabled = !n;
+    $('m-lp-add').textContent = `➕ Adicionar ${n} ite${n === 1 ? 'm' : 'ns'} ao Orç. (${tierLabel()})`;
+  }
+
+  function setMode(m) {
+    mode = m;
+    $('m-lp-tab-msg').classList.toggle('active', m === 'msg');
+    $('m-lp-tab-photo').classList.toggle('active', m === 'photo');
+    $('m-lp-msg').hidden = m !== 'msg';
+    $('m-lp-photo').hidden = m !== 'photo';
+    renderPhotoBox();
+  }
+
+  function renderPhotoBox() {
+    const key = lsGet(AI_KEY, '');
+    $('m-lp-photo-thumbs').innerHTML = photos.map((d, i) => `<div class="m-lp-thumb"><img src="${d}" alt=""><button type="button" data-rmphoto="${i}" title="Tirar">✕</button></div>`).join('');
+    $('m-lp-photo-read').hidden = !photos.length;
+    $('m-lp-photo-read').disabled = busy;
+    $('m-lp-photo-read').textContent = busy ? '⏳ Lendo com a IA…' : `🤖 Ler ${photos.length > 1 ? `as ${photos.length} fotos` : 'a foto'} com a IA`;
+    $('m-lp-nokey').hidden = !!key;
+  }
+
+  function open() {
+    if (!API().getProducts().length) { toast('Importe a Tabela PE primeiro (📂 Importar lá em cima).', true); return; }
+    $('m-lp').hidden = false;
+    document.body.classList.add('m-lp-open');
+    setMode(mode);
+    renderRows();
+  }
+  function close() { $('m-lp').hidden = true; document.body.classList.remove('m-lp-open'); }
+
+  function readTyped() {
+    const items = parseText($('m-lp-text').value);
+    if (!items.length) { toast('Não achei produtos nesse texto. Cole a mensagem com a lista do cliente.', true); return; }
+    rows = buildRows(items);
+    renderRows();
+    $('m-lp-rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function resizeToDataUrl(file, maxSide = 2000) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s);
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+      img.src = url;
+    });
+  }
+
+  /* ---------- IA (Gemini), mesmo pedido que a extensão faz ---------- */
+  async function callGemini(key, images) {
+    const n = images.length;
+    const systemInstruction = `Você é um assistente comercial de uma distribuidora de segurança eletrônica, CFTV, redes, controle de acesso e energia Intelbras.
+Sua única tarefa é ler ${n > 1 ? `as ${n} imagens enviadas` : 'a imagem enviada'} por um cliente (print de conversa, foto de papel, lista ou tabela de orçamento) e extrair TODOS os produtos solicitados em uma lista única.
+Responda APENAS com um JSON válido no formato:
+{"items":[{"qty":1,"desc":"descrição limpa do produto ou modelo"}]}
+
+Regras:
+1. Ignore saudações ("Oi", "Bom dia", "Obrigado", "Beleza"), cabeçalhos/rodapés de documento, horários (ex: "11:17"), valores totais, serviços de mão de obra (a menos que pareça produto) e nomes de contato.
+2. NUNCA confunda numeração/índice de lista ("1.", "2.", "3)", "1°", "2º", "Item 3") ou coluna "Item"/"Seq" de tabela com quantidade ("qty"). Ex.: em "2° 43 detector de fumaça", a quantidade é 43 (não 2) e desc é "detector de fumaça"; em "1. 10 curva 3/4", qty é 10 e desc é "curva 3/4".
+3. Extraia a quantidade inteira real em "qty" (se não houver quantidade informada, use 1). Converta quantidades por extenso em número inteiro ("uma" -> 1, "duas" -> 2, "três" -> 3, "dez" -> 10).
+4. Devolva "desc" LIMPO, sem repetir a numeração do item nem a quantidade no início ou no final da descrição.
+5. Preserve fielmente códigos, modelos e medidas/especificações técnicas (ex: "3/4", "12V", "0,70", "2x1,5mm", "CIE 1060", "VHD-1220", "NOBREAK XNB 600VA 220V", "FONTE 5A 12V"). Nunca trate essas medidas ou códigos de modelo como quantidade.
+6. Se houver mais de 1 imagem, junte os itens de todas as imagens na ordem em que aparecem (sem duplicar itens repetidos por sobreposição de print).
+7. Se não houver nenhum produto legível, retorne {"items":[]}.`;
+    const userPrompt = n > 1
+      ? `Extraia todos os produtos e quantidades reais solicitados nestas ${n} imagens em uma única lista JSON {"items":[{"qty":1,"desc":"..."}]}. Não confunda numeração/índice de lista com quantidade.`
+      : 'Extraia todos os produtos e quantidades reais solicitados nesta imagem e retorne somente o JSON {"items":[{"qty":1,"desc":"..."}]}. Não confunda numeração/índice de lista com quantidade.';
+    const parts = [{ text: userPrompt }].concat(images.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [0, 'image/jpeg'])[1], data: d.replace(/^data:[^;]+;base64,/, '') } })));
+    const models = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'];
+    let lastErr = '';
+    for (const m of models) {
+      const generationConfig = { temperature: 0.25, maxOutputTokens: n > 1 ? 6144 : 4096, responseMimeType: 'application/json' };
+      if (/^gemini-2\.5-/.test(m)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      let r;
+      try {
+        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig, system_instruction: { parts: [{ text: systemInstruction }] } })
+        });
+      } catch (e) { throw new Error('Sem internet para falar com a IA.'); }
+      const body = await r.text();
+      if (r.ok) {
+        let data; try { data = JSON.parse(body); } catch (e) { data = null; }
+        const txt = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || []).map((p) => p.text || '').join('');
+        return txt;
+      }
+      if (r.status === 400 && /API key not valid|API_KEY_INVALID/i.test(body)) throw new Error('A chave da IA não é válida. Confira em ⚙️ Configurações.');
+      if (r.status === 401 || r.status === 403) throw new Error('A IA recusou a chave (sem permissão). Confira em ⚙️ Configurações.');
+      if (r.status === 429) { lastErr = 'A IA está no limite de uso agora. Tente de novo em 1 minuto.'; continue; }
+      lastErr = `A IA respondeu erro ${r.status}.`;
+    }
+    throw new Error(lastErr || 'Não consegui falar com a IA.');
+  }
+  function parseAiJson(raw) {
+    const cleaned = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    const tryParse = (s) => { try { const o = JSON.parse(s); return Array.isArray(o && o.items) ? o.items : Array.isArray(o) ? o : null; } catch (e) { return null; } };
+    let arr = tryParse(cleaned);
+    if (!arr) { const m = cleaned.match(/\{[\s\S]*\}/); if (m) arr = tryParse(m[0]); }
+    if (!arr) { const m = cleaned.match(/\[[\s\S]*\]/); if (m) arr = tryParse(m[0]); }
+    return arr || [];
+  }
+
+  async function readPhotos() {
+    const key = String(lsGet(AI_KEY, '') || '').trim();
+    if (!key) { toast('Coloque a chave da IA em ⚙️ Configurações primeiro.', true); return; }
+    if (!photos.length || busy) return;
+    busy = true; renderPhotoBox();
+    try {
+      const raw = await callGemini(key, photos);
+      const items = parseAiJson(raw).map((it) => sanitizeItem(it && (it.desc || it.name || it.produto), it && (it.qty ?? it.qtd ?? it.quantidade ?? 1))).filter(Boolean);
+      if (!items.length) toast('A IA não achou produtos legíveis. Tente uma foto mais nítida ou só a parte da lista.', true);
+      else { rows = buildRows(items); toast(`✅ ${items.length} itens encontrados na foto`); }
+    } catch (e) {
+      toast('❌ ' + (e.message || 'Erro ao ler a foto.'), true);
+    } finally {
+      busy = false; renderPhotoBox(); renderRows();
+      if (rows.length) $('m-lp-rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function addToQuote() {
+    const learned = getLearned();
+    let n = 0;
+    rows.forEach((r) => {
+      if (!r.on || !r.chosen) return;
+      API().addLine(r.chosen, Math.max(1, parseInt(r.qty, 10) || 1));
+      if (r.how === 'picked' || r.how === 'learned') learned[learnKey(r.desc)] = r.chosen; // B) lembra o que você escolheu
+      n++;
+    });
+    lsSet(LEARN_KEY, learned);
+    rows = []; $('m-lp-text').value = ''; photos = [];
+    close();
+    API().openTab('quote');
+    toast(`✅ ${n} ite${n === 1 ? 'm' : 'ns'} do pedido no Orç.`);
+  }
+
+  function init() {
+    const root = $('m-lp');
+    if (!root) return;
+    document.querySelectorAll('[data-lp-open]').forEach((b) => { b.onclick = open; });
+    $('m-lp-close').onclick = close;
+    $('m-lp-tab-msg').onclick = () => setMode('msg');
+    $('m-lp-tab-photo').onclick = () => setMode('photo');
+    $('m-lp-paste').onclick = async () => {
+      try { const t = await navigator.clipboard.readText(); if (t) { $('m-lp-text').value = t; readTyped(); } else toast('Nada copiado ainda. Segure a mensagem no WhatsApp e toque em Copiar.', true); }
+      catch (e) { $('m-lp-text').focus(); toast('Toque na caixa, segure e escolha Colar.'); }
+    };
+    $('m-lp-read').onclick = readTyped;
+    $('m-lp-photo-pick').onclick = () => $('m-lp-photo-file').click();
+    $('m-lp-photo-file').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 6); e.target.value = '';
+      for (const f of files) { try { photos.push(await resizeToDataUrl(f)); } catch (_) {} }
+      photos = photos.slice(0, 6); renderPhotoBox();
+    });
+    $('m-lp-photo-read').onclick = readPhotos;
+    $('m-lp-goto-settings').onclick = () => { close(); API().openSettings(); };
+    $('m-lp-add').onclick = addToQuote;
+    root.addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-rmphoto]');
+      if (rm) { photos.splice(Number(rm.dataset.rmphoto), 1); renderPhotoBox(); }
+    });
+    root.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.dataset.on !== undefined) { const r = rows[+t.dataset.on]; r.on = t.checked; renderRows(); }
+      else if (t.dataset.sel !== undefined) { const r = rows[+t.dataset.sel]; r.chosen = t.value; r.on = !!t.value; r.how = 'picked'; renderRows(); }
+      else if (t.dataset.qty !== undefined) { const r = rows[+t.dataset.qty]; r.qty = Math.max(1, parseInt(t.value, 10) || 1); }
+    });
+    let findT;
+    root.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.dataset.find === undefined) return;
+      const r = rows[+t.dataset.find]; r.q = t.value;
+      clearTimeout(findT);
+      findT = setTimeout(() => {
+        const q = r.q.trim();
+        if (q.length < 2) return;
+        r.cands = findCandidates(q, 8);
+        r.chosen = ''; r.on = false; r.how = r.cands.length ? 'many' : 'none';
+        renderRows();
+        const el = document.querySelector(`[data-find="${r.id}"]`); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      }, 450);
+    });
+  }
+
+  window.COP_lerPedido = { parseText, sanitizeItem, findCandidates, init };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
