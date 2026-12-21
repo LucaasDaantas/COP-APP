@@ -161,13 +161,13 @@ function renderQuote(){
     return `<div class="kgm-quote-item">
       <div class="kgm-qi-head"><div class="kgm-qi-name">${esc(it.name)}</div>
         <div class="kgm-qi-head-actions"><button type="button" class="kgm-mini-icon kgm-qi-del" data-del="${idx}" title="Remover">✕</button></div></div>
-      <div class="m-qi-row">${photoBtn(it.codigo)}<div>
+      <div class="m-qi-row">${it.codigo?photoBtn(it.codigo):''}<div>
         <div class="kgm-qi-controls">
-          <span class="kgm-tag">${esc(it.codigo)}</span>
+          <span class="kgm-tag">${it.codigo?esc(it.codigo):'✏️ sem código'}</span>
           <div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">-</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div>
         </div>
         <div class="kgm-qi-controls">
-          <span class="m-tier ${it.manualPrice>0?'':it.tier}">${it.manualPrice>0?'✏️ manual':it.tier.toUpperCase()}</span>
+          <span class="m-tier ${it.manualPrice>0||!it.codigo?'':it.tier}">${it.manualPrice>0?'✏️ manual':!it.codigo?'⚠️ digite o preço':it.tier.toUpperCase()}</span>
           <div class="kgm-qi-right"><input class="kgm-price-inline${it.tier==='pscf'&&!(it.manualPrice>0)?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${u>0?u.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div>
         </div>
       </div></div></div>`; }).join('');
@@ -263,7 +263,7 @@ function openSendOne(cod){ const p=byCod.get(cod); if(!p)return; document.queryS
 $('m-clear').onclick=()=>{ if(!items.length)return; const old=items; items=[]; renderQuote(); search();
   const t=$('kgm-wa-toast'); t.innerHTML='🗑️ Orçamento limpo · <button type="button" class="kgm-link" id="m-undo">Desfazer</button>'; t.className='kgm-wa-toast show'; clearTimeout(toastT);
   $('m-undo').onclick=()=>{ items=old; renderQuote(); search(); t.className='kgm-wa-toast'; }; toastT=setTimeout(()=>t.className='kgm-wa-toast',6000); };
-$('m-tier-btn').onclick=()=>{ if(!items.length)return; const to=items.every(i=>i.tier==='pscf')?'psd':'pscf'; items.forEach(i=>{ const p=byCod.get(i.codigo); if(!p||p[to]>0){ i.tier=to; i.manualPrice=0; } }); renderQuote(); showToast(to==='pscf'?'🏷️ Orçamento em PSCF (consumidor)':'🏷️ Orçamento em PSD (revenda)'); };
+$('m-tier-btn').onclick=()=>{ if(!items.length)return; const to=items.every(i=>i.tier==='pscf')?'psd':'pscf'; items.forEach(i=>{ if(!i.codigo){ i.tier=to; return; } const p=byCod.get(i.codigo); if(!p||p[to]>0){ i.tier=to; i.manualPrice=0; } }); renderQuote(); showToast(to==='pscf'?'🏷️ Orçamento em PSCF (consumidor)':'🏷️ Orçamento em PSD (revenda)'); };
 
 /* ---------- abas e eventos ---------- */
 function openTab(tab){ document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('.kgm-wa-pane').forEach(p=>p.classList.remove('active')); $(tab==='settings'?'m-pane-settings':'kgm-pane-'+tab).classList.add('active'); window.scrollTo(0,0); }
@@ -278,8 +278,9 @@ function quoteTier(){ return items.length&&items.every(i=>i.tier==='pscf') ? 'ps
 function addLine(cod,qty){ const p=byCod.get(cod); if(!p)return; let tier=quoteTier(); if(!(p[tier]>0)) tier = p.psd>0?'psd':(p.pscf>0?'pscf':tier);
   const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=qty; else items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:cod,name:p.resumo,qty,tier,manualPrice:0});
   renderQuote(); search(); }
+function addManual(name,qty){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:'',name,qty,tier:quoteTier(),manualPrice:0}); renderQuote(); }
 function openSettingsPane(){ $('m-btn-settings').click(); }
-window.COP_api = { getProducts:()=>products, byCod:c=>byCod.get(c), addLine, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
+window.COP_api = { getProducts:()=>products, byCod:c=>byCod.get(c), addLine, addManual, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
 $('kgm-b2b-query').addEventListener('input',search);

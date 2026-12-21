@@ -165,7 +165,7 @@
         if (a >= 99 || (a >= 3 && a >= b * 1.35)) { chosen = cands[0].codigo; how = 'auto'; }
         else how = 'many';
       } else how = 'none';
-      return { id: i, qty: it.qty, desc: it.desc, cands, chosen, how, on: !!chosen, q: '' };
+      return { id: i, qty: it.qty, desc: it.desc, cands, chosen, how, on: true, q: '' };
     });
   }
 
@@ -193,12 +193,14 @@
       : r.chosen ? '<span class="m-lp-badge is-ok">✅ achado</span>' : '';
     return `<div class="m-lp-row${r.on ? '' : ' is-off'}" data-row="${r.id}">
       <div class="m-lp-top">
-        <label class="m-lp-check"><input type="checkbox" data-on="${r.id}"${r.on ? ' checked' : ''}${r.chosen ? '' : ' disabled'}></label>
+        <label class="m-lp-check"><input type="checkbox" data-on="${r.id}"${r.on ? ' checked' : ''}></label>
         <input class="m-lp-qty" data-qty="${r.id}" type="text" inputmode="numeric" value="${r.qty}" aria-label="Quantidade">
         <div class="m-lp-desc">“${esc(r.desc)}” ${badge}</div>
       </div>
       ${r.cands.length ? `<select class="kgm-input m-lp-sel" data-sel="${r.id}">${r.chosen ? '' : '<option value="">— escolha o produto —</option>'}${opts}</select>` : ''}
-      ${p ? `<div class="m-lp-chosen">${esc(p.resumo)} · <strong>${esc(tierLabel())} ${esc(A.brl(priceOf(p.codigo)))}</strong></div>` : ''}
+      ${p ? `<div class="m-lp-chosen">${esc(p.resumo)} · <strong>${esc(tierLabel())} ${esc(A.brl(priceOf(p.codigo)))}</strong></div>`
+        : r.on ? '<div class="m-lp-chosen is-manual">✏️ Vai para o Orç. com o nome que o cliente escreveu e <b>sem preço</b>: você digita o preço lá.</div>'
+        : '<div class="m-lp-chosen">Fora do orçamento.</div>'}
       <div class="m-lp-find"><input class="kgm-input" data-find="${r.id}" type="search" placeholder="🔎 Procurar outro produto (nome ou código)" value="${esc(r.q)}"></div>
     </div>`;
   }
@@ -207,13 +209,15 @@
     const box = $('m-lp-rows');
     if (!box) return;
     if (!rows.length) { box.innerHTML = ''; $('m-lp-add').hidden = true; return; }
-    const n = rows.filter((r) => r.on && r.chosen).length;
+    const n = rows.filter((r) => r.on).length;
+    const nManual = rows.filter((r) => r.on && !r.chosen).length;
     const many = rows.filter((r) => !r.chosen && r.cands.length).length;
     const none = rows.filter((r) => !r.chosen && !r.cands.length).length;
     box.innerHTML = `<div class="m-lp-sum">📋 ${rows.length} ite${rows.length === 1 ? 'm' : 'ns'} no pedido · ✅ ${rows.length - many - none} achados${many ? ` · ⚠️ ${many} para escolher` : ''}${none ? ` · ❌ ${none} não achados` : ''}</div>` + rows.map(rowHtml).join('');
     $('m-lp-add').hidden = false;
     $('m-lp-add').disabled = !n;
-    $('m-lp-add').textContent = `➕ Adicionar ${n} ite${n === 1 ? 'm' : 'ns'} ao Orç. (${tierLabel()})`;
+    $('m-lp-add').textContent = `➕ Adicionar ${n} ite${n === 1 ? 'm' : 'ns'} ao Orç. (${tierLabel()})${nManual ? ` · ${nManual} sem preço` : ''}`;
+    $('m-lp-copy-miss').hidden = !(many + none);
   }
 
   function setMode(m) {
@@ -343,8 +347,10 @@ Regras:
   function addToQuote() {
     const learned = getLearned();
     let n = 0;
+    let manual = 0;
     rows.forEach((r) => {
-      if (!r.on || !r.chosen) return;
+      if (!r.on) return;
+      if (!r.chosen) { API().addManual(r.desc, Math.max(1, parseInt(r.qty, 10) || 1)); manual++; n++; return; }
       API().addLine(r.chosen, Math.max(1, parseInt(r.qty, 10) || 1));
       if (r.how === 'picked' || r.how === 'learned') learned[learnKey(r.desc)] = r.chosen; // B) lembra o que você escolheu
       n++;
@@ -353,7 +359,7 @@ Regras:
     rows = []; $('m-lp-text').value = ''; photos = [];
     close();
     API().openTab('quote');
-    toast(`✅ ${n} ite${n === 1 ? 'm' : 'ns'} do pedido no Orç.`);
+    toast(`✅ ${n} ite${n === 1 ? 'm' : 'ns'} do pedido no Orç.${manual ? ` · ✏️ ${manual} sem preço: digite o valor` : ''}`);
   }
 
   function init() {
@@ -377,6 +383,12 @@ Regras:
     $('m-lp-photo-read').onclick = readPhotos;
     $('m-lp-goto-settings').onclick = () => { close(); API().openSettings(); };
     $('m-lp-add').onclick = addToQuote;
+    $('m-lp-copy-miss').onclick = async () => {
+      const miss = rows.filter((r) => !r.chosen);
+      if (!miss.length) return;
+      const txt = 'Itens que não achei na tabela:\n' + miss.map((r) => `${r.qty}x ${r.desc}`).join('\n');
+      try { await navigator.clipboard.writeText(txt); toast('📋 Lista dos não identificados copiada'); } catch (e) { toast(txt); }
+    };
     root.addEventListener('click', (e) => {
       const rm = e.target.closest('[data-rmphoto]');
       if (rm) { photos.splice(Number(rm.dataset.rmphoto), 1); renderPhotoBox(); }
