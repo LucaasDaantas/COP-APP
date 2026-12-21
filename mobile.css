@@ -135,3 +135,10 @@ body.m-lp-open { overflow: hidden; }
 .m-cat-strip { border-color: rgba(56, 189, 248, .35); }
 .m-cat-strip .kgm-pe-head strong { color: #38bdf8; }
 .m-cat-new { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: rgba(250, 204, 21, .15); color: #facc15; margin-left: 6px; }
+/* ☁️ ligar ao computador */
+.m-cloud-card{display:flex;flex-direction:column;gap:8px;border:1px solid rgba(0,168,132,.5);margin-bottom:10px}
+.m-cloud-row{display:flex;gap:8px;align-items:center}
+.m-cloud-row .kgm-input{flex:1;font:700 20px/1.2 ui-monospace,Menlo,monospace;letter-spacing:3px;text-transform:uppercase;text-align:center}
+.m-cloud-row .kgm-btn-primary{flex:0 0 auto;min-height:44px}
+.m-cloud-ok{color:#34d399;font-weight:700}
+#m-cloud-off[hidden],#m-cloud-on[hidden]{display:none}

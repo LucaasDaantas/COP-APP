@@ -13,8 +13,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=6">
-<link rel="stylesheet" href="mobile.css?v=6">
+<link rel="stylesheet" href="styles/whatsapp.css?v=7">
+<link rel="stylesheet" href="mobile.css?v=7">
 </head>
 <body>
 <div id="kgm-wa-root">
@@ -132,6 +132,18 @@
         <strong class="kgm-sec-label">⚙️ Configurações</strong>
         <button id="m-settings-back" class="kgm-link">← Voltar</button>
       </div>
+      <div class="kgm-card m-cloud-card" id="m-cloud">
+        <strong>☁️ Ligar ao computador</strong>
+        <div id="m-cloud-off">
+          <div class="kgm-hint-xs">Com o celular ligado, os preços e as fotos do B2B chegam sozinhos todo dia (o computador busca às 10h). No computador: <b>Dashboard → 📱 Celular → 📱 Conectar celular</b> e digite aqui o código que aparecer.</div>
+          <div class="m-cloud-row"><input id="m-cloud-code" class="kgm-input" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="9" placeholder="ABCD-1234"><button id="m-cloud-connect" class="kgm-btn-primary">🔗 Conectar</button></div>
+        </div>
+        <div id="m-cloud-on" hidden>
+          <div class="m-cloud-ok">✅ Conectado ao computador</div>
+          <div id="m-cloud-info" class="kgm-hint-xs"></div>
+          <div class="m-cloud-row"><button id="m-cloud-pull" class="kgm-btn-primary">🔄 Atualizar agora</button><button id="m-cloud-off-btn" class="kgm-link">🔌 Desconectar</button></div>
+        </div>
+      </div>
       <div class="kgm-card">
         <label class="kgm-mini-field"><span>Seu nome (assinatura)</span><input id="m-set-seller" class="kgm-input" type="text"></label>
         <label class="kgm-mini-field"><span>Empresa / Distribuidora</span><input id="m-set-company" class="kgm-input" type="text"></label>
@@ -176,9 +188,9 @@
     <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
   </div>
 </div>
-<script src="shared/defaults.js?v=6"></script>
-<script src="app.js?v=6"></script>
-<script src="ler-pedido.js?v=6"></script>
+<script src="shared/defaults.js?v=7"></script>
+<script src="app.js?v=7"></script>
+<script src="ler-pedido.js?v=7"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
