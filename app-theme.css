@@ -136,3 +136,18 @@ html, body { background: var(--m-bg); }
 .m-qc .kgm-qi-adj-pills { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex-wrap: nowrap; }
 .m-qc .kgm-qi-adj-pill { min-width: 0 !important; width: 100%; padding: 7px 0 !important; font-size: clamp(10.5px, 3.1vw, 13px) !important; text-align: center; white-space: nowrap; letter-spacing: -.2px; }
 .m-qc .kgm-qi-adj-sign { white-space: nowrap; }
+
+/* % na janela 📤 Enviar foto + preço */
+.m-so-adj { background: #111b21; border-radius: 14px; padding: 10px; display: grid; gap: 8px; }
+.m-so-adj-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--m-dim); }
+.m-so-pills { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.m-so-pills .kgm-qi-adj-pill { min-width: 0 !important; padding: 8px 0 !important; font-size: 12.5px !important; text-align: center; }
+.m-so-pills .kgm-qi-adj-pill.active[data-pct^="-"] { background: rgba(52,211,153,.16) !important; border-color: #34d399 !important; color: #34d399 !important; }
+.m-so-pills .kgm-qi-adj-pill.active:not([data-pct^="-"]):not([data-pct="0"]) { background: rgba(56,189,248,.16) !important; border-color: #38bdf8 !important; color: #38bdf8 !important; }
+.m-so-pills .kgm-qi-adj-pill.active[data-pct="0"] { background: rgba(148,163,184,.16) !important; border-color: #94a3b8 !important; color: #e2e8f0 !important; }
+.m-so-custom { display: flex; align-items: center; gap: 8px; }
+.m-so-custom .kgm-qi-adj-sign { white-space: nowrap; }
+.m-so-custom .kgm-qi-adj-inp { width: 70px; }
+.m-so-depor { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: #cbd5e1; }
+.m-so-depor input { width: 18px; height: 18px; accent-color: #00a884; }
+.m-so-sheet .m-sheet-opt s { opacity: .6; font-weight: 600; margin-right: 2px; }
