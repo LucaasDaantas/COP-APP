@@ -12,6 +12,7 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 - **Topo do app**: ícone C + "COP-Vendas v1.0" + selo BETA (a etiqueta 📱 Cotação saiu do topo para caber em qualquer iPhone).
 - **Abertura**: ícone C, selo BETA e "COP-Vendas — Copiloto de Vendas" no rodapé; dura uns 3 s (um toque pula).
 - **Ícone** (opção C, 22/12): anel verde e azul com o ⚡ e "COP" (`icons/icon.svg` é a fonte; os PNG 180/192/512 saem dele). A tela de abertura usa o mesmo ícone. No iPhone o ícone da Tela de Início só troca ao adicionar o app de novo.
+- **➕ Adicionar ao orçamento**: um botão por produto abre a mesma janela do 📤, com quantidade (− +, respeita a Qtd. múltipla) e %; tocar no preço lança o item.
 - **% no 📤 Enviar foto + preço**: −15% a +10% ou valor digitado; o preço enviado já sai com o %. Opção de mostrar "de R$ X por R$ Y" ao cliente (fica lembrada).
 - Este repositório só tem o código da página. Preços, fotos e clientes nunca saem do celular.
 
