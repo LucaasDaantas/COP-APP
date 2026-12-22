@@ -9,7 +9,7 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 - Preço principal: **PSD**, com opção de PSCF.
 - **Visual de app de iPhone** com as cores da extensão (`app-theme.css`): abas embaixo (🔍 Busca · 🧾 Orçamento · ⚙️ Ajustes), cartões arredondados (no Orçamento: foto, nome, código, faixa Qtd. | % | Unitário e Subtotal de cada produto) e total fixo embaixo com o botão 📲 Enviar.
 - **% em cada produto do Orç.** (igual à extensão): botão **%** ao lado do preço com −20% a +30%, **- Desc. / + Acrésc.** com valor digitado e **↺ Preço inicial**. O total, a mensagem e a imagem saem com o preço ajustado. O **Desc. (%)** de baixo continua valendo para o pedido todo.
-- **Abertura**: ícone C, selo BETA e "COP-Vendas — Copiloto de Vendas" no rodapé; dura uns 3 s (um toque pula).
+- **Abertura**: ícone C, selo BETA e "COP-Vendas — Copiloto de Vendas" no rodapé; dura uns 2 s (um toque pula).
 - **Ícone** (opção C, 22/12): anel verde e azul com o ⚡ e "COP" (`icons/icon.svg` é a fonte; os PNG 180/192/512 saem dele). A tela de abertura usa o mesmo ícone. No iPhone o ícone da Tela de Início só troca ao adicionar o app de novo.
 - Este repositório só tem o código da página. Preços, fotos e clientes nunca saem do celular.
 
