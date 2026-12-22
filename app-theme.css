@@ -127,3 +127,8 @@ html, body { background: var(--m-bg); }
 .m-sheet-box, .m-lp-box { border-radius: 22px 22px 0 0; }
 .m-lp-box { background: #111b21; }
 .m-sheet-opt { border-radius: 14px; }
+
+/* % do produto: opção escolhida verde no desconto, azul no acréscimo */
+.kgm-qi-adj-pill.active[data-pct^="-"] { background: rgba(52, 211, 153, .16) !important; border-color: var(--m-psd) !important; color: var(--m-psd) !important; }
+.kgm-qi-adj-pill.active:not([data-pct^="-"]):not([data-pct="0"]) { background: rgba(56, 189, 248, .16) !important; border-color: var(--m-blue) !important; color: var(--m-blue) !important; }
+.kgm-qi-adj-pill.active[data-pct="0"] { background: rgba(148, 163, 184, .16) !important; border-color: #94a3b8 !important; color: #e2e8f0 !important; }
