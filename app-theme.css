@@ -72,20 +72,31 @@ html, body { background: var(--m-bg); }
 /* Orçamento: cartões de item */
 .m-lp-open-btn { border-radius: var(--m-r); min-height: 54px; background: linear-gradient(135deg, rgba(56, 189, 248, .16), rgba(0, 168, 132, .12)); border: 1px solid rgba(56, 189, 248, .35); }
 #kgm-quote-list { display: flex; flex-direction: column; gap: 10px; }
-.kgm-quote-item { background: var(--m-card); border: 0; border-radius: var(--m-r); padding: 12px 12px 12px 12px; gap: 8px; }
-.kgm-qi-name { font-size: 15px !important; font-weight: 700; white-space: normal !important; line-height: 1.3; color: var(--m-text); }
-.kgm-qi-del { width: 30px; height: 30px; border-radius: 50%; background: #111b21 !important; color: var(--m-dim) !important; border: 0 !important; }
-.m-qi-row { gap: 12px; align-items: center; }
-.m-qi-row .m-photo { width: 68px; height: 68px; }
-.kgm-qi-controls { gap: 8px; }
-.kgm-qi-controls .kgm-tag { background: #111b21; color: var(--m-dim); border: 0; border-radius: 8px; font-size: 11.5px; font-weight: 700; padding: 3px 8px; }
+.kgm-quote-item.m-qc { display: flex; flex-direction: column; background: var(--m-card); border: 0; border-radius: var(--m-r); padding: 12px; gap: 10px; }
+.m-qc-top { display: flex; align-items: flex-start; gap: 12px; }
+.m-qc-top .m-photo { width: 64px; height: 64px; flex: 0 0 64px; border-radius: 12px; }
+.m-qc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.m-qc .kgm-qi-name { font-size: 15px !important; font-weight: 700; white-space: normal !important; line-height: 1.3; color: var(--m-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.m-qc-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.m-qc-meta .kgm-tag { background: #111b21; color: var(--m-dim); border: 0; border-radius: 8px; font-size: 11.5px; font-weight: 700; padding: 3px 8px; }
 .m-tier { border-radius: 999px; padding: 3px 9px; font-size: 11px; letter-spacing: .3px; margin-left: 0; }
-.kgm-qty-box { background: #111b21; border: 0; border-radius: 999px; padding: 2px; }
-.kgm-qty-btn { background: transparent; border: 0; border-radius: 50%; color: var(--m-green); font-size: 20px; font-weight: 700; }
-.kgm-qty-val { background: transparent !important; border: 0 !important; font-weight: 800; font-size: 16px !important; }
-.kgm-price-inline { background: #111b21 !important; border: 1px solid transparent !important; border-radius: 12px !important; text-align: right; font-size: 18px !important; font-weight: 800; color: var(--m-psd) !important; }
-.kgm-price-inline.kgm-price-pscf { color: var(--m-pscf) !important; }
-.kgm-price-inline:focus { border-color: var(--m-green) !important; }
+.m-qc .kgm-qi-del { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; background: #111b21 !important; color: var(--m-dim) !important; border: 0 !important; }
+.m-qc-bar { display: grid; grid-template-columns: auto 1fr; gap: 10px; background: #111b21; border-radius: 14px; padding: 8px 10px; align-items: end; }
+.m-qc-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.m-qc-lbl { font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--m-dim); }
+.m-qc-lbl s { text-transform: none; letter-spacing: 0; font-weight: 600; opacity: .8; margin-left: 4px; }
+.m-qc-pricecell .m-qc-lbl { text-align: right; }
+.m-qc .kgm-qty-box { display: flex; align-items: center; background: var(--m-card); border: 0; border-radius: 999px; padding: 2px; height: 40px; }
+.m-qc .kgm-qty-btn { width: 36px; height: 36px; background: transparent; border: 0; border-radius: 50%; color: var(--m-green); font-size: 20px; font-weight: 700; }
+.m-qc .kgm-qty-val { width: 36px; background: transparent !important; border: 0 !important; font-weight: 800; font-size: 16px !important; text-align: center; }
+.m-qc-price { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.m-qc .kgm-qi-pct-btn { height: 40px; min-width: 52px; border-radius: 12px; font-size: 13px; font-weight: 800; }
+.m-qc .kgm-price-inline { width: 100% !important; max-width: 130px; height: 40px; background: var(--m-card) !important; border: 1px solid transparent !important; border-radius: 12px !important; text-align: right; font-size: 18px !important; font-weight: 800; color: var(--m-psd) !important; padding: 0 10px !important; }
+.m-qc .kgm-price-inline.kgm-price-pscf { color: var(--m-pscf) !important; }
+.m-qc .kgm-price-inline:focus { border-color: var(--m-green) !important; }
+.m-qc-sub { display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px; font-size: 13px; color: var(--m-dim); font-weight: 600; }
+.m-qc-sub strong { font-size: 16px; color: var(--m-text); font-weight: 800; }
+.m-qc .kgm-qi-adj-bar { margin: 0; border-radius: 14px; }
 
 /* Cálculo e envio */
 .kgm-quote-calc { gap: 12px; }

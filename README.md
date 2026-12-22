@@ -7,7 +7,8 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 - **📷 Importar fotos:** arquivo `COP-fotos-AAAA-MM-DD.json` gerado no Dashboard da extensão (📱 Fotos p/ celular).
 - **📲 Enviar no WhatsApp:** abre o compartilhamento do iPhone com as fotos e o texto (o texto também fica copiado).
 - Preço principal: **PSD**, com opção de PSCF.
-- **Visual de app de iPhone** com as cores da extensão (`app-theme.css`): abas embaixo (🔍 Busca · 🧾 Orçamento · ⚙️ Ajustes), cartões arredondados e, no Orçamento, total fixo embaixo com o botão 📲 Enviar.
+- **Visual de app de iPhone** com as cores da extensão (`app-theme.css`): abas embaixo (🔍 Busca · 🧾 Orçamento · ⚙️ Ajustes), cartões arredondados (no Orçamento: foto, nome, código, faixa Qtd. | % | Unitário e Subtotal de cada produto) e total fixo embaixo com o botão 📲 Enviar.
+- **% em cada produto do Orç.** (igual à extensão): botão **%** ao lado do preço com −20% a +30%, **- Desc. / + Acrésc.** com valor digitado e **↺ Preço inicial**. O total, a mensagem e a imagem saem com o preço ajustado. O **Desc. (%)** de baixo continua valendo para o pedido todo.
 - Este repositório só tem o código da página. Preços, fotos e clientes nunca saem do celular.
 
 ## Instalar no iPhone
