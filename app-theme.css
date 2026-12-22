@@ -136,3 +136,20 @@ html, body { background: var(--m-bg); }
 .m-qc .kgm-qi-adj-pills { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex-wrap: nowrap; }
 .m-qc .kgm-qi-adj-pill { min-width: 0 !important; width: 100%; padding: 7px 0 !important; font-size: clamp(10.5px, 3.1vw, 13px) !important; text-align: center; white-space: nowrap; letter-spacing: -.2px; }
 .m-qc .kgm-qi-adj-sign { white-space: nowrap; }
+
+/* Busca: o próprio bloco do preço manda ao orçamento (PP · PSD · PSCF · B2B) */
+.m-pt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.m-pt-grid.is-one { grid-template-columns: 1fr; }
+.m-pt { --c: #94a3b8; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 92px; padding: 10px 12px 10px; border-radius: 14px; background: #111b21; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); color: var(--m-text); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .12s ease, background .15s ease; }
+button.m-pt:active { transform: scale(.97); background: color-mix(in srgb, var(--c) 18%, #111b21); }
+.m-pt.is-pp { --c: #facc15; } .m-pt.is-psd { --c: #34d399; } .m-pt.is-pscf { --c: #fb7185; } .m-pt.is-b2b { --c: #38bdf8; }
+.m-pt.is-psd { background: color-mix(in srgb, #34d399 9%, #111b21); }
+.m-pt-lbl { font-size: 11px; font-weight: 800; letter-spacing: .5px; color: var(--m-dim); text-transform: none; }
+.m-pt-val { font-size: 19px; font-weight: 800; color: var(--c); letter-spacing: -.3px; line-height: 1.15; }
+.m-pt-sub { font-size: 11px; color: var(--m-dim); font-weight: 600; }
+.m-pt-add { margin-top: auto; align-self: stretch; text-align: center; padding: 5px 0; border-radius: 9px; font-size: 12.5px; font-weight: 800; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); }
+.m-pt.is-psd .m-pt-add { background: var(--m-green); color: #04241c; }
+.m-pt.is-off { cursor: default; border-style: dashed; opacity: .6; }
+.m-pt.is-off .m-pt-val { color: var(--m-dim); }
+.m-send-one2 { width: 100%; margin-top: 8px; min-height: 46px; border-radius: 14px; border: 0; background: rgba(56, 189, 248, .12); color: #7dd3fc; font: inherit; font-size: 14.5px; font-weight: 800; }
+.m-send-one2:active { background: rgba(56, 189, 248, .22); }

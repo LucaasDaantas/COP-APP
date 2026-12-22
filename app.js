@@ -309,18 +309,26 @@ function search(){
       return `<div class="kgm-pe-strip m-cat-strip">
       <div class="kgm-pe-head"><strong>🛒 Só no B2B${a.dept?` · ${esc(a.dept)}`:''}</strong>${a.novo?'<span class="m-cat-new">🆕 novo</span>':''}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
       <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.marca?`<div class="kgm-hint-xs">${esc(a.marca)} · não está na Tabela PE</div>`:''}</div></div>
-      <div class="m-b2b-line${old?' is-old':''}">🛒 B2B <strong>${brl(d?d.p:0)}</strong> · <span class="m-b2b-date">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span></div>
-      <div class="kgm-pe-actions"><button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button></div>
-      <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
+      <div class="m-pt-grid is-one"><button type="button" class="m-pt is-b2b" data-add="${esc(a.codigo)}" data-tier="b2b"><span class="m-pt-lbl">🛒 B2B</span><strong class="m-pt-val">${brl(d?d.p:0)}</strong><span class="m-pt-sub">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span><span class="m-pt-add">＋ ${lp?`Lançar ${lp.qty}`:'Orç.'}</span></button></div>
+      <button type="button" class="m-send-one2" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço ao cliente</button>
       </div>`; }
     const rule=priceRuleOf(a);
     const rulePill = rule.canPPPlus ? '<span class="m-rule-pill m-rule-pp">⚡ Regra PP · PP+0,01</span>'
       : rule.canPP ? `<span class="m-rule-pill m-rule-free">✅ ${rule.ref==='PMP'?'PMP':'S/ Controle'} · pode PP</span>`
       : rule.hasRule ? `<span class="m-rule-pill m-rule-psd">🔒 Regra ${esc(rule.ref)}</span>` : '';
-    const ppBtn = rule.canPPPlus ? `<button type="button" class="kgm-pe-mini-btn m-add-pp" data-add="${esc(a.codigo)}" data-tier="ppplus">⚡ ${lp?`Lançar ${lp.qty} · PP+0,01`:'Orç. PP+0,01'}</button>`
-      : rule.canPP ? `<button type="button" class="kgm-pe-mini-btn m-add-pp" data-add="${esc(a.codigo)}" data-tier="pp">⚡ ${lp?`Lançar ${lp.qty} · PP`:'Orç. PP'}</button>` : '';
-    const b2bBtn = b2bOf(a.codigo) ? `<button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button>` : '';
-    const extraActs = (ppBtn || b2bBtn) ? `<div class="kgm-pe-actions${ppBtn && b2bBtn ? ' is-pair' : ''}">${ppBtn}${b2bBtn}</div>` : '';
+    const addLbl = lp?`Lançar ${lp.qty}`:'Orç.';
+    const tile = (tier, cls, lbl, price, sub, on) => on
+      ? `<button type="button" class="m-pt ${cls}" data-add="${esc(a.codigo)}" data-tier="${tier}"><span class="m-pt-lbl">${lbl}</span><strong class="m-pt-val">${price}</strong>${sub?`<span class="m-pt-sub">${sub}</span>`:''}<span class="m-pt-add">＋ ${addLbl}</span></button>`
+      : `<div class="m-pt ${cls} is-off"><span class="m-pt-lbl">${lbl}</span><strong class="m-pt-val">${price}</strong>${sub?`<span class="m-pt-sub">${sub}</span>`:''}</div>`;
+    const ppOn = rule.canPPPlus || rule.canPP;
+    const d2 = b2bOf(a.codigo); const age2=b2bAgeDays(d2); const old2=age2>B2B_OLD_DAYS;
+    const tiles = [
+      tile(rule.canPPPlus?'ppplus':'pp', 'is-pp', rule.canPPPlus?'⚡ PP+0,01':(rule.hasRule&&!ppOn?'🔒 PP':'PP'), rule.canPPPlus?brl(rule.ppPlus):(a.pp>0?brl(a.pp):'—'), ppOn?'piso liberado':(rule.hasRule?'bloqueado pela regra':'sem regra'), ppOn),
+      tile('psd', 'is-psd', 'PSD', a.psd>0?brl(a.psd):'—', 'revenda', a.psd>0),
+      tile('pscf', 'is-pscf', 'PSCF', a.pscf>0?brl(a.pscf):'—', 'consumidor', a.pscf>0),
+      d2 ? tile('b2b', 'is-b2b', '🛒 B2B', brl(d2.p), `${old2?'⚠️ ':''}de ${esc(b2bWhen(d2))}${old2?` (há ${age2} dias)`:''}`, true)
+         : `<div class="m-pt is-b2b is-off"><span class="m-pt-lbl">🛒 B2B</span><strong class="m-pt-val">—</strong><span class="m-pt-sub">${b2b.size?'sem preço no arquivo':'sem dados'}</span></div>`
+    ].join('');
     const ruleHint = rule.canPPPlus ? `Piso liberado: PP+0,01 (${brl(rule.ppPlus)})`
       : rule.canPP ? `Liberado trabalhar com PP (${brl(a.pp)})`
       : rule.hasRule ? `Somente PSD ou PSCF pela regra`
@@ -328,18 +336,8 @@ function search(){
     return `<div class="kgm-pe-strip">
       <div class="kgm-pe-head"><strong>📊 Tabela Intelbras PE · ${esc(a.codigo)}</strong>${rulePill}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
       <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}<div class="kgm-hint-xs">${esc(ruleHint)}${a.qm?` · Qtd. múltipla: ${esc(String(a.qm).replace(/[.,]0+$/,''))}`:''}</div></div></div>
-      <div class="kgm-pe-price-grid">
-        <div class="kgm-pe-cell${rule.canPPPlus||rule.canPP?' m-cell-pp-ok':(rule.hasRule?' m-cell-locked':'')}"><span>${rule.canPPPlus?'⚡ PP+0,01':'PP'}</span><strong class="is-pp">${rule.canPPPlus?brl(rule.ppPlus):(a.pp>0?brl(a.pp):'—')}</strong></div>
-        <div class="kgm-pe-cell"><span>PSD</span><strong class="is-psd">${a.psd>0?brl(a.psd):'—'}</strong></div>
-        <div class="kgm-pe-cell"><span>PSCF</span><strong class="is-pscf">${a.pscf>0?brl(a.pscf):'—'}</strong></div>
-      </div>
-      ${b2bLine(a.codigo)}
-      <div class="kgm-pe-actions is-pair">
-        <button type="button" class="kgm-pe-mini-btn is-accent" data-add="${esc(a.codigo)}" data-tier="psd">➕ ${lp?`Lançar ${lp.qty} · PSD`:'Orç. PSD'}</button>
-        <button type="button" class="kgm-pe-mini-btn" data-add="${esc(a.codigo)}" data-tier="pscf">➕ ${lp?`Lançar ${lp.qty} · PSCF`:'Orç. PSCF'}</button>
-      </div>
-      ${extraActs}
-      <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
+      <div class="m-pt-grid">${tiles}</div>
+      <button type="button" class="m-send-one2" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço ao cliente</button>
       </div>`; }).join('');
 }
 
