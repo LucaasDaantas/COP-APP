@@ -117,8 +117,13 @@ let peList = [];
 let b2b = new Map(); let b2bAt = '';   // preço/estoque do B2B vindos do arquivo do Dashboard {p,e,at}
 const B2B_OLD_DAYS = 3;
 let cloud = ls.get('copc_cloud', null); // ☁️ {dev, at, fotosAt, fotosAfter, pairedAt, checkedAt}
+// Preço do B2B: só dos produtos que existem apenas no B2B. Item da Tabela PE usa sempre o preço da Tabela.
 function b2bOf(cod){
-  if(String(cod).startsWith('B2B-')){ const c=cat.get(String(cod).slice(4)); return c&&c.p>0 ? {p:c.p,at:c.at} : null; }
+  if(!String(cod).startsWith('B2B-')) return null;
+  const c=cat.get(String(cod).slice(4)); return c&&c.p>0 ? {p:c.p,at:c.at} : null;
+}
+// Produto do B2B ligado ao item da Tabela PE. O preço dele só serve para orçamentos antigos que já tinham o preço do B2B.
+function b2bLinkOf(cod){
   const mine=myLinkId(cod,'link'); if(mine){ const c=cat.get(mine); if(c&&c.p>0) return {p:c.p,at:c.at,i:mine}; }
   const d=b2b.get(cod); if(d&&d.p>0) return d;
   const aid=autoLink.get(cod); if(aid){ const c=cat.get(aid); if(c&&c.p>0) return {p:c.p,at:c.at,i:aid}; }
@@ -128,9 +133,6 @@ function b2bAgeDays(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(
 function b2bWhen(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : ''; }
 function b2bStockOk(d){ return /em\s*estoque/i.test(d&&d.e||''); }
 function b2bStockNo(d){ return /indispon|sem\s*estoque|esgotado/i.test(d&&d.e||''); }
-function b2bLine(cod){ const d=b2bOf(cod); if(!d) return b2b.size?`<div class="m-b2b-line is-none">🛒 B2B: sem preço no arquivo</div>`:'';
-  const age=b2bAgeDays(d); const old=age>B2B_OLD_DAYS;
-  return `<div class="m-b2b-line${old?' is-old':''}">🛒 B2B <strong>${brl(d.p)}</strong> · <span class="m-b2b-date">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span></div>`; }
 let items = ls.get('copc_items', []).filter(i => !/^EX-\d{4}$/.test(i.codigo)); // limpa itens de teste antigos           // {id,codigo,name,qty,tier,manualPrice}
 let settings = { ...D.DEFAULT_SETTINGS, ...ls.get('copc_settings', {}) };
 let quote = { client:'', discount:0, shipping:0, payment:'', paymentMethods:[], installments:1, ...ls.get('copc_quote', {}) };
@@ -193,7 +195,42 @@ const MODEL_STOP = new Set(['camera','cameras','cam','bullet','dome','speed','in
 function modelTokens(str){
   return norm(str).split(/[^a-z0-9]+/).filter((t) => t && !MODEL_STOP.has(t));
 }
+// Trava da ligação automática: diz por que o produto do B2B NÃO é o mesmo item da Tabela PE ('' = pode ligar).
+// Na dúvida não liga: o item fica sem a foto do B2B até você responder em 💡 Confirmar fotos do B2B.
+const LINK_COLORS = {branco:'br',branca:'br',br:'br',white:'br',preto:'pt',preta:'pt',pt:'pt',black:'pt',cinza:'cz',cz:'cz',azul:'az',az:'az',vermelho:'vm',vermelha:'vm',vm:'vm',amarelo:'am',amarela:'am',verde:'vd'};
+const LINK_WHY = {tipo:'tipo diferente',cor:'cor diferente',versao:'versão diferente',memoria:'HD ou cartão diferente',remanufaturado:'um é remanufaturado, o outro não',preco:'preço longe do PSD',dono:'já é de outro código',repetido:'dois códigos no mesmo produto'};
+let barred = new Map(); // código da Tabela PE → {id, why}: ligações que a trava cortou
+const LINK_KINDS = [['bullet','dome'],['interno','externo'],['interna','externa'],['modulo','central']];
+function linkClash(p, c){
+  const pt = norm(p.resumo), ct = norm(c.n), pw = pt.split(/[^a-z0-9+]+/).filter(Boolean), cw = ct.split(/[^a-z0-9+]+/).filter(Boolean);
+  const P = new Set(pw), C = new Set(cw);
+  if(LINK_KINDS.some(([a,b]) => (P.has(a)&&!P.has(b)&&C.has(b)&&!C.has(a)) || (P.has(b)&&!P.has(a)&&C.has(a)&&!C.has(b)))) return 'tipo';
+  const col = (w) => [...new Set(w.map(x=>LINK_COLORS[x]).filter(Boolean))].sort().join(), pc = col(pw), cc = col(cw);
+  if(pc && cc && pc !== cc) return 'cor';
+  const gen = (t) => (t.match(/\bg(?:eracao )?(\d)\b/)||[])[1] || '', pg = gen(pt), cg = gen(ct);
+  if(pg && cg && pg !== cg) return 'versao';
+  const mem = (t) => (t.match(/\b\d+ ?[tg]b\b/)||[''])[0].replace(' ','');
+  if(mem(pt) !== mem(ct)) return 'memoria';
+  if(P.has('rem') !== C.has('rem')) return 'remanufaturado';
+  // o preço do B2B anda colado no PSD; longe disso é outro produto (peça, kit, outro modelo)
+  const same = [...new Set(modelTokens(p.resumo))].sort().join(' ') === [...new Set(modelTokens(c.n))].sort().join(' ');
+  if(!same && p.psd > 0 && c.p > 0 && (c.p/p.psd < .92 || c.p/p.psd > 1.08)) return 'preco';
+  return '';
+}
 function buildAutoLinks(){
+  findAutoLinks();
+  // um produto do B2B é de um código só: quem já está ligado de verdade fica com ele
+  const owner = new Map(); b2b.forEach((d,cod)=>{ if(d && d.i && d.p > 0) owner.set(String(d.i), cod); });
+  Object.keys(myLinks).forEach(cod=>{ const id = myLinkId(cod,'link'); if(id) owner.set(String(id), cod); });
+  const pes = new Map(peList.map(p=>[p.codigo,p])), byId = new Map();
+  barred = new Map();
+  autoLink.forEach((id, cod)=>{ const p = pes.get(cod), c = cat.get(id); if(!p || !c) return; const why = linkClash(p, c) || (owner.has(String(id)) ? 'dono' : ''); if(why){ barred.set(cod, {id:String(id), why}); return; } if(!byId.has(id)) byId.set(id, []); byId.get(id).push(p); });
+  autoLink = new Map();
+  byId.forEach((ps, id)=>{ const cw = new Set(modelTokens(cat.get(id).n)); const sc = ps.map(p=>{ const w = new Set(modelTokens(p.resumo)); let n = 0; w.forEach(t=>{ n += cw.has(t) ? 1 : -1; }); return n; });
+    const best = Math.max(...sc); const win = sc.filter(x=>x===best).length === 1 ? sc.indexOf(best) : -1;
+    ps.forEach((p, i)=>{ if(i === win) autoLink.set(p.codigo, id); else barred.set(p.codigo, {id:String(id), why:'repetido'}); }); });
+}
+function findAutoLinks(){
   autoLink = new Map();
   if(!peList.length || !cat.size) return;
   const byWord = new Map();
@@ -293,18 +330,13 @@ function search(){
   if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.</div>`; return; }
   if(!q){ const v0=!lp&&window.COP_varios?window.COP_varios.render('',[]):null; el.innerHTML=v0&&v0.full?v0.html:`<div class="kgm-empty">Digite o nome ou o código do produto.</div>${v0?v0.html:''}`; return; }
   const terms=q.split(/\s+/);
-  const b2bWithPhoto=[], b2bNoPhoto=[], peOnly=[];
+  // primeiro os itens da Tabela PE (com foto antes); depois os que só existem no B2B
+  const peFoto=[], peSem=[], soFoto=[], soSem=[];
   for(const p of products){
     if(!terms.every(t=>p._s.includes(t))) continue;
-    const hasB2b = p.cat || !!b2bOf(p.codigo);
-    if(hasB2b){
-      if(getFoto(p.codigo)) b2bWithPhoto.push(p);
-      else b2bNoPhoto.push(p);
-    } else {
-      peOnly.push(p);
-    }
+    const f=!!getFoto(p.codigo); (p.cat ? (f?soFoto:soSem) : (f?peFoto:peSem)).push(p);
   }
-  const allHits = b2bWithPhoto.concat(b2bNoPhoto, peOnly); let hits = allHits.slice(0, 30);
+  const allHits = peFoto.concat(peSem, soFoto, soSem); let hits = allHits.slice(0, 30);
   // ☑️ vários de uma vez (varios.js): barra em cima dos resultados ou a lista de marcar
   const vr = !lp && window.COP_varios ? window.COP_varios.render($('kgm-b2b-query').value.trim(), allHits) : null;
   if(vr && vr.full){ el.innerHTML=vr.html; return; }
@@ -336,7 +368,6 @@ function search(){
         <div class="kgm-pe-cell"><span>PSD</span><strong class="is-psd">${a.psd>0?brl(a.psd):'—'}</strong></div>
         <div class="kgm-pe-cell"><span>PSCF</span><strong class="is-pscf">${a.pscf>0?brl(a.pscf):'—'}</strong></div>
       </div>
-      ${b2bLine(a.codigo)}
       ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }).join('')+(vr&&allHits.length>hits.length?`<div class="kgm-empty">Mostrando ${hits.length} de ${allHits.length}. Escreva mais do nome, ou use ☑️ Selecionar vários para ver todos.</div>`:'');
@@ -344,7 +375,9 @@ function search(){
 
 /* ---------- orçamento (mesmo cartão de item da aba 🧾 Orç.) ---------- */
 function save(){ ls.set('copc_items',items); ls.set('copc_quote',quote); }
-function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; if(it.tier==='b2b'){ const d=b2bOf(it.codigo); return d?d.p:(it.lastPrice||0); } const p=byCod.get(it.codigo); if(!p) return it.lastPrice||0; if(it.tier==='ppplus') return ppPlusOf(p)||(it.lastPrice||0); return p[it.tier]||0; }
+// item da Tabela PE lançado antes com o preço do B2B: o valor não muda sozinho, só avisa
+function oldB2b(it){ return it.tier==='b2b' && !(it.manualPrice>0) && !!it.codigo && !String(it.codigo).startsWith('B2B-'); }
+function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; if(it.tier==='b2b'){ if(oldB2b(it)) return it.lastPrice>0?it.lastPrice:((b2bLinkOf(it.codigo)||{}).p||0); const d=b2bOf(it.codigo); return d?d.p:(it.lastPrice||0); } const p=byCod.get(it.codigo); if(!p) return it.lastPrice||0; if(it.tier==='ppplus') return ppPlusOf(p)||(it.lastPrice||0); return p[it.tier]||0; }
 /* % de desconto ou acréscimo só neste produto (igual ao botão % do Orç. da extensão) */
 let adjOpen=null; // id do item com a barra do % aberta
 const ADJ_PILLS=[-20,-10,-5,0,10,20,30];
@@ -378,6 +411,7 @@ function renderQuote(){
         <div class="m-qc-cell"><span class="m-qc-lbl">Qtd.</span><div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">−</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div></div>
         <div class="m-qc-cell m-qc-pricecell"><span class="m-qc-lbl">Unitário${a&&u>0?` <s>${brl(u)}</s>`:''}</span><div class="m-qc-price"><button type="button" class="kgm-qi-pct-btn${a>0?' has-plus':a<0?' has-minus':''}${open?' is-open':''}" data-adj="${idx}" title="Desconto ou acréscimo (%) apenas neste produto">${pctLabel(a)}</button><input class="kgm-price-inline${(it.tier==='pscf'&&!(it.manualPrice>0))||a>0?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${fin>0?fin.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div></div>
       </div>
+      ${oldB2b(it)?`<div class="m-qc-old"><span>⚠️ Preço antigo do B2B: ${brl(u)}.${(byCod.get(it.codigo)||{}).psd>0?` PSD da Tabela: <b>${brl(byCod.get(it.codigo).psd)}</b>`:' Este item está sem PSD na Tabela.'}</span>${(byCod.get(it.codigo)||{}).psd>0?`<button type="button" data-oldpsd="${idx}">Usar PSD</button>`:''}</div>`:''}
       <div class="m-qc-sub"><span>Subtotal</span><strong id="m-s${idx}">${sub>0?brl(sub):'—'}</strong></div>
       ${open?`<div class="kgm-qi-adj-bar">
         <div class="kgm-qi-adj-top"><span>Base: <strong>${brl(u)}</strong></span><button type="button" class="kgm-qi-orig-btn" data-adjorig="${idx}" title="Volta para o preço da tabela, sem % e sem preço digitado">↺ Preço inicial</button></div>
@@ -420,7 +454,7 @@ $('m-file-photo').addEventListener('change', async e=>{ const f=e.target.files[0
 let manualPhotos = new Set(ls.get('copc_manual_photos', []));
 function renderPhotoBar(){ const n=fotos.size; let t = n ? `📷 ${n.toLocaleString('pt-BR')} foto${n===1?'':'s'}` : '📷 Nenhuma foto importada';
   if(cat.size) t+=` · 🛒 ${cat.size.toLocaleString('pt-BR')} no catálogo`;
-  if(b2b.size){ const at=Date.parse(b2bAt); const age=Number.isFinite(at)?Math.floor((Date.now()-at)/86400000):0; t+=` · 💰 ${b2b.size.toLocaleString('pt-BR')} preços B2B${Number.isFinite(at)?` de ${new Date(at).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}`:''}${age>B2B_OLD_DAYS?' ⚠️':''}`; }
+  if(b2b.size||autoLink.size) t+=` · 🔗 ${(b2b.size+autoLink.size).toLocaleString('pt-BR')} ligados ao B2B`;
   if(cloud&&cloud.dev&&cloud.at) t+=` · ☁️ ${cloudWhen(cloud.at)}`;
   if(typeof cloudErr!=='undefined'&&cloudErr&&cloud&&cloud.dev) t='⚠️ Nuvem com erro (veja ⚙️ Ajustes) · '+t;
   $('m-photo-text').textContent = t; }
@@ -448,7 +482,7 @@ async function importPhotosFile(file){
       fotos.set(code,d); await idbPut('fotos',code,d); n++;
     }
     renderPhotoBar(); renderQuote(); search();
-    showToast(data.soDados ? `💰 ${np.toLocaleString('pt-BR')} preços do B2B atualizados${nc?` · 🛒 ${nc.toLocaleString('pt-BR')} no catálogo`:''}` : `📷 ${n.toLocaleString('pt-BR')} fotos${np?` · ${np.toLocaleString('pt-BR')} preços B2B`:''}${nc?` · 🛒 ${nc.toLocaleString('pt-BR')} produtos do catálogo`:''} importados${kept?` · ${kept} suas da galeria mantidas`:''}`);
+    showToast(data.soDados ? `🔗 ${np.toLocaleString('pt-BR')} itens ligados ao B2B${nc?` · 🛒 ${nc.toLocaleString('pt-BR')} no catálogo`:''}` : `📷 ${n.toLocaleString('pt-BR')} fotos${np?` · ${np.toLocaleString('pt-BR')} itens ligados ao B2B`:''}${nc?` · 🛒 ${nc.toLocaleString('pt-BR')} produtos do catálogo`:''} importados${kept?` · ${kept} suas da galeria mantidas`:''}`);
   }catch(err){ showToast('❌ '+(err.message||'Não consegui ler o arquivo de fotos.'),true); }
 }
 
@@ -565,33 +599,33 @@ let sg={ tab:'conf', q:'', max:15, list:[] };
 function sgBuild(){ const idx=new Map(); cat.forEach((c,id)=>{ if(c&&c.p>0) sgCores(c.n).forEach(k=>{ if(!idx.has(k)) idx.set(k,[]); idx.get(k).push(String(id)); }); });
   const list=[];
   for(const p of peList){ const mine=myLinks[p.codigo]; const d=b2b.get(p.codigo); if(d&&d.p>0&&!mine) continue; // já ligado pelo computador
-    const auto=mine?'':String(autoLink.get(p.codigo)||''); const ids=new Set(); if(auto) ids.add(auto); if(mine&&mine.id) ids.add(String(mine.id));
+    const auto=mine?'':String(autoLink.get(p.codigo)||''); const ids=new Set(); const bar=mine?null:barred.get(p.codigo)||null; if(auto) ids.add(auto); if(bar) ids.add(bar.id); if(mine&&mine.id) ids.add(String(mine.id));
     let cores=sgCores(p.resumo); if(!cores.length) cores=sgCores(p.descricao);
     if(cores.length) (idx.get(cores[0])||idx.get(cores[1])||[]).forEach(id=>ids.add(id));
-    const c=[...ids].filter(id=>cat.has(id)); if(!mine&&!auto&&!c.some(id=>fotos.has('B2B-'+id))) continue;
-    if(c.length||mine) list.push({cod:p.codigo,nome:p.resumo,auto,ids:c}); }
+    const c=[...ids].filter(id=>cat.has(id)); if(!mine&&!auto&&!bar&&!c.some(id=>fotos.has('B2B-'+id))) continue;
+    if(c.length||mine) list.push({cod:p.codigo,nome:p.resumo,psd:p.psd,auto,bar,ids:c}); }
   sg.list=list; }
 // produtos do B2B que já são de outro item da Tabela: para as variações, só a foto
 function sgTaken(cod){ const m=new Set(); b2b.forEach((d,c)=>{ if(c!==cod&&d&&d.p>0&&d.i) m.add(String(d.i)); }); Object.keys(myLinks).forEach(c=>{ if(c!==cod){ const id=myLinkId(c,'link'); if(id) m.add(id); } }); return m; }
-function sgTab(x){ return myLinks[x.cod]?'done':x.auto?'auto':'conf'; }
+function sgTab(x){ return myLinks[x.cod]?'done':x.auto?'auto':x.bar?'bar':'conf'; }
 function sgCard(x){ const mine=myLinks[x.cod]; const taken=sgTaken(x.cod);
-  const ids=(mine&&mine.id?[String(mine.id)]:x.ids).filter(id=>mine||id===x.auto||!taken.has(id)||fotos.has('B2B-'+id)).sort((a,b)=>(b===x.auto)-(a===x.auto)||fotos.has('B2B-'+b)-fotos.has('B2B-'+a)).slice(0,8);
+  const ids=(mine&&mine.id?[String(mine.id)]:x.ids).filter(id=>mine||id===x.auto||(x.bar&&id===x.bar.id)||!taken.has(id)||fotos.has('B2B-'+id)).sort((a,b)=>(b===x.auto)-(a===x.auto)||(x.bar?(b===x.bar.id)-(a===x.bar.id):0)||fotos.has('B2B-'+b)-fotos.has('B2B-'+a)).slice(0,8);
   const opt=id=>{ const c=cat.get(id); if(!c) return ''; const f=fotos.get('B2B-'+id); const tk=taken.has(id);
-    return `<div class="m-sg-c">${f?`<img src="${f}" alt="" loading="lazy">`:'<div class="m-sg-nof">sem foto no B2B</div>'}<div class="m-sg-n">${esc(c.n)}</div><div class="m-sg-p">B2B ${brl(c.p)}</div>
-      ${id===x.auto?'<div class="m-sg-au">🤖 usado hoje pelo app</div>':''}${tk?'<div class="m-sg-au is-tk">já é de outro item da Tabela</div>':''}
+    return `<div class="m-sg-c">${f?`<img src="${f}" alt="" loading="lazy">`:'<div class="m-sg-nof">sem foto no B2B</div>'}<div class="m-sg-n">${esc(c.n)}</div><div class="m-sg-p">No site: ${brl(c.p)} <small>(só para comparar)</small></div>
+      ${id===x.auto?'<div class="m-sg-au">🤖 usado hoje pelo app</div>':''}${!mine&&x.bar&&id===x.bar.id?`<div class="m-sg-au is-tk">🔒 cortado: ${LINK_WHY[x.bar.why]}</div>`:''}${tk&&!(x.bar&&x.bar.why==='dono'&&id===x.bar.id)?'<div class="m-sg-au is-tk">já é de outro item da Tabela</div>':''}
       ${mine?'':`${tk?'':`<button type="button" class="m-sg-ok" data-sgy="${esc(x.cod)}" data-id="${esc(id)}">✅ É este</button>`}${f?`<button type="button" class="m-sg-ft" data-sgf="${esc(x.cod)}" data-id="${esc(id)}">📷 Só a foto</button>`:''}`}</div>`; };
-  const st=!mine?'':mine.mode==='no'?'❌ Nenhum destes':mine.mode==='foto'?'📷 Usando só a foto':'✅ Ligado: foto + preço B2B';
-  return `<div class="m-sg-it"><b>${esc(x.nome)}</b><div class="kgm-hint-xs">Tabela PE · ${esc(x.cod)}</div>${mine&&mine.mode==='no'?'':`<div class="m-sg-cs">${ids.map(opt).join('')}</div>`}
+  const st=!mine?'':mine.mode==='no'?'❌ Nenhum destes':mine.mode==='foto'?'📷 Usando só a foto':'✅ Ligado: é o mesmo produto do B2B';
+  return `<div class="m-sg-it"><b>${esc(x.nome)}</b><div class="kgm-hint-xs">Tabela PE · ${esc(x.cod)}${x.psd>0?` · PSD ${brl(x.psd)}`:''}</div>${mine&&mine.mode==='no'?'':`<div class="m-sg-cs">${ids.map(opt).join('')}</div>`}
     ${mine?`<div class="m-sg-st"><span>${st}</span><button type="button" class="kgm-link" data-sgu="${esc(x.cod)}">↩ Desfazer</button></div>`:`<button type="button" class="m-sg-no" data-sgn="${esc(x.cod)}">❌ Nenhum destes</button>`}</div>`; }
-function sgRender(){ const m=$('m-sg'); if(!m) return; const n={conf:0,auto:0,done:0}; sg.list.forEach(x=>n[sgTab(x)]++);
+function sgRender(){ const m=$('m-sg'); if(!m) return; const n={conf:0,auto:0,bar:0,done:0}; sg.list.forEach(x=>n[sgTab(x)]++);
   const q=norm(sg.q).split(/\s+/).filter(Boolean); const l=sg.list.filter(x=>sgTab(x)===sg.tab&&q.every(t=>norm(x.cod+' '+x.nome).includes(t)));
   m.querySelectorAll('[data-sgt]').forEach(b=>{ b.classList.toggle('on',b.dataset.sgt===sg.tab); b.querySelector('i').textContent=n[b.dataset.sgt]; });
-  m.querySelector('.m-sg-hint').textContent = sg.tab==='auto'?'O app ligou estes sozinho, pelo modelo. Confirme, ou toque em ❌ para tirar a foto e o preço errados.':sg.tab==='done'?'Suas respostas. Toque em ↩ Desfazer para mudar.':'✅ É este: usa a foto e o preço do B2B. 📷 Só a foto: continua só com o preço da Tabela.';
+  m.querySelector('.m-sg-hint').textContent = sg.tab==='bar'?'O app não liga mais estes sozinho, porque algo não bate. 📷 Só a foto aproveita a imagem. ✅ É este se for mesmo o mesmo produto. O preço é sempre o da Tabela.':sg.tab==='auto'?'O app ligou estes sozinho, pelo modelo. Confirme, ou toque em ❌ para tirar a foto errada.':sg.tab==='done'?'Suas respostas. Toque em ↩ Desfazer para mudar.':'✅ É este: é o mesmo produto. 📷 Só a foto: é parecido e serve só a imagem. O preço é sempre o da Tabela.';
   m.querySelector('.m-sg-list').innerHTML = l.slice(0,sg.max).map(sgCard).join('')+(l.length>sg.max?`<button type="button" class="kgm-btn-secondary" data-sgm="1">Mostrar mais (${l.length-sg.max})</button>`:'') || `<div class="kgm-empty">${!cat.size||!fotos.size?'O catálogo ou as fotos ainda não chegaram. Toque em ⬇️ Baixar tudo de novo.':'Nada para mostrar aqui. 👍'}</div>`; }
 function openSug(){ if(!peList.length){ showToast('Importe a Tabela PE primeiro.',true); return; } sg={tab:'conf',q:'',max:15,list:[]}; sgBuild(); $('m-sg')?.remove();
   const m=document.createElement('div'); m.id='m-sg'; m.className='m-sg';
   m.innerHTML=`<div class="m-sg-head"><div class="m-sg-top"><b>💡 Sugestões de foto</b><button type="button" class="kgm-link" data-sgx="1">✕ Fechar</button></div>
-    <div class="m-sg-tabs"><button type="button" data-sgt="conf">Confirmar <i></i></button><button type="button" data-sgt="auto">🤖 Automáticas <i></i></button><button type="button" data-sgt="done">✔ Feitas <i></i></button></div>
+    <div class="m-sg-tabs"><button type="button" data-sgt="conf">Confirmar <i></i></button><button type="button" data-sgt="auto">🤖 Automáticas <i></i></button><button type="button" data-sgt="bar">🔒 Barradas <i></i></button><button type="button" data-sgt="done">✔ Feitas <i></i></button></div>
     <input class="kgm-input" id="m-sg-q" type="search" placeholder="Procurar por nome ou código"></div><div class="m-sg-body"><div class="kgm-hint-xs m-sg-hint"></div><div class="m-sg-list"></div></div>`;
   const put=(cod,v)=>{ if(v) myLinks[cod]=v; else delete myLinks[cod]; ls.set('copc_links',myLinks); if(v) autoLink.delete(cod); linksOut[cod]=v||{mode:'undo',at:new Date().toISOString()}; ls.set('copc_links_out',linksOut); clearTimeout(linksTimer); linksTimer=setTimeout(linksSync,4000); };
   m.addEventListener('input',e=>{ if(e.target.id==='m-sg-q'){ sg.q=e.target.value; sg.max=15; sgRender(); } });
@@ -600,7 +634,7 @@ function openSug(){ if(!peList.length){ showToast('Importe a Tabela PE primeiro.
     if(d.sgt){ sg.tab=d.sgt; sg.max=15; sgRender(); m.querySelector('.m-sg-body').scrollTop=0; return; }
     if(d.sgm){ sg.max+=15; sgRender(); return; }
     if(d.sgy) put(d.sgy,{id:d.id,mode:'link',at}); else if(d.sgf) put(d.sgf,{id:d.id,mode:'foto',at}); else if(d.sgn) put(d.sgn,{mode:'no',at});
-    else if(d.sgu){ put(d.sgu,null); rebuildProducts(); const x=sg.list.find(i=>i.cod===d.sgu); if(x) x.auto=String(autoLink.get(d.sgu)||''); } else return;
+    else if(d.sgu){ put(d.sgu,null); rebuildProducts(); const x=sg.list.find(i=>i.cod===d.sgu); if(x){ x.auto=String(autoLink.get(d.sgu)||''); x.bar=barred.get(d.sgu)||null; } } else return;
     sgRender(); });
   document.body.appendChild(m); sgRender(); }
 function renderSugInfo(){ const el=$('m-sg-info'); if(!el) return; const v=Object.values(myLinks); el.textContent = v.length ? `${v.filter(x=>x.mode!=='no').length} com foto confirmada · ${v.filter(x=>x.mode==='no').length} marcadas como "nenhum destes"` : 'Veja os itens da Tabela que parecem com um produto do B2B e confirme com um toque.'; }
@@ -673,7 +707,7 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
   if(p.pscf>0) base.push(['pscf','Preço PSCF',p.pscf,'is-pscf']);
   if(!isAdd&&p.psd>0&&p.pscf>0) base.push(['ambos','PSD + PSCF',0,'']);
   if(bd) base.push(['b2b','Preço B2B',bd.p,'is-b2b']);
-  if(!base.length){ showToast('⚠️ Este produto está sem preço na Tabela PE e no B2B.',true); return; }
+  if(!base.length){ showToast('⚠️ Este produto está sem preço na Tabela PE.',true); return; }
   const f=getFoto(cod); const m=document.createElement('div'); m.className='m-sheet m-so-sheet'+(isAdd?' is-add':'');
   const ruleSub = p.cat ? '🛒 Só no B2B' : (rule.hasRule ? `Cód. ${esc(p.codigo)} · Regra: ${esc(rule.ref)}` : `Cód. ${esc(p.codigo)} · reimporte o .xlsx p/ regra PP+0,01`);
   const qm=qmNum(p); const lpCur=isAdd&&lp?lp:null;
@@ -798,6 +832,7 @@ document.addEventListener('click',e=>{
       if(nx) startLp(nx); else { endLp(); openTab('quote'); }
       return; }
     addItem(a.dataset.add,a.dataset.tier); return; }
+  const op=e.target.closest('[data-oldpsd]'); if(op){ const it=items[+op.dataset.oldpsd]; if(it){ it.tier='psd'; renderQuote(); showToast('✅ Agora com o PSD da Tabela'); } return; }
   const as2=e.target.closest('[data-addsheet]'); if(as2){ openSendOne(as2.dataset.addsheet,'add'); return; }
   const so=e.target.closest('[data-sendone]'); if(so){ openSendOne(so.dataset.sendone); return; }
   const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
@@ -820,7 +855,7 @@ document.addEventListener('input',e=>{
     row&&row.querySelectorAll('[data-adjpill]').forEach(b=>b.classList.toggle('active',Number(b.dataset.pct)===a));
     subOf(+ai); save(); totals(); return; }
   if(qi!==undefined){ const n=parseInt(e.target.value,10); if(n>0){ items[+qi].qty=n; subOf(+qi); save(); totals(); } }
-  if(ui!==undefined){ const it=items[+ui]; const v=D.parsePriceBRL(e.target.value); const p=byCod.get(it.codigo); const tab=it.tier==='b2b'?((b2bOf(it.codigo)||{}).p||0):(p?(it.tier==='ppplus'?(ppPlusOf(p)||0):p[it.tier]):0); it.adjPct=0; it.manualPrice = v>0 && Math.abs(v-tab)>0.004 ? v : 0; subOf(+ui); save(); totals(); }
+  if(ui!==undefined){ const it=items[+ui]; const v=D.parsePriceBRL(e.target.value); const p=byCod.get(it.codigo); const tab=it.tier==='b2b'?((b2bOf(it.codigo)||{p:it.lastPrice}).p||0):(p?(it.tier==='ppplus'?(ppPlusOf(p)||0):p[it.tier]):0); it.adjPct=0; it.manualPrice = v>0 && Math.abs(v-tab)>0.004 ? v : 0; subOf(+ui); save(); totals(); }
 });
 document.addEventListener('change',e=>{ if(e.target.dataset.u!==undefined||e.target.dataset.q!==undefined||e.target.dataset.adjinp!==undefined) renderQuote(); });
 const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-top',document.querySelector('.kgm-wa-topbar').offsetHeight+'px')); ro.observe(document.querySelector('.kgm-wa-topbar'));
