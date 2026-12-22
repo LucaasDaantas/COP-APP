@@ -285,7 +285,15 @@
   }
   function close() { $('m-lp').hidden = true; document.body.classList.remove('m-lp-open'); }
 
+  // 📥 proposta enviada (tem "Cód." e preço): vai para a comparação com o preço de hoje
+  function asProposal(res) {
+    const R = window.COP_reabrir; if (!R || !res || !res.items || !res.items.length) return false;
+    const priced = res.items.filter((it) => it.codigo && it.oldUnit > 0).length;
+    if (priced < Math.max(1, Math.ceil(res.items.length / 2))) return false;
+    close(); R.openWith(res); return true;
+  }
   function readTyped() {
+    if (asProposal(window.COP_reabrir && window.COP_reabrir.parseText($('m-lp-text').value))) { $('m-lp-text').value = ''; return; }
     const items = parseText($('m-lp-text').value);
     if (!items.length) { toast('Não achei produtos nesse texto. Cole a mensagem com a lista do cliente.', true); return; }
     rows = buildRows(items); saveRows();
@@ -421,9 +429,10 @@
     const systemInstruction = `Você é um assistente comercial de uma distribuidora de segurança eletrônica, CFTV, redes, controle de acesso e energia Intelbras.
 Sua única tarefa é ler ${n > 1 ? `as ${n} imagens enviadas` : 'a imagem enviada'} por um cliente (print de conversa, foto de papel, lista ou tabela de orçamento) e extrair TODOS os produtos solicitados em uma lista única.
 Responda APENAS com um JSON válido no formato:
-{"items":[{"qty":1,"desc":"descrição limpa do produto ou modelo"}]}
+{"tipo":"pedido","cliente":"","items":[{"qty":1,"desc":"descrição limpa do produto ou modelo","codigo":"","unit":0}]}
 
 Regras:
+0. Se a imagem for uma COTAÇÃO/PROPOSTA já montada (linhas com "Cód" e preço), use "tipo":"proposta", preencha "cliente" (se houver "Cliente:"), "codigo" (número depois de "Cód") e "unit" (preço UNITÁRIO, não o subtotal, número com ponto decimal). Se for pedido do cliente, "tipo":"pedido" e deixe codigo "" e unit 0.
 1. Ignore saudações ("Oi", "Bom dia", "Obrigado", "Beleza"), cabeçalhos/rodapés de documento, horários (ex: "11:17"), valores totais, serviços de mão de obra (a menos que pareça produto) e nomes de contato.
 2. NUNCA confunda numeração/índice de lista ("1.", "2.", "3)", "1°", "2º", "Item 3") ou coluna "Item"/"Seq" de tabela com quantidade ("qty"). Ex.: em "2° 43 detector de fumaça", a quantidade é 43 (não 2) e desc é "detector de fumaça"; em "1. 10 curva 3/4", qty é 10 e desc é "curva 3/4".
 3. Extraia a quantidade inteira real em "qty" (se não houver quantidade informada, use 1). Converta quantidades por extenso em número inteiro ("uma" -> 1, "duas" -> 2, "três" -> 3, "dez" -> 10).
@@ -463,7 +472,7 @@ Regras:
   }
   function parseAiJson(raw) {
     const cleaned = String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-    const tryParse = (s) => { try { const o = JSON.parse(s); return Array.isArray(o && o.items) ? o.items : Array.isArray(o) ? o : null; } catch (e) { return null; } };
+    const tryParse = (s) => { try { const o = JSON.parse(s); if (o && !Array.isArray(o)) parseAiJson.meta = { tipo: o.tipo || '', cliente: o.cliente || '' }; return Array.isArray(o && o.items) ? o.items : Array.isArray(o) ? o : null; } catch (e) { return null; } };
     let arr = tryParse(cleaned);
     if (!arr) { const m = cleaned.match(/\{[\s\S]*\}/); if (m) arr = tryParse(m[0]); }
     if (!arr) { const m = cleaned.match(/\[[\s\S]*\]/); if (m) arr = tryParse(m[0]); }
@@ -477,7 +486,11 @@ Regras:
     busy = true; renderPhotoBox();
     try {
       const raw = await callGemini(key, photos);
-      const items = parseAiJson(raw).map((it) => sanitizeItem(it && (it.desc || it.name || it.produto), it && (it.qty ?? it.qtd ?? it.quantidade ?? 1))).filter(Boolean);
+      parseAiJson.meta = null;
+      const all = parseAiJson(raw); const meta = parseAiJson.meta || {};
+      const prop = { client: meta.cliente || '', items: all.map((x) => ({ codigo: String(x && x.codigo || '').replace(/\D/g, ''), name: x && (x.desc || x.nome) || '', qty: Math.max(1, parseInt(x && (x.qty ?? x.qtd), 10) || 1), oldUnit: Number(x && x.unit) || 0 })) };
+      if ((meta.tipo === 'proposta' || prop.items.every((x) => x.codigo && x.oldUnit > 0)) && asProposal(prop)) { photos = []; origs = []; edits = []; return; }
+      const items = all.map((it) => sanitizeItem(it && (it.desc || it.name || it.produto), it && (it.qty ?? it.qtd ?? it.quantidade ?? 1))).filter(Boolean);
       if (!items.length) toast('A IA não achou produtos legíveis. Tente uma foto mais nítida ou só a parte da lista.', true);
       else { rows = buildRows(items); saveRows(); toast(`✅ ${items.length} itens encontrados na foto`); }
     } catch (e) {
