@@ -132,3 +132,7 @@ html, body { background: var(--m-bg); }
 .kgm-qi-adj-pill.active[data-pct^="-"] { background: rgba(52, 211, 153, .16) !important; border-color: var(--m-psd) !important; color: var(--m-psd) !important; }
 .kgm-qi-adj-pill.active:not([data-pct^="-"]):not([data-pct="0"]) { background: rgba(56, 189, 248, .16) !important; border-color: var(--m-blue) !important; color: var(--m-blue) !important; }
 .kgm-qi-adj-pill.active[data-pct="0"] { background: rgba(148, 163, 184, .16) !important; border-color: #94a3b8 !important; color: #e2e8f0 !important; }
+/* os 7 botões de % sempre numa fileira só, dividindo a largura */
+.m-qc .kgm-qi-adj-pills { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex-wrap: nowrap; }
+.m-qc .kgm-qi-adj-pill { min-width: 0 !important; width: 100%; padding: 7px 0 !important; font-size: clamp(10.5px, 3.1vw, 13px) !important; text-align: center; white-space: nowrap; letter-spacing: -.2px; }
+.m-qc .kgm-qi-adj-sign { white-space: nowrap; }
