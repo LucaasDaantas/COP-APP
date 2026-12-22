@@ -170,3 +170,6 @@ html, body { background: var(--m-bg); }
 @keyframes mSpFade { to { opacity: 1; } }
 @keyframes mSpSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .m-splash *, .m-splash { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; } }
+.m-sp-logo { background: #0b141a; }
+.m-sp-logo img { width: 100%; height: 100%; display: block; animation: mSpBoltImg .7s .35s ease-out both; }
+@keyframes mSpBoltImg { 0% { filter: brightness(.6) saturate(.7); } 35% { filter: brightness(1.35) saturate(1.2); } 100% { filter: none; } }
