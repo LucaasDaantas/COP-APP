@@ -129,9 +129,10 @@
     const foto = (p) => A().foto(p.codigo); const l = all.filter(foto); const semFoto = st.fmt === 'um' ? [] : all.filter((p) => !foto(p));
     const out = []; const title = st.title.trim(); const one = st.fmt === 'um'; const pages = [];
     for (let i = 0; i < l.length; i += one ? 1 : 6) pages.push({ g: l.slice(i, i + (one ? 1 : 6)) });
-    for (let i = 0; i < semFoto.length; i += 12) pages.push({ r: semFoto.slice(i, i + 12) });
-    // sobra pequena: as linhas sem foto entram embaixo da última página de fotos
-    if (!one && l.length && semFoto.length && semFoto.length <= 6 && l.length % 6 && l.length % 6 <= 4) { pages.pop(); pages[pages.length - 1].r = semFoto; }
+    // última página de fotos com espaço sobrando: já recebe linhas dos que não têm foto
+    let k0 = 0; const last = pages[pages.length - 1];
+    if (last && semFoto.length && last.g.length <= 4) { k0 = last.g.length <= 2 ? 8 : 4; last.r = semFoto.slice(0, k0); }
+    for (let i = k0; i < semFoto.length; i += 12) pages.push({ r: semFoto.slice(i, i + 12) });
     for (let n = 0; n < pages.length; n++) {
       const pg = pages[n]; const gs = pg.g || []; const rs = pg.r || []; const imgs = await Promise.all(gs.map((p) => loadImg(foto(p))));
       if (my !== gen) return null;
@@ -141,7 +142,7 @@
         const rows = Math.ceil(gs.length / 2); const ch = 560; const rh = 118; const head = title || pages.length > 1 ? 108 : 24;
         cv.height = head + rows * (ch + 20) + rs.length * (rh + 14) + 10; g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, 1080, cv.height);
         if (head > 24) { g.fillStyle = '#111b21'; g.font = `800 42px ${FONT}`; if (title) g.fillText(wrap(g, title, 860, 1)[0], 28, 70); if (pages.length > 1) { g.textAlign = 'right'; g.fillStyle = '#66757f'; g.font = `600 30px ${FONT}`; g.fillText(`${n + 1} de ${pages.length}`, 1052, 68); g.textAlign = 'left'; } }
-        gs.forEach((p, k) => card(g, p, imgs[k], 24 + (k % 2) * 526, head + Math.floor(k / 2) * (ch + 20), 506, ch, false));
+        gs.forEach((p, k) => card(g, p, imgs[k], k % 2 === 0 && k === gs.length - 1 ? 287 : 24 + (k % 2) * 526, head + Math.floor(k / 2) * (ch + 20), 506, ch, false));
         rs.forEach((p, k) => row(g, p, 24, head + rows * (ch + 20) + k * (rh + 14), 1032, rh));
       }
       const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.88));
