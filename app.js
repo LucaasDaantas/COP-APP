@@ -685,14 +685,17 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
   const splashT0 = Date.now();
   const splashEl = $('m-splash');
   let splashClosed = false;
+  const spStep = (id, txt, ok) => { const li=$(id); if(!li) return; li.classList.add(ok?'ok':'off'); li.querySelector('em').textContent=txt; };
   const closeSplash = () => {
     if(splashClosed || !splashEl) return;
     splashClosed = true;
-    splashEl.classList.add('hide');
-    setTimeout(() => splashEl.remove(), 500);
+    const logo=$('m-sp-logo'), dst=document.querySelector('.kgm-wa-logo');
+    if(logo && dst){ const a=logo.getBoundingClientRect(), b=dst.getBoundingClientRect(); if(b.width>0){ const k=b.width/a.width; logo.style.animation='none'; logo.style.opacity='1'; logo.style.transform=`translate(${(b.left+b.width/2)-(a.left+a.width/2)}px,${(b.top+b.height/2)-(a.top+a.height/2)}px) scale(${k})`; } }
+    splashEl.classList.add('leaving');
+    setTimeout(() => splashEl.remove(), 560);
   };
-  if(splashEl) splashEl.addEventListener('click', closeSplash);
-  setTimeout(closeSplash, 3200); // garantia máxima para nunca travar
+  if(splashEl){ splashEl.addEventListener('click', closeSplash); const co=(settings.companyName||'').trim(); if(co) $('m-sp-foot').textContent=co; }
+  setTimeout(closeSplash, 3500); // garantia máxima para nunca travar
 
   renderQuote(); search();
   await openDB();
@@ -705,9 +708,11 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
   if(list&&list.length&&m) setData(list,m); else { renderQuote(); search(); }
   renderCloud(); cloudPull(false);
 
-  const spSt = $('m-splash-status');
-  if(spSt) spSt.textContent = 'Pronto para cotar!';
-  const waitMs = Math.max(250, 1650 - (Date.now() - splashT0));
+  const nPe=(list&&list.length)||0, nB2=b2b.size;
+  spStep('m-sp-pe', nPe?`${nPe.toLocaleString('pt-BR')} itens`:'não importada', !!nPe);
+  spStep('m-sp-ft', fotos.size?`${fotos.size.toLocaleString('pt-BR')}`:'nenhuma', !!fotos.size);
+  const b2d=Date.parse(b2bAt); spStep('m-sp-b2', nB2?(Number.isFinite(b2d)?`de ${new Date(b2d).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}`:`${nB2.toLocaleString('pt-BR')}`):'sem dados', !!nB2);
+  const waitMs = Math.max(350, 1250 - (Date.now() - splashT0));
   setTimeout(closeSplash, waitMs);
 })();
 }

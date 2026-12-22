@@ -136,3 +136,37 @@ html, body { background: var(--m-bg); }
 .m-qc .kgm-qi-adj-pills { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; flex-wrap: nowrap; }
 .m-qc .kgm-qi-adj-pill { min-width: 0 !important; width: 100%; padding: 7px 0 !important; font-size: clamp(10.5px, 3.1vw, 13px) !important; text-align: center; white-space: nowrap; letter-spacing: -.2px; }
 .m-qc .kgm-qi-adj-sign { white-space: nowrap; }
+
+/* ⚡ Tela de abertura: raio acende, mostra o que foi carregado de verdade e o ícone voa para o topo */
+.m-splash { position: fixed; inset: 0; z-index: 2147483647; background: #0b141a; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom); cursor: pointer; user-select: none; -webkit-user-select: none; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; transition: background-color .45s ease; }
+.m-sp-aura { position: absolute; left: 50%; top: 42%; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; background: radial-gradient(circle, rgba(0, 168, 132, .22) 0%, rgba(56, 189, 248, .07) 40%, transparent 68%); opacity: 0; animation: mSpAura .9s .15s ease-out forwards; pointer-events: none; }
+.m-sp-center { position: relative; display: flex; flex-direction: column; align-items: center; transform: translateY(-4vh); }
+.m-sp-logo { position: relative; width: 96px; height: 96px; border-radius: 26px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(150deg, #00c49a 0%, #00a884 52%, #04785a 100%); box-shadow: 0 18px 44px rgba(0, 168, 132, .38), inset 0 1px 0 rgba(255, 255, 255, .35); opacity: 0; transform: scale(.6); animation: mSpIn .55s cubic-bezier(.16, 1, .3, 1) forwards; }
+.m-sp-bolt { font-size: 50px; line-height: 1; filter: drop-shadow(0 0 0 rgba(253, 224, 71, 0)); opacity: .25; animation: mSpBolt .7s .35s ease-out forwards; }
+.m-sp-shine { position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, .55) 50%, transparent 58%); transform: translateX(-100%); animation: mSpShine .8s .55s ease-in-out forwards; }
+.m-sp-name { margin-top: 20px; font-size: 30px; font-weight: 800; letter-spacing: -.6px; color: #f8fafc; opacity: 0; transform: translateY(10px); animation: mSpUp .5s .3s cubic-bezier(.16, 1, .3, 1) forwards; }
+.m-sp-tag { margin-top: 8px; font-size: 12px; font-weight: 800; padding: 4px 11px; border-radius: 99px; background: rgba(56, 189, 248, .14); border: 1px solid rgba(56, 189, 248, .38); color: #7dd3fc; opacity: 0; animation: mSpFade .45s .42s ease forwards; }
+.m-sp-steps { list-style: none; margin: 30px 0 0; padding: 0; width: 250px; display: flex; flex-direction: column; gap: 9px; }
+.m-sp-steps li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #cbd5e1; font-weight: 600; opacity: 0; transform: translateY(6px); animation: mSpUp .4s ease forwards; }
+.m-sp-steps li:nth-child(1) { animation-delay: .5s; } .m-sp-steps li:nth-child(2) { animation-delay: .58s; } .m-sp-steps li:nth-child(3) { animation-delay: .66s; }
+.m-sp-steps li span { flex: 1; }
+.m-sp-steps li em { font-style: normal; font-size: 12px; color: #64748b; font-weight: 700; }
+.m-sp-steps li b { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #2a3942; border-top-color: #00a884; animation: mSpSpin .7s linear infinite; flex: 0 0 18px; }
+.m-sp-steps li.ok b { animation: none; border: 0; background: #00a884; position: relative; }
+.m-sp-steps li.ok b::after { content: ''; position: absolute; left: 6px; top: 3px; width: 4px; height: 8px; border: solid #04241c; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.m-sp-steps li.ok em { color: #34d399; }
+.m-sp-steps li.off b { animation: none; border-color: #475569; }
+.m-sp-steps li.off em { color: #94a3b8; }
+.m-sp-foot { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); font-size: 11px; color: #475569; letter-spacing: 1.6px; font-weight: 800; text-transform: uppercase; opacity: 0; animation: mSpFade .5s .7s ease forwards; }
+/* saída: some o texto, o ícone voa até o ⚡ do topo e o fundo fica transparente */
+.m-splash.leaving { background-color: rgba(11, 20, 26, 0); pointer-events: none; }
+.m-splash.leaving .m-sp-aura, .m-splash.leaving .m-sp-name, .m-splash.leaving .m-sp-tag, .m-splash.leaving .m-sp-steps, .m-splash.leaving .m-sp-foot { transition: opacity .2s ease; opacity: 0 !important; animation: none; }
+.m-splash.leaving .m-sp-logo { transition: transform .5s cubic-bezier(.65, 0, .35, 1), border-radius .5s ease, box-shadow .5s ease; box-shadow: none; }
+@keyframes mSpIn { to { opacity: 1; transform: scale(1); } }
+@keyframes mSpBolt { 0% { opacity: .25; transform: scale(.9); } 35% { opacity: 1; transform: scale(1.18); filter: drop-shadow(0 0 14px rgba(253, 224, 71, .95)); } 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 4px rgba(253, 224, 71, .5)); } }
+@keyframes mSpShine { to { transform: translateX(100%); } }
+@keyframes mSpAura { to { opacity: 1; } }
+@keyframes mSpUp { to { opacity: 1; transform: translateY(0); } }
+@keyframes mSpFade { to { opacity: 1; } }
+@keyframes mSpSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .m-splash *, .m-splash { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; } }
