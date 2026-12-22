@@ -39,10 +39,22 @@
     if (onlyPhoto) l = l.filter((p) => A().foto(p.codigo));
     return l;
   }
-  function bar(q, hits) {
-    const fs = famsFor(q, hits);
-    return `<div class="m-vr-bar">${fs.length ? `<div class="m-vr-fams"><span>📂 Família inteira:</span>${fs.map((x) => `<button type="button" data-vfam="${esc(x.f)}" class="${fam === x.f ? 'on' : ''}">${esc(x.f)} <b>${x.n}</b></button>`).join('')}</div>` : ''}`;
+  // um botão só: as famílias (são mais de 70) ficam na lista que ele abre
+  const famBtn = () => `<div class="m-vr-fam"><button type="button" class="m-vr-famb${fam ? ' on' : ''}" data-vfams="1">📂 ${fam ? `<b>${esc(fam)}</b>` : 'Famílias'} <span>▾</span></button>${fam ? '<button type="button" class="m-vr-famx" data-vfamx="1" aria-label="Tirar a família">✕</button>' : ''}</div>`;
+  function openFams() {
+    $('m-vf')?.remove(); const cnt = new Map();
+    A().getProducts().forEach((p) => { if (p.cat || !p.familia || (noExpo && isExpo(p))) return; const c = cnt.get(p.familia) || { n: 0, f: 0 }; c.n++; if (A().foto(p.codigo)) c.f++; cnt.set(p.familia, c); });
+    const all = [...cnt.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR')); const hit = cur.q ? famsFor(cur.q, cur.hits).map((x) => x.f).filter((f) => cnt.has(f)) : [];
+    const it = (f) => `<button type="button" class="m-vf-i${fam === f ? ' on' : ''}" data-vfam="${esc(f)}"><span><b>${esc(f)}</b><small>${cnt.get(f).f ? `📷 ${cnt.get(f).f} com foto` : 'sem fotos ainda'}</small></span><em>${cnt.get(f).n}</em></button>`;
+    const list = (q) => { const t = norm(q).split(/\s+/).filter(Boolean); if (t.length) { const r = all.filter((f) => t.every((x) => norm(f).includes(x))); return r.map(it).join('') || '<div class="kgm-empty">Nenhuma família com esse nome.</div>'; }
+      return (hit.length ? `<div class="m-vf-t">Combinam com “${esc(cur.q)}”</div>${hit.map(it).join('')}<div class="m-vf-t">Todas (${all.length})</div>` : '') + all.map(it).join(''); };
+    const m = document.createElement('div'); m.id = 'm-vf'; m.className = 'm-sg m-vr';
+    m.innerHTML = `<div class="m-sg-head"><div class="m-sg-top"><b>📂 Famílias</b><button type="button" class="m-lp-x" data-fx="1">✕ Fechar</button></div><input class="kgm-input" id="m-vf-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔎 Procurar família"></div><div class="m-sg-body m-vf-b" id="m-vf-l">${list('')}</div>`;
+    document.body.appendChild(m);
+    m.addEventListener('input', (e) => { if (e.target.id === 'm-vf-q') { $('m-vf-l').innerHTML = list(e.target.value); $('m-vf-l').scrollTop = 0; } });
+    m.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.vfam !== undefined) { fam = b.dataset.vfam; on = true; } m.remove(); redraw(); });
   }
+  function bar() { return `<div class="m-vr-bar">${famBtn()}`; }
 
   /* chamado pela Busca: devolve o HTML da barra (modo normal) ou da lista de marcar */
   let cur = { q: '', hits: [] };
@@ -346,7 +358,8 @@
   $('m-results').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.von !== undefined) { if (d.von === '1') { on = true; redraw(); } else leave(); return; }
-    if (d.vfam !== undefined) { fam = fam === d.vfam ? '' : d.vfam; on = true; redraw(); return; }
+    if (d.vfams) { openFams(); return; }
+    if (d.vfamx) { fam = ''; redraw(); return; }
     if (d.vp !== undefined) { if (picked.has(d.vp)) picked.delete(d.vp); else picked.add(d.vp); const y = window.scrollY; redraw(); window.scrollTo(0, y); return; }
     if (d.vall !== undefined) { visible(cur.hits).forEach((p) => { if (d.vall === '1') picked.add(p.codigo); else picked.delete(p.codigo); }); redraw(); return; }
     if (d.vfoto) { onlyPhoto = !onlyPhoto; redraw(); return; }

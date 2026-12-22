@@ -291,7 +291,7 @@ function endLp(){ lp=null; renderLpBanner(); search(); }
 function search(){
   const q=norm($('kgm-b2b-query').value).trim(); const el=$('m-results');
   if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.</div>`; return; }
-  if(!q){ el.innerHTML=`<div class="kgm-empty">Digite o nome ou o código do produto.</div>`; return; }
+  if(!q){ const v0=!lp&&window.COP_varios?window.COP_varios.render('',[]):null; el.innerHTML=v0&&v0.full?v0.html:`<div class="kgm-empty">Digite o nome ou o código do produto.</div>${v0?v0.html:''}`; return; }
   const terms=q.split(/\s+/);
   const b2bWithPhoto=[], b2bNoPhoto=[], peOnly=[];
   for(const p of products){
