@@ -32,12 +32,14 @@
   }
   const price1 = (p) => (p.psd > 0 ? `PSD ${A().brl(p.psd)}` : p.pscf > 0 ? `PSCF ${A().brl(p.pscf)}` : A().b2bOf(p.codigo) ? `B2B ${A().brl(A().b2bOf(p.codigo).p)}` : 'sem preço');
 
+  // quem tem foto vem primeiro (a ordem da Tabela continua dentro de cada grupo)
+  const fotoFirst = (l) => [...l.filter((p) => A().foto(p.codigo)), ...l.filter((p) => !A().foto(p.codigo))];
   function base(hits) { return fam ? A().getProducts().filter((p) => !p.cat && p.familia === fam) : hits; }
   function visible(hits) {
     let l = base(hits);
     if (noExpo) l = l.filter((p) => !isExpo(p));
     if (onlyPhoto) l = l.filter((p) => A().foto(p.codigo));
-    return l;
+    return fotoFirst(l);
   }
   // um botão só: as famílias (são mais de 70) ficam na lista que ele abre
   const famBtn = () => `<div class="m-vr-fam"><button type="button" class="m-vr-famb${fam ? ' on' : ''}" data-vfams="1">📂 ${fam ? `<b>${esc(fam)}</b>` : 'Famílias'} <span>▾</span></button>${fam ? '<button type="button" class="m-vr-famx" data-vfamx="1" aria-label="Tirar a família">✕</button>' : ''}</div>`;
@@ -93,7 +95,7 @@
   function val(p, t) { if (t === 'ppplus') { const r = ruleOf(p); return r.canPPPlus ? r.ppPlus : 0; } if (t === 'b2b') { const d = A().b2bOf(p.codigo); return d ? d.p : 0; } return t === 'ambos' ? (p.psd > 0 || p.pscf > 0 ? 1 : 0) : p[t] || 0; }
   // tipo de preço de cada produto: quem não tem o escolhido segue a opção "faltam"
   function tierOf(p) { if (val(p, st.tier) > 0) return st.tier; return (st.miss === 'b2b' || st.miss === 'psd') && val(p, st.miss) > 0 ? st.miss : ''; }
-  function list() { return [...picked].map((c) => A().byCod(c)).filter((p) => p && (st.miss !== 'out' || val(p, st.tier) > 0)); }
+  function list() { return fotoFirst([...picked].map((c) => A().byCod(c)).filter((p) => p && (st.miss !== 'out' || val(p, st.tier) > 0))); }
   const fin = (v) => (st.adj ? D.calcAdjustedUnitPrice(v, st.adj, 0) : v);
   const pctTxt = (a) => `${a > 0 ? '+' : ''}${String(a).replace('.', ',')}%`;
   function textAll(l) {
@@ -103,7 +105,7 @@
   }
 
   /* imagens: fundo branco, foto, nome, código e preço */
-  const loadImg = (src) => new Promise((r) => { if (!src) { r(null); return; } const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  const loadImg = (src) => new Promise((r) => { if (!src) { r(null); return; } const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => r(i), () => r(i)) : r(i)); i.onerror = () => r(null); i.src = src; });
   function wrap(g, txt, w, max) {
     const ws = String(txt).split(/\s+/); const L = []; let c = '';
     for (const x of ws) { const n = c ? c + ' ' + x : x; if (g.measureText(n).width <= w || !c) c = n; else { L.push(c); c = x; } }
@@ -239,7 +241,7 @@
   }
   function endEdit() { ed = null; redraw(); $('m-vr-b').scrollTop = 0; draw(); build(); }
 
-  function close() { ed = null; gen++; freeThumbs(); $('m-vr')?.remove(); }
+  function close() { ed = null; semOut = []; gen++; freeThumbs(); $('m-vr')?.remove(); }
   function freeThumbs() { thumbs.forEach((u) => URL.revokeObjectURL(u)); thumbs = []; }
   function draw() {
     const l = list(); const allP = [...picked].map((c) => A().byCod(c)).filter(Boolean);
@@ -258,10 +260,11 @@
       <div class="m-vr-sec"><span>Como mandar</span><div class="m-vr-seg is-fmt">${FMT.map(([k, a, b]) => `<button type="button" data-vf="${k}" class="${st.fmt === k ? 'on' : ''}">${a}<small>${b}</small></button>`).join('')}</div>
         ${st.fmt === 'fila' ? '<div class="kgm-hint-xs">Você escolhe o cliente no WhatsApp a cada produto, e o app já deixa o próximo pronto. O texto também fica copiado.</div>' : ''}${st.fmt === 'um' ? '<div class="kgm-hint-xs">Nome, código e preço vão escritos em cada foto.</div>' : ''}
         ${st.fmt === 'um' || st.fmt === 'cat' || st.fmt === 'uma' ? `<label class="m-so-depor"><input type="checkbox" id="m-vr-lista" ${st.lista ? 'checked' : ''}> Mandar junto a lista em texto (nome, código e preço)</label>` : ''}
-        ${st.fmt !== 'txt' && nSem() ? `<div class="kgm-hint-xs">📷 ${nSem()} sem foto: ${st.fmt === 'um' ? 'vão numa imagem só com nome, código e preço' : st.fmt === 'fila' ? 'vão só com o texto' : 'entram como tabela, com nome, código e preço'}.</div>` : ''}</div>
+        ${st.fmt !== 'txt' && nSem() ? `<div class="m-vr-warn">📷 ${nSem()} de ${l.length} sem foto: ${st.fmt === 'um' ? 'vão por último, numa imagem só com nome, código e preço' : st.fmt === 'fila' ? 'vão por último, só com o texto' : 'entram no fim, em tabela, com nome, código e preço'}.${nSem() < l.length ? `<div class="m-vr-seg"><button type="button" data-vsf="1">Tirar ${nSem() === 1 ? 'o que está' : `os ${nSem()}`} sem foto</button></div>` : ''}</div>` : ''}${semOut.length ? `<div class="m-vr-warn">📷 ${semOut.length} sem foto fora deste envio.<div class="m-vr-seg"><button type="button" data-vsb="1">↩ Colocar de volta</button></div></div>` : ''}</div>
       <label class="m-vr-sec"><span>Título (opcional)</span><input class="kgm-input" id="m-vr-title" type="text" autocomplete="off" value="${esc(st.title)}" placeholder="Ex.: Fechaduras digitais"></label>
       <div class="m-vr-sec"><span>O que o cliente vai receber</span><div id="m-vr-prev" class="m-vr-prev"></div></div>`;
   }
+  let semOut = []; // tirados pelo botão "Tirar os sem foto"
   const nSem = () => list().filter((p) => !A().foto(p.codigo)).length;
   function msg() { return st.fmt === 'txt' || st.lista || !files.length ? textAll(list()) : st.title.trim(); }
   function foot(state) {
@@ -327,7 +330,9 @@
   async function onClick(e) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.vx) { if (ed && picked.size) endEdit(); else { close(); redraw(); } return; }
-    if (d.vedit) { openEdit(); return; }
+    if (d.vsf) { semOut = list().filter((p) => !A().foto(p.codigo)).map((p) => p.codigo); semOut.forEach((c) => picked.delete(c)); redraw(); draw(); build(); return; }
+    if (d.vsb) { semOut.forEach((c) => picked.add(c)); semOut = []; redraw(); draw(); build(); return; }
+    if (d.vedit) { semOut = []; openEdit(); return; }
     if (d.vedok) { endEdit(); return; }
     if (d.ved) { if (picked.has(d.ved)) picked.delete(d.ved); else { picked.add(d.ved); if (!ed.all.includes(d.ved)) ed.all.unshift(d.ved); } $('m-vr-el').innerHTML = edList(); edCount(); return; }
     if (d.vgo) {
