@@ -207,20 +207,32 @@
   function tierLabel() { return API().currentTier() === 'pscf' ? 'PSCF' : 'PSD'; }
   function priceOf(cod) { const p = API().byCod(cod); const t = API().currentTier(); return p ? (p[t] || 0) : 0; }
 
+  // escolher o produto: opções com foto, nome e preço (toque escolhe); busca ali mesmo
+  const pickUi = {}; // { id da linha: { open: trocando, all: mostrar todas, q: busca } } só enquanto a tela está aberta
+  const FIRST = 3;
+  function optInner(p) {
+    const A = API(); const f = A.foto(p.codigo); const pr = priceOf(p.codigo);
+    return `${f ? `<img src="${f}" alt="">` : '<span class="m-lp-nof">sem foto</span>'}<span class="m-lp-oi"><b>${esc(p.resumo)}</b><small>Cód. ${esc(p.codigo)}</small><strong>${pr ? `${esc(tierLabel())} ${esc(A.brl(pr))}` : `sem ${esc(tierLabel())}`}</strong></span>`;
+  }
+  function optsHtml(r) {
+    const ui = pickUi[r.id] || {}; const q = String(ui.q || '').trim();
+    const list = (q ? findCandidates(q, 8) : r.cands).map((c) => API().byCod(c.codigo)).filter(Boolean);
+    if (!list.length) return q ? '<div class="m-lp-chosen">Nada com esse nome na Tabela.</div>' : '';
+    const show = q || ui.all ? list : list.slice(0, FIRST);
+    return show.map((p) => `<button type="button" class="m-lp-pick${p.codigo === r.chosen ? ' is-on' : ''}" data-pick="${r.id}" data-cod="${esc(p.codigo)}">${optInner(p)}</button>`).join('') +
+      (show.length < list.length ? `<button type="button" class="m-lp-more" data-more="${r.id}">Ver mais ${list.length - show.length} opç${list.length - show.length === 1 ? 'ão' : 'ões'}</button>` : '');
+  }
+
   function rowHtml(r) {
     const A = API();
     if (r.launched) {
       const lp = r.launched.cod ? A.byCod(r.launched.cod) : null;
       return `<div class="m-lp-row is-done" data-row="${r.id}"><div class="m-lp-desc"><b>${r.qty}×</b> “${esc(r.desc)}” <span class="m-lp-badge is-ok">✅ lançado</span><div class="m-lp-chosen">${lp ? esc(lp.resumo) + ' · ' + esc(String(r.launched.tier).toUpperCase()) : '✏️ sem preço (digite no Orç.)'}</div></div></div>`;
     }
-    const opts = r.cands.map((c) => {
-      const p = A.byCod(c.codigo); if (!p) return '';
-      const pr = priceOf(c.codigo);
-      return `<option value="${esc(c.codigo)}"${c.codigo === r.chosen ? ' selected' : ''}>${esc(p.resumo.slice(0, 70))} · ${esc(c.codigo)}${pr ? ' · ' + esc(A.brl(pr)) : ''}</option>`;
-    }).join('');
     const p = r.chosen ? A.byCod(r.chosen) : null;
+    const ui = pickUi[r.id] || {};
     const badge = r.how === 'learned' && r.chosen ? '<span class="m-lp-badge is-learned">🧠 lembrado</span>'
-      : r.how === 'many' && !r.chosen ? `<span class="m-lp-badge is-many">⚠️ ${r.cands.length} opções: escolha</span>`
+      : r.how === 'many' && !r.chosen ? `<span class="m-lp-badge is-many">⚠️ escolha o produto</span>`
       : r.how === 'none' && !r.chosen ? '<span class="m-lp-badge is-none">❌ não achei na Tabela PE</span>'
       : r.how === 'picked' && r.chosen ? '<span class="m-lp-badge is-ok">👆 escolhido</span>'
       : r.chosen ? '<span class="m-lp-badge is-ok">✅ achado</span>' : '';
@@ -230,11 +242,12 @@
         <input class="m-lp-qty" data-qty="${r.id}" type="text" inputmode="numeric" value="${r.qty}" aria-label="Quantidade">
         <div class="m-lp-desc">“${esc(r.desc)}” ${badge}</div>
       </div>
-      ${r.cands.length ? `<select class="kgm-input m-lp-sel" data-sel="${r.id}">${r.chosen ? '' : '<option value="">— escolha o produto —</option>'}${opts}</select>` : ''}
-      ${p ? `<div class="m-lp-chosen">${esc(p.resumo)} · <strong>${esc(tierLabel())} ${esc(A.brl(priceOf(p.codigo)))}</strong></div>`
-        : r.on ? '<div class="m-lp-chosen is-manual">✏️ Vai para o Orç. com o nome que o cliente escreveu e <b>sem preço</b>: você digita o preço lá.</div>'
-        : '<div class="m-lp-chosen">Fora do orçamento.</div>'}
-      <button type="button" class="m-lp-busca" data-busca="${r.id}">🔍 Abrir na Busca (ver fotos e preços)</button>
+      ${!r.on ? '<div class="m-lp-chosen">Fora do orçamento.</div>'
+        : p && !ui.open ? `<div class="m-lp-pick is-on">${optInner(p)}<button type="button" class="m-lp-swap" data-swap="${r.id}"><span>🔄</span>Trocar</button></div>`
+        : `<div class="m-lp-opts" data-opts="${r.id}">${optsHtml(r)}</div>
+          <input class="kgm-input m-lp-q" data-q="${r.id}" type="search" enterkeyhint="search" placeholder="🔎 Procurar outro (nome ou código)" value="${esc(ui.q || '')}">
+          ${p ? '' : '<div class="m-lp-chosen is-manual">✏️ Se não escolher, vai para o Orç. <b>sem preço</b>, com o nome que o cliente escreveu.</div>'}
+          <button type="button" class="kgm-link m-lp-tobusca" data-busca="${r.id}">Abrir na aba Busca</button>`}
     </div>`;
   }
 
@@ -272,6 +285,13 @@
     if (box.hidden || !v) return;
     const kb = window.innerHeight - v.height > 120; // teclado aberto
     box.style.top = kb ? v.offsetTop + 'px' : ''; box.style.height = kb ? v.height + 'px' : ''; box.style.bottom = kb ? 'auto' : '';
+  }
+
+  // depois de escolher, o cartão encolhe: se ele ficou acima da parte visível, volta para ele
+  function keepInView(id) {
+    const sc = $('m-lp-scroll'); const el = sc.querySelector(`[data-row="${id}"]`); if (!el) return;
+    const d = el.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+    if (d < 0) sc.scrollTop += d - 10;
   }
 
   function setMode(m) {
@@ -588,12 +608,23 @@ Regras:
       const t = e.target;
       const byId = (id) => rows.find((x) => x.id === id);
       if (t.dataset.on !== undefined) { const r = byId(t.dataset.on); r.on = t.checked; saveRows(); renderRows(); }
-      else if (t.dataset.sel !== undefined) { const r = byId(t.dataset.sel); r.chosen = t.value; r.on = true; r.how = 'picked'; saveRows(); renderRows(); }
       else if (t.dataset.qty !== undefined) { const r = byId(t.dataset.qty); r.qty = Math.max(1, parseInt(t.value, 10) || 1); saveRows(); }
     });
     root.addEventListener('click', (e) => {
+      const pk = e.target.closest('[data-pick]');
+      if (pk) { const r = rows.find((x) => x.id === pk.dataset.pick); r.chosen = pk.dataset.cod; r.on = true; r.how = 'picked'; delete pickUi[r.id]; saveRows(); renderRows(); keepInView(r.id); return; }
+      const sw = e.target.closest('[data-swap]');
+      if (sw) { pickUi[sw.dataset.swap] = { open: true, all: true }; renderRows(); return; }
+      const mo = e.target.closest('[data-more]');
+      if (mo) { const id = mo.dataset.more; pickUi[id] = { ...(pickUi[id] || {}), all: true }; root.querySelector(`[data-opts="${id}"]`).innerHTML = optsHtml(rows.find((x) => x.id === id)); return; }
       const bb = e.target.closest('[data-busca]');
       if (bb) { const r = rows.find((x) => x.id === bb.dataset.busca); if (r) startBusca(r); }
+    });
+    // busca dentro do item: troca só as opções, sem perder o teclado
+    root.addEventListener('input', (e) => {
+      const id = e.target.dataset.q; if (id === undefined) return;
+      pickUi[id] = { ...(pickUi[id] || {}), q: e.target.value };
+      root.querySelector(`[data-opts="${id}"]`).innerHTML = optsHtml(rows.find((x) => x.id === id));
     });
     $('m-lp-oneby').onclick = () => { const r = pending()[0]; if (r) startBusca(r); };
     $('m-lp-clear').onclick = () => { rows = []; saveRows(); renderRows(); toast('🗑️ Lista do pedido limpa'); };
