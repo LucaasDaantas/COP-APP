@@ -310,17 +310,13 @@ function search(){
       <div class="kgm-pe-head"><strong>🛒 Só no B2B${a.dept?` · ${esc(a.dept)}`:''}</strong>${a.novo?'<span class="m-cat-new">🆕 novo</span>':''}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
       <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.marca?`<div class="kgm-hint-xs">${esc(a.marca)} · não está na Tabela PE</div>`:''}</div></div>
       <div class="m-b2b-line${old?' is-old':''}">🛒 B2B <strong>${brl(d?d.p:0)}</strong> · <span class="m-b2b-date">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span></div>
-      <div class="kgm-pe-actions"><button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button></div>
+      ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }
     const rule=priceRuleOf(a);
     const rulePill = rule.canPPPlus ? '<span class="m-rule-pill m-rule-pp">⚡ Regra PP · PP+0,01</span>'
       : rule.canPP ? `<span class="m-rule-pill m-rule-free">✅ ${rule.ref==='PMP'?'PMP':'S/ Controle'} · pode PP</span>`
       : rule.hasRule ? `<span class="m-rule-pill m-rule-psd">🔒 Regra ${esc(rule.ref)}</span>` : '';
-    const ppBtn = rule.canPPPlus ? `<button type="button" class="kgm-pe-mini-btn m-add-pp" data-add="${esc(a.codigo)}" data-tier="ppplus">⚡ ${lp?`Lançar ${lp.qty} · PP+0,01`:'Orç. PP+0,01'}</button>`
-      : rule.canPP ? `<button type="button" class="kgm-pe-mini-btn m-add-pp" data-add="${esc(a.codigo)}" data-tier="pp">⚡ ${lp?`Lançar ${lp.qty} · PP`:'Orç. PP'}</button>` : '';
-    const b2bBtn = b2bOf(a.codigo) ? `<button type="button" class="kgm-pe-mini-btn m-add-b2b" data-add="${esc(a.codigo)}" data-tier="b2b">➕ ${lp?`Lançar ${lp.qty} · B2B`:'Orç. B2B'}</button>` : '';
-    const extraActs = (ppBtn || b2bBtn) ? `<div class="kgm-pe-actions${ppBtn && b2bBtn ? ' is-pair' : ''}">${ppBtn}${b2bBtn}</div>` : '';
     const ruleHint = rule.canPPPlus ? `Piso liberado: PP+0,01 (${brl(rule.ppPlus)})`
       : rule.canPP ? `Liberado trabalhar com PP (${brl(a.pp)})`
       : rule.hasRule ? `Somente PSD ou PSCF pela regra`
@@ -334,11 +330,7 @@ function search(){
         <div class="kgm-pe-cell"><span>PSCF</span><strong class="is-pscf">${a.pscf>0?brl(a.pscf):'—'}</strong></div>
       </div>
       ${b2bLine(a.codigo)}
-      <div class="kgm-pe-actions is-pair">
-        <button type="button" class="kgm-pe-mini-btn is-accent" data-add="${esc(a.codigo)}" data-tier="psd">➕ ${lp?`Lançar ${lp.qty} · PSD`:'Orç. PSD'}</button>
-        <button type="button" class="kgm-pe-mini-btn" data-add="${esc(a.codigo)}" data-tier="pscf">➕ ${lp?`Lançar ${lp.qty} · PSCF`:'Orç. PSCF'}</button>
-      </div>
-      ${extraActs}
+      ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }).join('');
 }
@@ -391,6 +383,7 @@ function renderQuote(){
   totals(); save();
 }
 function totals(){ const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); if($('m-dock-total')){ $('m-dock-total').textContent=brl(t); const n=items.reduce((x,i)=>x+(Number(i.qty)||0),0); $('m-dock-n').textContent=items.length+(items.length===1?' produto':' produtos')+' · '+n+' un.'; } $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); const instEl=$('kgm-q-inst-preview'); if(instEl){ const n=Math.max(1,Number(quote.installments)||1); instEl.textContent = (t>0 && n>1) ? `Parcelado: ${n}x de ${brl(t/n)}` : ''; } }
+function addBtn(cod){ return `<button type="button" class="m-add-sheet" data-addsheet="${esc(cod)}">➕ ${lp?`Lançar ${lp.qty} no orçamento`:'Adicionar ao orçamento'}</button>`; }
 function addItem(cod,tier){ const p=byCod.get(cod); if(!p)return;
   if(tier==='b2b'){ const d=b2bOf(cod); if(!d){ showToast('⚠️ Sem preço do B2B para este produto.',true); return; }
     const ex=items.find(i=>i.codigo===cod&&i.tier==='b2b'&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier:'b2b',manualPrice:0});
@@ -560,7 +553,17 @@ function sendOne(cod,tier,adj,dePor){ const p=byCod.get(cod); if(!p)return; cons
   if(!f) showToast('ℹ️ Sem foto salva para este código: vai só o texto. Toque em 📷 Foto para adicionar.');
   share({ files:f?[dataUrlToFile(f,`${cod}.jpg`)]:[], text:lastText, preview:f?[f]:[] }); }
 const SEND_PILLS=[-15,-10,-5,0,5,10];
-function openSendOne(cod){ const p=byCod.get(cod); if(!p)return; document.querySelector('.m-sheet')?.remove();
+function qmNum(p){ const n=Number(String(p&&p.qm||'').replace(',','.')); return Number.isFinite(n)&&n>1?n:1; }
+function tierName(t){ return t==='ppplus'?'PP+0,01':t.toUpperCase(); }
+/* lança no orçamento já com quantidade e % (mesma janela do 📤) */
+function addFromSheet(cod,tier,qty,adj){ const p=byCod.get(cod); if(!p)return false; const rule=p.cat?{}:priceRuleOf(p);
+  const ok = tier==='b2b' ? !!b2bOf(cod) : tier==='ppplus' ? rule.canPPPlus : tier==='pp' ? rule.canPP : !!(p[tier]>0);
+  if(!ok){ showToast('⚠️ Este produto não permite '+tierName(tier)+'.',true); return false; }
+  adj=D.clampItemAdjPct(adj||0);
+  const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)&&(Number(i.adjPct)||0)===adj);
+  if(ex) ex.qty+=qty; else items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:cod,name:p.resumo,qty,tier,manualPrice:0,adjPct:adj,adjSign:adj<0?-1:1});
+  renderQuote(); search(); return true; }
+function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod); if(!p)return; document.querySelector('.m-sheet')?.remove();
   const rule = !p.cat ? priceRuleOf(p) : { hasRule:false, canPPPlus:false, canPP:false, ref:'', ppPlus:0 };
   const bd=b2bOf(cod);
   const base=[];
@@ -568,29 +571,43 @@ function openSendOne(cod){ const p=byCod.get(cod); if(!p)return; document.queryS
   if(rule.canPP) base.push(['pp','⚡ Preço PP (liberado)',p.pp,'is-pp']);
   if(p.psd>0) base.push(['psd','Preço PSD',p.psd,'is-psd']);
   if(p.pscf>0) base.push(['pscf','Preço PSCF',p.pscf,'is-pscf']);
-  if(p.psd>0&&p.pscf>0) base.push(['ambos','PSD + PSCF',0,'']);
+  if(!isAdd&&p.psd>0&&p.pscf>0) base.push(['ambos','PSD + PSCF',0,'']);
   if(bd) base.push(['b2b','Preço B2B',bd.p,'is-b2b']);
   if(!base.length){ showToast('⚠️ Este produto está sem preço na Tabela PE e no B2B.',true); return; }
-  const f=getFoto(cod); const m=document.createElement('div'); m.className='m-sheet m-so-sheet';
+  const f=getFoto(cod); const m=document.createElement('div'); m.className='m-sheet m-so-sheet'+(isAdd?' is-add':'');
   const ruleSub = p.cat ? '🛒 Só no B2B' : (rule.hasRule ? `Cód. ${esc(p.codigo)} · Regra: ${esc(rule.ref)}` : `Cód. ${esc(p.codigo)} · reimporte o .xlsx p/ regra PP+0,01`);
-  let adj=0, sign=-1, dePor=!!ls.get('copc_send_depor',false);
+  const qm=qmNum(p); const lpCur=isAdd&&lp?lp:null;
+  let adj=0, sign=-1, dePor=!!ls.get('copc_send_depor',false), qty=lpCur?lpCur.qty:qm;
   const fin=(v)=>adj?D.calcAdjustedUnitPrice(v,adj,0):v;
-  const draw=()=>{ const age=bd?b2bAgeDays(bd):0;
-    m.innerHTML=`<div class="m-sheet-box"><div class="m-sheet-head">${f?`<img src="${f}" alt="">`:''}<div><strong>${esc(p.resumo)}</strong><div class="kgm-hint-xs">${ruleSub} · ${f?'com foto':'sem foto (só texto)'}</div></div></div>
+  const draw=()=>{ const age=bd?b2bAgeDays(bd):0; const offQm=qm>1&&qty%qm!==0;
+    m.innerHTML=`<div class="m-sheet-box"><div class="m-sheet-head">${f?`<img src="${f}" alt="">`:''}<div><strong>${esc(p.resumo)}</strong><div class="kgm-hint-xs">${ruleSub}${isAdd?'':` · ${f?'com foto':'sem foto (só texto)'}`}</div></div></div>
+    ${isAdd?`<div class="m-so-title">➕ Adicionar ao orçamento${lpCur?` · item do cliente ${lpCur.pos||''}`:''}</div>
+    <div class="m-so-qty"><span>Quantidade${qm>1?` <small>(múltiplo de ${qm})</small>`:''}</span>
+      <div class="m-so-step"><button type="button" data-sq="-1" ${qty<=qm?'disabled':''}>−</button><input id="m-so-q" type="number" inputmode="numeric" min="1" value="${qty}" aria-label="Quantidade"><button type="button" data-sq="1">+</button></div></div>
+    ${offQm?`<div class="m-so-warn">⚠️ ${qty} não é múltiplo de ${qm}. <button type="button" data-sqfix="1">Usar ${Math.ceil(qty/qm)*qm}</button></div>`:''}`:''}
     <div class="m-so-adj">
-      <div class="m-so-adj-top"><span>Desconto / acréscimo no envio</span><b style="color:${adjColor(adj)}">${adjStatus(adj)}</b></div>
+      <div class="m-so-adj-top"><span>Desconto / acréscimo${isAdd?'':' no envio'}</span><b style="color:${adjColor(adj)}">${adjStatus(adj)}</b></div>
       <div class="m-so-pills">${SEND_PILLS.map(v=>`<button type="button" class="kgm-qi-adj-pill${adj===v?' active':''}" data-pct="${v}" data-sp="${v}">${v>0?'+'+v:v}%</button>`).join('')}</div>
       <div class="m-so-custom"><div class="kgm-qi-adj-mode"><button type="button" class="kgm-qi-adj-sign${sign<0?' active-minus':''}" data-ss="-1">- Desc.</button><button type="button" class="kgm-qi-adj-sign${sign>0?' active-plus':''}" data-ss="1">+ Acrésc.</button></div>
         <input class="kgm-qi-adj-inp" id="m-so-inp" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="${Math.abs(adj)}" aria-label="Percentual"><span class="kgm-hint-xs">%</span></div>
-      ${adj<0?`<label class="m-so-depor"><input type="checkbox" id="m-so-depor" ${dePor?'checked':''}> Mostrar ao cliente "de R$ X por R$ Y"</label>`:''}
+      ${!isAdd&&adj<0?`<label class="m-so-depor"><input type="checkbox" id="m-so-depor" ${dePor?'checked':''}> Mostrar ao cliente "de R$ X por R$ Y"</label>`:''}
     </div>
-    ${base.map(([t,l,v,c])=>`<button type="button" class="m-sheet-opt ${c}" data-t="${t}">${t==='ambos'?`${l}${adj?` · ${pctLabel(adj)}`:''}`:`${l} · ${adj?`<s>${brl(v)}</s> `:''}${brl(fin(v))}`}${t==='b2b'&&age>B2B_OLD_DAYS?` <small>⚠️ de ${esc(b2bWhen(bd))}</small>`:''}</button>`).join('')}
+    ${isAdd?'<div class="kgm-hint-xs m-so-hint">Toque no preço para lançar:</div>':''}
+    ${base.map(([t,l,v,c])=>`<button type="button" class="m-sheet-opt ${c}" data-t="${t}">${t==='ambos'?`${l}${adj?` · ${pctLabel(adj)}`:''}`:`${l} · ${adj?`<s>${brl(v)}</s> `:''}${brl(fin(v))}${isAdd&&qty>1?`<small class="m-so-sub">${qty} × = ${brl(fin(v)*qty)}</small>`:''}`}${t==='b2b'&&age>B2B_OLD_DAYS?` <small>⚠️ de ${esc(b2bWhen(bd))}</small>`:''}</button>`).join('')}
     <button type="button" class="m-sheet-cancel" data-t="x">Cancelar</button></div>`; };
   draw();
   m.addEventListener('click',e=>{ const sp=e.target.closest('[data-sp]'); if(sp){ adj=Number(sp.dataset.sp); if(adj) sign=adj<0?-1:1; draw(); return; }
     const ss=e.target.closest('[data-ss]'); if(ss){ sign=Number(ss.dataset.ss); adj=D.clampItemAdjPct(sign*Math.abs(adj)); draw(); return; }
-    const t=e.target.closest('[data-t]')?.dataset.t; if(e.target===m||t==='x'){ m.remove(); return; } if(t){ m.remove(); sendOne(cod,t,adj,dePor&&adj<0); } });
+    const sq=e.target.closest('[data-sq]'); if(sq){ const d=Number(sq.dataset.sq); qty=d>0 ? (Math.floor(qty/qm)+1)*qm : Math.max(qm,(Math.ceil(qty/qm)-1)*qm); draw(); return; }
+    if(e.target.closest('[data-sqfix]')){ qty=Math.ceil(qty/qm)*qm; draw(); return; }
+    const t=e.target.closest('[data-t]')?.dataset.t; if(e.target===m||t==='x'){ m.remove(); return; }
+    if(t&&!isAdd){ m.remove(); sendOne(cod,t,adj,dePor&&adj<0); return; }
+    if(t&&isAdd){ if(!addFromSheet(cod,t,qty,adj)) return; m.remove();
+      const msg=`✅ ${qty}× ${p.resumo} (${tierName(t)}${adj?` ${pctLabel(adj)}`:''})`;
+      if(lpCur){ const nx=window.COP_lerPedido.launched(lpCur.id,cod,t); showToast(msg+(nx?` · próximo: ${nx.pos} de ${nx.total}`:' · pedido concluído')); if(nx) startLp(nx); else { endLp(); openTab('quote'); } }
+      else showToast(msg); } });
   m.addEventListener('change',e=>{ if(e.target.id==='m-so-inp'){ const v=Math.max(0,parseFloat(String(e.target.value||'0').replace(',','.'))||0); adj=D.clampItemAdjPct(sign*v); draw(); }
+    if(e.target.id==='m-so-q'){ qty=Math.max(1,Math.round(Number(e.target.value)||1)); draw(); }
     if(e.target.id==='m-so-depor'){ dePor=e.target.checked; ls.set('copc_send_depor',dePor); } });
   document.body.appendChild(m); }
 $('m-clear').onclick=()=>{ if(!items.length)return; const old=items; items=[]; renderQuote(); search();
@@ -672,6 +689,7 @@ document.addEventListener('click',e=>{
       if(nx) startLp(nx); else { endLp(); openTab('quote'); }
       return; }
     addItem(a.dataset.add,a.dataset.tier); return; }
+  const as2=e.target.closest('[data-addsheet]'); if(as2){ openSendOne(as2.dataset.addsheet,'add'); return; }
   const so=e.target.closest('[data-sendone]'); if(so){ openSendOne(so.dataset.sendone); return; }
   const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
   const ab=e.target.closest('[data-adj]'); if(ab){ const it=items[+ab.dataset.adj]; adjOpen=adjOpen===it.id?null:it.id; renderQuote(); return; }
