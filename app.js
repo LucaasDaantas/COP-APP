@@ -410,6 +410,7 @@ function renderPhotoBar(){ const n=fotos.size; let t = n ? `📷 ${n.toLocaleStr
   if(cat.size) t+=` · 🛒 ${cat.size.toLocaleString('pt-BR')} no catálogo`;
   if(b2b.size){ const at=Date.parse(b2bAt); const age=Number.isFinite(at)?Math.floor((Date.now()-at)/86400000):0; t+=` · 💰 ${b2b.size.toLocaleString('pt-BR')} preços B2B${Number.isFinite(at)?` de ${new Date(at).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}`:''}${age>B2B_OLD_DAYS?' ⚠️':''}`; }
   if(cloud&&cloud.dev&&cloud.at) t+=` · ☁️ ${cloudWhen(cloud.at)}`;
+  if(typeof cloudErr!=='undefined'&&cloudErr&&cloud&&cloud.dev) t='⚠️ Nuvem com erro (veja ⚙️ Ajustes) · '+t;
   $('m-photo-text').textContent = t; }
 async function importPhotosFile(file){
   try{
@@ -443,48 +444,61 @@ async function importPhotosFile(file){
 const CLOUD_URL='https://mobhuejrezwjbpkrxktc.supabase.co';
 const CLOUD_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vYmh1ZWpyZXp3amJwa3J4a3RjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1Njc0ODIsImV4cCI6MjExMzE0MzQ4Mn0.H7UWKTcpiYQs2EDbht_YGIMn_h_omBMVApPWIbc8KFM'; // chave pública do projeto: só chama as funções do COP
 let cloudBusy=false;
-async function cloudRpc(name, body){ const ctrl=new AbortController(); const tm=setTimeout(()=>ctrl.abort(),15000); try{ const r=await fetch(`${CLOUD_URL}/rest/v1/rpc/${name}`,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json',apikey:CLOUD_KEY,Authorization:'Bearer '+CLOUD_KEY},body:JSON.stringify(body)}); const t=await r.text(); if(!r.ok) throw new Error('nuvem '+r.status); return t?JSON.parse(t):null; } finally{ clearTimeout(tm); } }
+async function cloudRpc(name, body, ms){ const ctrl=new AbortController(); const tm=setTimeout(()=>ctrl.abort(),ms||30000); try{ let r; try{ r=await fetch(`${CLOUD_URL}/rest/v1/rpc/${name}`,{method:'POST',signal:ctrl.signal,headers:{'Content-Type':'application/json',apikey:CLOUD_KEY,Authorization:'Bearer '+CLOUD_KEY},body:JSON.stringify(body)}); }catch(e){ throw new Error(ctrl.signal.aborted?'a internet está lenta (passou de '+Math.round((ms||30000)/1000)+' s)':'sem internet ou a nuvem não respondeu'); } let t; try{ t=await r.text(); }catch(e){ throw new Error(ctrl.signal.aborted?'a internet está lenta (o download não terminou a tempo)':'o download foi cortado no meio'); } if(!r.ok) throw new Error('a nuvem respondeu erro '+r.status); try{ return t?JSON.parse(t):null; }catch(e){ throw new Error('a resposta da nuvem veio incompleta'); } } finally{ clearTimeout(tm); } }
 function cloudWhen(iso){ const t=Date.parse(iso||''); if(!Number.isFinite(t)) return ''; const d=new Date(t), n=new Date(); const hm=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(); const diff=Math.round((day(n)-day(d))/86400000); return diff===0?`hoje às ${hm}`:diff===1?`ontem às ${hm}`:`${d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} às ${hm}`; }
 function renderCloud(msg){ const on=!!(cloud&&cloud.dev); const o=$('m-cloud-on'), f=$('m-cloud-off'); if(!o||!f) return; o.hidden=!on; f.hidden=on;
-  if(on) $('m-cloud-info').textContent = msg || (cloud.at ? `☁️ Preços de ${cloudWhen(cloud.at)} · conferido ${cloudWhen(cloud.checkedAt)}` : '☁️ Esperando o computador mandar os preços');
+  if(on) $('m-cloud-info').textContent = msg || (cloud.at ? `☁️ Preços de ${cloudWhen(cloud.at)}${cloud.checkedAt?` · conferido ${cloudWhen(cloud.checkedAt)}`:''}` : '☁️ Esperando o computador mandar os preços');
+  const st=$('m-cloud-stat'); if(st&&on){ const linked=new Set(); b2b.forEach(d=>{ if(d&&d.i) linked.add(d.i); }); autoLink.forEach(v=>linked.add(v));
+    st.innerHTML=`<span>🛒 <b>${cat.size.toLocaleString('pt-BR')}</b> produtos do B2B</span><span>🔗 <b>${b2b.size.toLocaleString('pt-BR')}</b> ligados à Tabela PE</span><span>📷 <b>${fotos.size.toLocaleString('pt-BR')}</b> fotos</span>`; }
+  const er=$('m-cloud-err'); if(er){ er.hidden=!(on&&cloudErr); if(on&&cloudErr) er.textContent=`⚠️ ${cloudErr.msg} (${cloudWhen(cloudErr.at)})`; }
   const act=document.querySelector('#m-photo-bar .m-pe-status-act'); if(act) act.textContent = on ? '☁️ Atualizar' : 'Importar fotos';
   renderPhotoBar(); }
 async function applyCloudData(data, at){
   const nb=new Map();
   for(const [code,d] of Object.entries(data.dados||{})){ if(d&&Number(d.p)>0) nb.set(code,{p:Number(d.p),at:String(d.at||at),i:String(d.i||'')}); }
-  b2b=nb; b2bAt=String(at||''); await idbPut('kv','b2b',Object.fromEntries(b2b)); await idbPut('kv','b2bAt',b2bAt);
+  b2b=nb; b2bAt=String(at||''); const ok1=await idbPut('kv','b2b',Object.fromEntries(b2b)); await idbPut('kv','b2bAt',b2bAt);
   const nc=new Map(); for(const [id,c] of Object.entries(data.catalogo||{})){ if(c&&Number(c.p)>0) nc.set(String(id),{n:String(c.n||''),p:Number(c.p),m:String(c.m||''),d:String(c.d||''),at:String(c.at||at),novo:!!c.novo}); }
-  cat=nc; await idbPut('kv','cat',Object.fromEntries(cat));
+  cat=nc; const ok2=await idbPut('kv','cat',Object.fromEntries(cat));
   const man=new Set(data.manuais||[]); const fr=new Map();
   b2b.forEach((d,code)=>{ if(d.i && !man.has(code) && !(manualPhotos.has(code)&&fotos.get(code))) fr.set(code,d.i); });
-  fotoRef=fr; await idbPut('kv','fotoRef',Object.fromEntries(fotoRef));
+  fotoRef=fr; const ok3=await idbPut('kv','fotoRef',Object.fromEntries(fotoRef));
   rebuildProducts();
+  if(!(ok1&&ok2&&ok3)) throw new Error('o iPhone não deixou gravar os preços (pouco espaço livre?)');
 }
 // force = tocou em Atualizar; sem force, confere no máximo a cada 10 minutos
-async function cloudPull(force){
+function setCloudErr(msg){ cloudErr=msg?{msg,at:new Date().toISOString()}:null; ls.set('copc_cloud_err',cloudErr); renderCloud(); }
+var cloudErr=ls.get('copc_cloud_err',null);
+// force = tocou em Atualizar; sem force, confere no máximo a cada 10 minutos; full = baixa tudo de novo
+async function cloudPull(force, full){
   if(!cloud||!cloud.dev||cloudBusy) return;
-  if(!force && Date.now()-(Date.parse(cloud.checkedAt||'')||0) < 10*60000) return;
-  cloudBusy=true;
+  if(!force && !cloudErr && Date.now()-(Date.parse(cloud.checkedAt||'')||0) < 10*60000) return;
+  cloudBusy=true; let step='preços';
   try{
     if(force) renderCloud('☁️ Conferindo…');
-    const r=await cloudRpc('cop_get',{p_dev:cloud.dev,p_since:cloud.at||null});
+    if(full){ cloud.at=null; cloud.fotosAt=null; cloud.fotosAfter=''; ls.set('copc_cloud',cloud); }
+    // se o celular não tem o catálogo/preços guardados, pede tudo (não confia só na data)
+    const since = (cat.size && b2b.size) ? (cloud.at||null) : null;
+    const r=await cloudRpc('cop_get',{p_dev:cloud.dev,p_since:since},45000);
     if(!r||!r.ok){ cloud=null; ls.set('copc_cloud',null); renderCloud(); showToast('🔌 O computador desconectou este celular. Conecte de novo em ⚙️.',true); return; }
     let changed=false;
-    if(!r.same && r.data){ await applyCloudData(r.data, r.updated_at); cloud.at=r.updated_at; changed=true; }
-    // fotos novas, em páginas
-    let nf=0;
-    for(let guard=0; guard<60; guard++){
-      const list=await cloudRpc('cop_fotos_get',{p_dev:cloud.dev,p_since:cloud.fotosAt||null,p_after:cloud.fotosAfter||'',p_limit:300});
+    if(!r.same && r.data){ await applyCloudData(r.data, r.updated_at); cloud.at=r.updated_at; ls.set('copc_cloud',cloud); changed=true; renderQuote(); search(); }
+    else if(!r.same && !r.data) throw new Error('o computador ainda não mandou os preços');
+    // fotos novas, em pacotes pequenos (aguenta 4G lento); cada pacote guardado já conta
+    step='fotos'; let nf=0, bad=0;
+    for(let guard=0; guard<400; guard++){
+      const list=await cloudRpc('cop_fotos_get',{p_dev:cloud.dev,p_since:cloud.fotosAt||null,p_after:cloud.fotosAfter||'',p_limit:40},45000);
       if(!Array.isArray(list)||!list.length) break;
-      for(const it of list){ if(typeof it.d!=='string'||!/^data:image\//.test(it.d)) continue; const key=String(it.k).startsWith('c:')?String(it.k).slice(2):'B2B-'+it.k; if(key===String(it.k).slice(2)&&manualPhotos.has(key)&&fotos.get(key)) continue; fotos.set(key,it.d); await idbPut('fotos',key,it.d); nf++; }
+      for(const it of list){ if(typeof it.d!=='string'||!/^data:image\//.test(it.d)) continue; const key=String(it.k).startsWith('c:')?String(it.k).slice(2):'B2B-'+it.k; if(key===String(it.k).slice(2)&&manualPhotos.has(key)&&fotos.get(key)) continue; fotos.set(key,it.d); if(await idbPut('fotos',key,it.d)) nf++; else bad++; }
+      if(bad) throw new Error('o iPhone não deixou gravar as fotos (pouco espaço livre?)');
       const last=list[list.length-1]; cloud.fotosAt=last.at; cloud.fotosAfter=last.k; ls.set('copc_cloud',cloud);
       renderCloud(`☁️ Recebendo fotos… ${nf.toLocaleString('pt-BR')}`);
-      if(list.length<300) break;
+      if(list.length<40) break;
     }
-    cloud.checkedAt=new Date().toISOString(); ls.set('copc_cloud',cloud);
-    if(changed||nf){ renderQuote(); search(); if(force||nf) showToast(`☁️ Atualizado: preços de ${cloudWhen(cloud.at)}${nf?` · 📷 ${nf.toLocaleString('pt-BR')} fotos novas`:''}`); }
+    cloud.checkedAt=new Date().toISOString(); ls.set('copc_cloud',cloud); setCloudErr(null);
+    if(changed||nf){ renderQuote(); search(); if(force||nf||full) showToast(`☁️ Atualizado: preços de ${cloudWhen(cloud.at)}${nf?` · 📷 ${nf.toLocaleString('pt-BR')} fotos novas`:''}`); }
     else if(force) showToast('☁️ Já está com os preços mais novos ('+cloudWhen(cloud.at)+')');
-  }catch(e){ if(force) showToast('❌ Sem conexão com a nuvem agora. Tento de novo depois.',true); }
+  }catch(e){ const msg=`Não consegui baixar ${step==='fotos'?'as fotos':'os preços'}: ${e.message||e}.`+(step==='fotos'?' Os preços já chegaram; as fotos continuam de onde pararam.':'');
+    setCloudErr(msg); showToast('❌ '+msg,true); renderQuote(); search(); }
   finally{ cloudBusy=false; renderCloud(); }
 }
 async function cloudConnect(){
@@ -503,6 +517,7 @@ async function cloudConnect(){
 $('m-cloud-connect').onclick=cloudConnect;
 $('m-cloud-code').addEventListener('keydown',e=>{ if(e.key==='Enter') cloudConnect(); });
 $('m-cloud-pull').onclick=()=>cloudPull(true);
+$('m-cloud-full').onclick=()=>cloudPull(true,true);
 $('m-cloud-off-btn').onclick=()=>{ if(!confirm('Desconectar este celular do computador? Os preços e fotos que já estão aqui continuam.')) return; cloud=null; ls.set('copc_cloud',null); renderCloud(); };
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') cloudPull(false); });
 window.COP_cloudPull = cloudPull;
