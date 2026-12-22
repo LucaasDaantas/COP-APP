@@ -260,3 +260,7 @@ body.m-lp-open { overflow: hidden; }
 .m-ver { font-size: 13px; font-weight: 700; color: var(--m-dim, #94a3b8); letter-spacing: 0; }
 .kgm-wa-title .m-beta { align-self: center; }
 @media (max-width: 360px) { .kgm-wa-title { font-size: 18px !important; gap: 4px; } .m-ver { font-size: 12px; } }
+/* topo: ícone maior, em equilíbrio com o nome */
+.kgm-wa-logo.m-logo-img { width: 46px !important; height: 46px !important; border-radius: 12px !important; }
+.kgm-wa-brand { gap: 10px; }
+@media (max-width: 360px) { .kgm-wa-logo.m-logo-img { width: 40px !important; height: 40px !important; border-radius: 10px !important; } }
