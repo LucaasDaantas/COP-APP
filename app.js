@@ -356,17 +356,24 @@ function subOf(i){ const it=items[i], el=$('m-s'+i); if(!it||!el) return; const 
 function adjColor(a){ return a>0?'#38bdf8':a<0?'#34d399':'#94a3b8'; }
 function pricedItems(){ return items.map(it=>({ name:it.name, sku:it.codigo, qty:it.qty, price:finalOf(it) })); }
 function msgArgs(){ return { items:pricedItems(), contactName:quote.client, discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, installments:Number(quote.installments)||1, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
+// botões PP+0,01 / PSD / PSCF do orçamento inteiro
+function renderTierSeg(){ const seg=$('m-tier-seg'); const cod=items.filter(i=>i.codigo); const can=cod.filter(i=>{ const p=byCod.get(i.codigo); return p&&!p.cat&&priceRuleOf(p).canPPPlus; });
+  const on={ ppplus: can.length>0&&can.every(i=>i.tier==='ppplus'), pscf: items.length>0&&items.every(i=>i.tier==='pscf'), psd: items.length>0&&items.every(i=>i.tier==='psd') };
+  seg.innerHTML=[['ppplus','PP+0,01',can.length?`${can.length} de ${items.length}`:'nenhum tem'],['psd','PSD','revenda'],['pscf','PSCF','consumidor']].map(([t,n,h])=>`<button type="button" data-qt="${t}" class="t-${t}${on[t]?' on':''}" ${t==='ppplus'&&!can.length?'disabled':''}>${n}<small>${h}</small></button>`).join(''); }
+let tierOpen=null; // id do item com a escolha de preço aberta
+function tierChips(it,idx){ const t=tierPrices(it.codigo); if(!t) return ''; return `<div class="m-qc-tiers">${Object.entries(t.prices).map(([k,v])=>`<button type="button" class="t-${k}${it.tier===k&&!(it.manualPrice>0)?' on':''}" data-settier="${idx}" data-t="${k}">${tierName(k)}<b>${brl(v)}</b></button>`).join('')}</div>`; }
 function renderQuote(){
   const el=$('kgm-quote-list');
   $('kgm-tab-quote-count').textContent=items.length;
   if(!items.length){ el.innerHTML=`<div class="kgm-empty">Nenhum item ainda.<br/>Busque na aba <strong>🔍 Busca</strong> e toque em <strong>➕ Orç. PSD</strong> ou <strong>➕ Orç. PSCF</strong>.</div>`; }
   else el.innerHTML=items.map((it,idx)=>{ const u=unitOf(it); it.lastPrice=u; const a=adjOf(it); const fin=finalOf(it); const open=adjOpen===it.id; const sign=it.adjSign||(a<0?-1:1);
     const sub=fin>0?fin*it.qty:0; const tierTxt=it.manualPrice>0?'✏️ manual':!it.codigo?'⚠️ digite o preço':(it.tier==='ppplus'?'⚡ PP+0,01':it.tier.toUpperCase());
-    return `<div class="kgm-quote-item m-qc${open?' is-adj':''}">
+    return `<div class="kgm-quote-item m-qc${open?' is-adj':''}${it.manualPrice>0||!it.codigo?'':' t-'+it.tier}">
       <div class="m-qc-top">${it.codigo?photoBtn(it.codigo):''}
         <div class="m-qc-info"><div class="kgm-qi-name">${esc(it.name)}</div>
-          <div class="m-qc-meta"><span class="kgm-tag">${it.codigo?esc(it.codigo):'✏️ sem código'}</span><span class="m-tier ${it.manualPrice>0||!it.codigo?'':it.tier}">${tierTxt}</span></div></div>
+          <div class="m-qc-meta"><span class="kgm-tag">${it.codigo?esc(it.codigo):'✏️ sem código'}</span>${it.codigo&&byCod.get(it.codigo)?`<button type="button" class="m-tier ${it.manualPrice>0?'':it.tier}" data-tieropen="${idx}" title="Trocar o preço deste produto">${tierTxt} ▾</button>`:`<span class="m-tier">${tierTxt}</span>`}</div></div>
         <button type="button" class="kgm-mini-icon kgm-qi-del" data-del="${idx}" title="Remover">✕</button></div>
+      ${tierOpen===it.id?tierChips(it,idx):''}
       <div class="m-qc-bar">
         <div class="m-qc-cell"><span class="m-qc-lbl">Qtd.</span><div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">−</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div></div>
         <div class="m-qc-cell m-qc-pricecell"><span class="m-qc-lbl">Unitário${a&&u>0?` <s>${brl(u)}</s>`:''}</span><div class="m-qc-price"><button type="button" class="kgm-qi-pct-btn${a>0?' has-plus':a<0?' has-minus':''}${open?' is-open':''}" data-adj="${idx}" title="Desconto ou acréscimo (%) apenas neste produto">${pctLabel(a)}</button><input class="kgm-price-inline${(it.tier==='pscf'&&!(it.manualPrice>0))||a>0?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${fin>0?fin.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div></div>
@@ -384,9 +391,7 @@ function renderQuote(){
         </div>
       </div>`:''}
       </div>`; }).join('');
-  const allPscf=items.length&&items.every(i=>i.tier==='pscf');
-  $('m-tier-btn').textContent= allPscf ? '🏷️ Voltar tudo para PSD (revenda)' : '🏷️ Usar PSCF (consumidor) em tudo';
-  $('m-tier-btn').classList.toggle('is-active', !!allPscf);
+renderTierSeg();
   totals(); save();
 }
 function totals(){ const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); if($('m-dock-total')){ $('m-dock-total').textContent=brl(t); const n=items.reduce((x,i)=>x+(Number(i.qty)||0),0); $('m-dock-n').textContent=items.length+(items.length===1?' produto':' produtos')+' · '+n+' un.'; } $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); const instEl=$('kgm-q-inst-preview'); if(instEl){ const n=Math.max(1,Number(quote.installments)||1); instEl.textContent = (t>0 && n>1) ? `Parcelado: ${n}x de ${brl(t/n)}` : ''; } }
@@ -708,7 +713,11 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
 $('m-clear').onclick=()=>{ if(!items.length)return; const old=items; items=[]; renderQuote(); search();
   const t=$('kgm-wa-toast'); t.innerHTML='🗑️ Orçamento limpo · <button type="button" class="kgm-link" id="m-undo">Desfazer</button>'; t.className='kgm-wa-toast show'; clearTimeout(toastT);
   $('m-undo').onclick=()=>{ items=old; renderQuote(); search(); t.className='kgm-wa-toast'; }; toastT=setTimeout(()=>t.className='kgm-wa-toast',6000); };
-$('m-tier-btn').onclick=()=>{ if(!items.length)return; const to=items.every(i=>i.tier==='pscf')?'psd':'pscf'; items.forEach(i=>{ if(!i.codigo){ i.tier=to; return; } const p=byCod.get(i.codigo); if(!p||p[to]>0){ i.tier=to; i.manualPrice=0; } }); renderQuote(); showToast(to==='pscf'?'🏷️ Orçamento em PSCF (consumidor)':'🏷️ Orçamento em PSD (revenda)'); };
+// preço de um item: PP+0,01 só quando a regra da Tabela PE libera; quem não tem o preço pedido fica como está (ou PSD, no PP+0,01)
+function setItemTier(it,to){ if(!it.codigo){ it.tier=to==='pscf'?'pscf':'psd'; return true; } const t=tierPrices(it.codigo); if(!t) return false; if(!(t.prices[to]>0)) return false; it.tier=to; it.manualPrice=0; return true; }
+$('m-tier-seg').onclick=(e)=>{ const b=e.target.closest('[data-qt]'); if(!b||!items.length) return; const to=b.dataset.qt; let n=0, rest=0;
+  items.forEach(i=>{ if(setItemTier(i,to)) n++; else { rest++; if(to==='ppplus') setItemTier(i,'psd'); } }); tierOpen=null; renderQuote();
+  showToast(`🏷️ ${n} ite${n===1?'m':'ns'} em ${tierName(to)}${rest?` · ${rest} sem ${tierName(to)}${to==='ppplus'?' (PSD, se tiver)':' ficaram como estavam'}`:''}`); };
 
 /* ---------- abas e eventos ---------- */
 function openTab(tab){ document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('.kgm-wa-pane').forEach(p=>p.classList.remove('active')); $(tab==='settings'?'m-pane-settings':'kgm-pane-'+tab).classList.add('active'); window.scrollTo(0,0); }
@@ -754,7 +763,7 @@ function openSettingsPane(){ $('m-btn-settings').click(); }
 function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
 function reopenQuote(list, client, fresh){ if(fresh) items=[]; list.forEach(addRaw); if(client){ quote.client=client; $('m-client').value=client; } renderQuote(); search(); openTab('quote'); }
 function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
-window.COP_api = { b2bOf, priceRuleOf, oneText, qmNum, share, toFile:dataUrlToFile, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
+window.COP_api = { b2bOf, priceRuleOf, oneText, qmNum, share, toFile:dataUrlToFile, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, tierName, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
 $('kgm-b2b-query').addEventListener('input',()=>{ if(window.COP_varios) window.COP_varios.newQuery(); search(); });
@@ -777,6 +786,8 @@ document.addEventListener('click',e=>{
     if(k==='x') endLp(); else if(k==='list'){ endLp(); L&&L.open(); } else if(k==='skip'){ const nx=L&&L.next(lp.id); nx?startLp(nx):(endLp(), L&&L.open()); }
     else if(k==='manual'){ const cur=lp; addManual(cur.desc,cur.qty); const nx=L&&L.launched(cur.id,'',''); showToast(`✏️ “${cur.desc}” no Orç. sem preço`); nx?startLp(nx):(endLp(), openTab('quote')); }
     return; }
+  const to=e.target.closest('[data-tieropen]'); if(to){ const it=items[+to.dataset.tieropen]; tierOpen=it&&tierOpen!==it.id?it.id:null; renderQuote(); return; }
+  const st=e.target.closest('[data-settier]'); if(st){ const it=items[+st.dataset.settier]; if(it&&setItemTier(it,st.dataset.t)){ tierOpen=null; renderQuote(); search(); showToast('🏷️ '+it.name+': '+tierName(st.dataset.t)); } return; }
   const a=e.target.closest('[data-add]'); if(a){
     if(lp){ const cur=lp, cod=a.dataset.add, tier=a.dataset.tier, p=byCod.get(cod);
       const rule = p ? priceRuleOf(p) : {};
