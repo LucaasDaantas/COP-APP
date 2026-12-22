@@ -692,7 +692,7 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
     setTimeout(() => splashEl.remove(), 500);
   };
   if(splashEl) splashEl.addEventListener('click', closeSplash);
-  setTimeout(closeSplash, 3200); // garantia máxima para nunca travar
+  setTimeout(closeSplash, 6000); // garantia máxima para nunca travar
 
   renderQuote(); search();
   await openDB();
@@ -707,7 +707,7 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
 
   const spSt = $('m-splash-status');
   if(spSt) spSt.textContent = 'Pronto para cotar!';
-  const waitMs = Math.max(250, 1650 - (Date.now() - splashT0));
+  const waitMs = Math.max(250, 3000 - (Date.now() - splashT0));
   setTimeout(closeSplash, waitMs);
 })();
 }
