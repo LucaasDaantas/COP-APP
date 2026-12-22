@@ -304,11 +304,14 @@ function search(){
       peOnly.push(p);
     }
   }
-  let hits = b2bWithPhoto.concat(b2bNoPhoto, peOnly).slice(0, 30);
+  const allHits = b2bWithPhoto.concat(b2bNoPhoto, peOnly); let hits = allHits.slice(0, 30);
+  // ☑️ vários de uma vez (varios.js): barra em cima dos resultados ou a lista de marcar
+  const vr = !lp && window.COP_varios ? window.COP_varios.render($('kgm-b2b-query').value.trim(), allHits) : null;
+  if(vr && vr.full){ el.innerHTML=vr.html; return; }
   // item do pedido: além da busca exata, mostra os produtos parecidos (mesma regra do Ler pedido)
   if(lp && window.COP_lerPedido){ const ranked=[]; const seen=new Set(); window.COP_lerPedido.findCandidates($('kgm-b2b-query').value,15).forEach(c=>{ const p=byCod.get(c.codigo); if(p&&!seen.has(p.codigo)){ ranked.push(p); seen.add(p.codigo); } }); hits.forEach(h=>{ if(!seen.has(h.codigo)&&ranked.length<30){ ranked.push(h); seen.add(h.codigo); } }); hits=ranked; }
-  if(!hits.length){ el.innerHTML=`<div class="kgm-empty">Nada encontrado para "${esc($('kgm-b2b-query').value)}".</div>`; return; }
-  el.innerHTML=hits.map(a=>{ const inQ=items.filter(i=>i.codigo===a.codigo).reduce((s,i)=>s+i.qty,0);
+  if(!hits.length){ el.innerHTML=(vr?vr.html:'')+`<div class="kgm-empty">Nada encontrado para "${esc($('kgm-b2b-query').value)}".</div>`; return; }
+  el.innerHTML=(vr?vr.html:'')+hits.map(a=>{ const inQ=items.filter(i=>i.codigo===a.codigo).reduce((s,i)=>s+i.qty,0);
     if(a.cat){ const d=b2bOf(a.codigo); const age=b2bAgeDays(d); const old=age>B2B_OLD_DAYS;
       return `<div class="kgm-pe-strip m-cat-strip">
       <div class="kgm-pe-head"><strong>🛒 Só no B2B${a.dept?` · ${esc(a.dept)}`:''}</strong>${a.novo?'<span class="m-cat-new">🆕 novo</span>':''}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
@@ -336,7 +339,7 @@ function search(){
       ${b2bLine(a.codigo)}
       ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
-      </div>`; }).join('');
+      </div>`; }).join('')+(vr&&allHits.length>hits.length?`<div class="kgm-empty">Mostrando ${hits.length} de ${allHits.length}. Escreva mais do nome, ou use ☑️ Selecionar vários para ver todos.</div>`:'');
 }
 
 /* ---------- orçamento (mesmo cartão de item da aba 🧾 Orç.) ---------- */
@@ -604,17 +607,18 @@ let lastText='';
 let lastShare=null;
 async function share({ files, text, preview }){
   lastShare={files,text};
-  try{ await navigator.clipboard.writeText(text); }catch(e){}
+  try{ if(text) await navigator.clipboard.writeText(text); }catch(e){}
   let why='';
   if(navigator.share){
-    try{ const data={text}; if(files.length&&navigator.canShare&&navigator.canShare({files})) data.files=files; await navigator.share(data); showToast('✅ Enviado para o compartilhamento. O texto também ficou copiado.'); return; }
-    catch(e){ if(e&&e.name==='AbortError') return; why='Este navegador não liberou o compartilhamento nativo.'; }
+    try{ const data=text?{text}:{}; if(files.length&&navigator.canShare&&navigator.canShare({files})) data.files=files; await navigator.share(data); showToast(text?'✅ Enviado para o compartilhamento. O texto também ficou copiado.':'✅ Enviado para o compartilhamento.'); return 'sent'; }
+    catch(e){ if(e&&e.name==='AbortError') return 'cancel'; why='Este navegador não liberou o compartilhamento nativo.'; }
   } else why='Este navegador não tem o compartilhamento aqui.';
   $('m-share-msg').textContent=why+' No app instalado, este botão abre direto o compartilhamento com '+(files.length?files.length+' imagem(ns) e o texto.':'o texto.')+' Aqui você confere o que iria:';
   $('m-share-imgs').innerHTML=preview.map(src=>`<img src="${src}" alt="">`).join('');
   $('m-share-text').textContent=text; openTab('quote'); $('m-share-box').classList.remove('kgm-hidden');
   $('m-share-dl').hidden=!files.length;
   $('m-share-box').scrollIntoView({behavior:'smooth',block:'start'});
+  return 'panel';
 }
 $('m-share-again').onclick=async()=>{ if(!lastShare)return; const {files,text}=lastShare;
   if(navigator.share){ try{ const data={text}; if(files.length&&navigator.canShare&&navigator.canShare({files})) data.files=files; await navigator.share(data); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
@@ -647,13 +651,13 @@ const SEND_PILLS=[-15,-10,-5,0,5,10];
 function qmNum(p){ const n=Number(String(p&&p.qm||'').replace(',','.')); return Number.isFinite(n)&&n>1?n:1; }
 function tierName(t){ return t==='ppplus'?'PP+0,01':t.toUpperCase(); }
 /* lança no orçamento já com quantidade e % (mesma janela do 📤) */
-function addFromSheet(cod,tier,qty,adj){ const p=byCod.get(cod); if(!p)return false; const rule=p.cat?{}:priceRuleOf(p);
+function addFromSheet(cod,tier,qty,adj,quiet){ const p=byCod.get(cod); if(!p)return false; const rule=p.cat?{}:priceRuleOf(p);
   const ok = tier==='b2b' ? !!b2bOf(cod) : tier==='ppplus' ? rule.canPPPlus : tier==='pp' ? rule.canPP : !!(p[tier]>0);
-  if(!ok){ showToast('⚠️ Este produto não permite '+tierName(tier)+'.',true); return false; }
+  if(!ok){ if(!quiet) showToast('⚠️ Este produto não permite '+tierName(tier)+'.',true); return false; }
   adj=D.clampItemAdjPct(adj||0);
   const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)&&(Number(i.adjPct)||0)===adj);
   if(ex) ex.qty+=qty; else items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:cod,name:p.resumo,qty,tier,manualPrice:0,adjPct:adj,adjSign:adj<0?-1:1});
-  renderQuote(); search(); return true; }
+  if(!quiet){ renderQuote(); search(); } return true; }
 function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod); if(!p)return; document.querySelector('.m-sheet')?.remove();
   const rule = !p.cat ? priceRuleOf(p) : { hasRule:false, canPPPlus:false, canPP:false, ref:'', ppPlus:0 };
   const bd=b2bOf(cod);
@@ -750,10 +754,10 @@ function openSettingsPane(){ $('m-btn-settings').click(); }
 function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
 function reopenQuote(list, client, fresh){ if(fresh) items=[]; list.forEach(addRaw); if(client){ quote.client=client; $('m-client').value=client; } renderQuote(); search(); openTab('quote'); }
 function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
-window.COP_api = { getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
+window.COP_api = { b2bOf, oneText, qmNum, share, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
-$('kgm-b2b-query').addEventListener('input',search);
+$('kgm-b2b-query').addEventListener('input',()=>{ if(window.COP_varios) window.COP_varios.newQuery(); search(); });
 $('m-client').value=quote.client||''; $('kgm-q-discount').value=quote.discount||0; $('kgm-q-shipping').value=quote.shipping||0; $('kgm-q-payment').value=quote.payment||'';
 $('kgm-q-payment').placeholder=settings.defaultPayment||'';
 renderPaymentPicker();
