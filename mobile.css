@@ -227,7 +227,7 @@ body.m-lp-open { overflow: hidden; }
 .m-splash-bar {
   height: 100%; width: 0%; border-radius: 99px;
   background: linear-gradient(90deg, #00a884, #38bdf8, #34d399);
-  animation: mSpLoad 1.3s .42s cubic-bezier(.4, 0, .2, 1) forwards;
+  animation: mSpLoad 2.4s .42s cubic-bezier(.4, 0, .2, 1) forwards;
 }
 .m-splash-status {
   position: relative; margin-top: 10px; font-size: 11.5px; color: #64748b; font-weight: 600;
@@ -244,3 +244,23 @@ body.m-lp-open { overflow: hidden; }
 @keyframes mSpFade { to { opacity: 1; } }
 @keyframes mSpLoad { 0% { width: 0%; } 55% { width: 72%; } 100% { width: 100%; } }
 @keyframes mSpGlow { 0%, 100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.12); opacity: 1; } }
+/* abertura com o ícone novo (C) */
+.m-splash-icon { background: #0b141a; overflow: hidden; box-shadow: 0 14px 36px rgba(0, 168, 132, .35), 0 0 0 1px rgba(56, 189, 248, .18); }
+.m-splash-icon img { width: 100%; height: 100%; display: block; }
+/* versão beta */
+.m-splash-beta { font-size: 10.5px; font-weight: 900; letter-spacing: 1.2px; padding: 3px 8px; border-radius: 99px; background: rgba(250, 204, 21, .16); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; }
+.m-beta { display: inline-block; vertical-align: middle; font-size: 9.5px; font-weight: 900; letter-spacing: .6px; padding: 2px 7px; border-radius: 99px; background: rgba(250, 204, 21, .16); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; }
+.m-splash-foot { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .m-splash-foot .m-splash-beta { font-size: 9.5px; padding: 2px 7px; letter-spacing: 1px; }
+.m-splash-v { text-transform: none; }
+/* topo: ícone novo + "COP-Vendas v1.0" + selo BETA, sem nada cortado */
+.kgm-wa-logo.m-logo-img { background: none !important; box-shadow: none !important; overflow: hidden; padding: 0; flex: 0 0 auto; }
+.kgm-wa-logo.m-logo-img img { width: 100%; height: 100%; display: block; }
+.kgm-wa-brand { min-width: 0; flex: 1 1 auto; }
+.kgm-wa-title { white-space: nowrap; display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.m-ver { font-size: 13px; font-weight: 700; color: var(--m-dim, #94a3b8); letter-spacing: 0; }
+.kgm-wa-title .m-beta { align-self: center; }
+@media (max-width: 360px) { .kgm-wa-title { font-size: 18px !important; gap: 4px; } .m-ver { font-size: 12px; } }
+/* topo: ícone maior, em equilíbrio com o nome */
+.kgm-wa-logo.m-logo-img { width: 46px !important; height: 46px !important; border-radius: 12px !important; }
+.kgm-wa-brand { gap: 10px; }
+@media (max-width: 360px) { .kgm-wa-logo.m-logo-img { width: 40px !important; height: 40px !important; border-radius: 10px !important; } }
