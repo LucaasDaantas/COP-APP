@@ -128,6 +128,7 @@ function b2bAgeDays(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(
 function b2bWhen(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : ''; }
 function b2bStockOk(d){ return /em\s*estoque/i.test(d&&d.e||''); }
 function b2bStockNo(d){ return /indispon|sem\s*estoque|esgotado/i.test(d&&d.e||''); }
+function estLine(cod){ return window.COP_estoque ? window.COP_estoque.line(cod) : ''; } // 📦 estoque.js
 function b2bLine(cod){ const d=b2bOf(cod); if(!d) return b2b.size?`<div class="m-b2b-line is-none">🛒 B2B: sem preço no arquivo</div>`:'';
   const age=b2bAgeDays(d); const old=age>B2B_OLD_DAYS;
   return `<div class="m-b2b-line${old?' is-old':''}">🛒 B2B <strong>${brl(d.p)}</strong> · <span class="m-b2b-date">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span></div>`; }
@@ -314,6 +315,7 @@ function search(){
       <div class="kgm-pe-head"><strong>🛒 Só no B2B${a.dept?` · ${esc(a.dept)}`:''}</strong>${a.novo?'<span class="m-cat-new">🆕 novo</span>':''}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
       <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.marca?`<div class="kgm-hint-xs">${esc(a.marca)} · não está na Tabela PE</div>`:''}</div></div>
       <div class="m-b2b-line${old?' is-old':''}">🛒 B2B <strong>${brl(d?d.p:0)}</strong> · <span class="m-b2b-date">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span></div>
+      ${estLine(a.codigo)}
       ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }
@@ -334,6 +336,7 @@ function search(){
         <div class="kgm-pe-cell"><span>PSCF</span><strong class="is-pscf">${a.pscf>0?brl(a.pscf):'—'}</strong></div>
       </div>
       ${b2bLine(a.codigo)}
+      ${estLine(a.codigo)}
       ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
       </div>`; }).join('');
@@ -466,6 +469,7 @@ async function applyCloudData(data, at){
   const man=new Set(data.manuais||[]); const fr=new Map();
   b2b.forEach((d,code)=>{ if(d.i && !man.has(code) && !(manualPhotos.has(code)&&fotos.get(code))) fr.set(code,d.i); });
   fotoRef=fr; const ok3=await idbPut('kv','fotoRef',Object.fromEntries(fotoRef));
+  if(data.estoque&&window.COP_estoque) window.COP_estoque.setData(data.estoque);
   rebuildProducts();
   if(!(ok1&&ok2&&ok3)) throw new Error('o iPhone não deixou gravar os preços (pouco espaço livre?)');
 }
@@ -750,7 +754,7 @@ function openSettingsPane(){ $('m-btn-settings').click(); }
 function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
 function reopenQuote(list, client, fresh){ if(fresh) items=[]; list.forEach(addRaw); if(client){ quote.client=client; $('m-client').value=client; } renderQuote(); search(); openTab('quote'); }
 function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
-window.COP_api = { getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
+window.COP_api = { b2bOf, search, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
 $('kgm-b2b-query').addEventListener('input',search);
