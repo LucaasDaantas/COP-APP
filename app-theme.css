@@ -215,7 +215,7 @@ html, body { background: var(--m-bg); }
 .m-sg { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; position: fixed; inset: 0; z-index: 2147483647; background: #0b141a; color: #e9edef; display: flex; flex-direction: column; }
 .m-sg-head { padding: calc(env(safe-area-inset-top) + 12px) 14px 10px; border-bottom: 1px solid #2a3942; display: grid; gap: 10px; background: #111b21; }
 .m-sg-top { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
-.m-sg-tabs { display: grid; grid-template-columns: 1fr 1.25fr .9fr; gap: 6px; }
+.m-sg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .m-sg-tabs button { border: 1px solid #2a3942; background: #202c33; color: #cbd5e1; border-radius: 12px; min-height: 42px; padding: 4px; font-size: 12.5px; font-weight: 700; }
 .m-sg-tabs button.on { background: #00a884; border-color: #00a884; color: #04130f; }
 .m-sg-tabs i { font-style: normal; opacity: .8; }

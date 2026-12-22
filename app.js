@@ -193,7 +193,42 @@ const MODEL_STOP = new Set(['camera','cameras','cam','bullet','dome','speed','in
 function modelTokens(str){
   return norm(str).split(/[^a-z0-9]+/).filter((t) => t && !MODEL_STOP.has(t));
 }
+// Trava da ligação automática: diz por que o produto do B2B NÃO é o mesmo item da Tabela PE ('' = pode ligar).
+// Na dúvida não liga: o item fica sem foto/preço do B2B até você responder em 💡 Confirmar fotos do B2B.
+const LINK_COLORS = {branco:'br',branca:'br',br:'br',white:'br',preto:'pt',preta:'pt',pt:'pt',black:'pt',cinza:'cz',cz:'cz',azul:'az',az:'az',vermelho:'vm',vermelha:'vm',vm:'vm',amarelo:'am',amarela:'am',verde:'vd'};
+const LINK_WHY = {tipo:'tipo diferente',cor:'cor diferente',versao:'versão diferente',memoria:'HD ou cartão diferente',remanufaturado:'um é remanufaturado, o outro não',preco:'preço longe do PSD',dono:'já é de outro código',repetido:'dois códigos no mesmo produto'};
+let barred = new Map(); // código da Tabela PE → {id, why}: ligações que a trava cortou
+const LINK_KINDS = [['bullet','dome'],['interno','externo'],['interna','externa'],['modulo','central']];
+function linkClash(p, c){
+  const pt = norm(p.resumo), ct = norm(c.n), pw = pt.split(/[^a-z0-9+]+/).filter(Boolean), cw = ct.split(/[^a-z0-9+]+/).filter(Boolean);
+  const P = new Set(pw), C = new Set(cw);
+  if(LINK_KINDS.some(([a,b]) => (P.has(a)&&!P.has(b)&&C.has(b)&&!C.has(a)) || (P.has(b)&&!P.has(a)&&C.has(a)&&!C.has(b)))) return 'tipo';
+  const col = (w) => [...new Set(w.map(x=>LINK_COLORS[x]).filter(Boolean))].sort().join(), pc = col(pw), cc = col(cw);
+  if(pc && cc && pc !== cc) return 'cor';
+  const gen = (t) => (t.match(/\bg(?:eracao )?(\d)\b/)||[])[1] || '', pg = gen(pt), cg = gen(ct);
+  if(pg && cg && pg !== cg) return 'versao';
+  const mem = (t) => (t.match(/\b\d+ ?[tg]b\b/)||[''])[0].replace(' ','');
+  if(mem(pt) !== mem(ct)) return 'memoria';
+  if(P.has('rem') !== C.has('rem')) return 'remanufaturado';
+  // o preço do B2B anda colado no PSD; longe disso é outro produto (peça, kit, outro modelo)
+  const same = [...new Set(modelTokens(p.resumo))].sort().join(' ') === [...new Set(modelTokens(c.n))].sort().join(' ');
+  if(!same && p.psd > 0 && c.p > 0 && (c.p/p.psd < .92 || c.p/p.psd > 1.08)) return 'preco';
+  return '';
+}
 function buildAutoLinks(){
+  findAutoLinks();
+  // um produto do B2B é de um código só: quem já está ligado de verdade fica com ele
+  const owner = new Map(); b2b.forEach((d,cod)=>{ if(d && d.i && d.p > 0) owner.set(String(d.i), cod); });
+  Object.keys(myLinks).forEach(cod=>{ const id = myLinkId(cod,'link'); if(id) owner.set(String(id), cod); });
+  const pes = new Map(peList.map(p=>[p.codigo,p])), byId = new Map();
+  barred = new Map();
+  autoLink.forEach((id, cod)=>{ const p = pes.get(cod), c = cat.get(id); if(!p || !c) return; const why = linkClash(p, c) || (owner.has(String(id)) ? 'dono' : ''); if(why){ barred.set(cod, {id:String(id), why}); return; } if(!byId.has(id)) byId.set(id, []); byId.get(id).push(p); });
+  autoLink = new Map();
+  byId.forEach((ps, id)=>{ const cw = new Set(modelTokens(cat.get(id).n)); const sc = ps.map(p=>{ const w = new Set(modelTokens(p.resumo)); let n = 0; w.forEach(t=>{ n += cw.has(t) ? 1 : -1; }); return n; });
+    const best = Math.max(...sc); const win = sc.filter(x=>x===best).length === 1 ? sc.indexOf(best) : -1;
+    ps.forEach((p, i)=>{ if(i === win) autoLink.set(p.codigo, id); else barred.set(p.codigo, {id:String(id), why:'repetido'}); }); });
+}
+function findAutoLinks(){
   autoLink = new Map();
   if(!peList.length || !cat.size) return;
   const byWord = new Map();
@@ -557,33 +592,33 @@ let sg={ tab:'conf', q:'', max:15, list:[] };
 function sgBuild(){ const idx=new Map(); cat.forEach((c,id)=>{ if(c&&c.p>0) sgCores(c.n).forEach(k=>{ if(!idx.has(k)) idx.set(k,[]); idx.get(k).push(String(id)); }); });
   const list=[];
   for(const p of peList){ const mine=myLinks[p.codigo]; const d=b2b.get(p.codigo); if(d&&d.p>0&&!mine) continue; // já ligado pelo computador
-    const auto=mine?'':String(autoLink.get(p.codigo)||''); const ids=new Set(); if(auto) ids.add(auto); if(mine&&mine.id) ids.add(String(mine.id));
+    const auto=mine?'':String(autoLink.get(p.codigo)||''); const ids=new Set(); const bar=mine?null:barred.get(p.codigo)||null; if(auto) ids.add(auto); if(bar) ids.add(bar.id); if(mine&&mine.id) ids.add(String(mine.id));
     let cores=sgCores(p.resumo); if(!cores.length) cores=sgCores(p.descricao);
     if(cores.length) (idx.get(cores[0])||idx.get(cores[1])||[]).forEach(id=>ids.add(id));
-    const c=[...ids].filter(id=>cat.has(id)); if(!mine&&!auto&&!c.some(id=>fotos.has('B2B-'+id))) continue;
-    if(c.length||mine) list.push({cod:p.codigo,nome:p.resumo,auto,ids:c}); }
+    const c=[...ids].filter(id=>cat.has(id)); if(!mine&&!auto&&!bar&&!c.some(id=>fotos.has('B2B-'+id))) continue;
+    if(c.length||mine) list.push({cod:p.codigo,nome:p.resumo,psd:p.psd,auto,bar,ids:c}); }
   sg.list=list; }
 // produtos do B2B que já são de outro item da Tabela: para as variações, só a foto
 function sgTaken(cod){ const m=new Set(); b2b.forEach((d,c)=>{ if(c!==cod&&d&&d.p>0&&d.i) m.add(String(d.i)); }); Object.keys(myLinks).forEach(c=>{ if(c!==cod){ const id=myLinkId(c,'link'); if(id) m.add(id); } }); return m; }
-function sgTab(x){ return myLinks[x.cod]?'done':x.auto?'auto':'conf'; }
+function sgTab(x){ return myLinks[x.cod]?'done':x.auto?'auto':x.bar?'bar':'conf'; }
 function sgCard(x){ const mine=myLinks[x.cod]; const taken=sgTaken(x.cod);
-  const ids=(mine&&mine.id?[String(mine.id)]:x.ids).filter(id=>mine||id===x.auto||!taken.has(id)||fotos.has('B2B-'+id)).sort((a,b)=>(b===x.auto)-(a===x.auto)||fotos.has('B2B-'+b)-fotos.has('B2B-'+a)).slice(0,8);
+  const ids=(mine&&mine.id?[String(mine.id)]:x.ids).filter(id=>mine||id===x.auto||(x.bar&&id===x.bar.id)||!taken.has(id)||fotos.has('B2B-'+id)).sort((a,b)=>(b===x.auto)-(a===x.auto)||(x.bar?(b===x.bar.id)-(a===x.bar.id):0)||fotos.has('B2B-'+b)-fotos.has('B2B-'+a)).slice(0,8);
   const opt=id=>{ const c=cat.get(id); if(!c) return ''; const f=fotos.get('B2B-'+id); const tk=taken.has(id);
     return `<div class="m-sg-c">${f?`<img src="${f}" alt="" loading="lazy">`:'<div class="m-sg-nof">sem foto no B2B</div>'}<div class="m-sg-n">${esc(c.n)}</div><div class="m-sg-p">B2B ${brl(c.p)}</div>
-      ${id===x.auto?'<div class="m-sg-au">🤖 usado hoje pelo app</div>':''}${tk?'<div class="m-sg-au is-tk">já é de outro item da Tabela</div>':''}
+      ${id===x.auto?'<div class="m-sg-au">🤖 usado hoje pelo app</div>':''}${!mine&&x.bar&&id===x.bar.id?`<div class="m-sg-au is-tk">🔒 cortado: ${LINK_WHY[x.bar.why]}</div>`:''}${tk&&!(x.bar&&x.bar.why==='dono'&&id===x.bar.id)?'<div class="m-sg-au is-tk">já é de outro item da Tabela</div>':''}
       ${mine?'':`${tk?'':`<button type="button" class="m-sg-ok" data-sgy="${esc(x.cod)}" data-id="${esc(id)}">✅ É este</button>`}${f?`<button type="button" class="m-sg-ft" data-sgf="${esc(x.cod)}" data-id="${esc(id)}">📷 Só a foto</button>`:''}`}</div>`; };
   const st=!mine?'':mine.mode==='no'?'❌ Nenhum destes':mine.mode==='foto'?'📷 Usando só a foto':'✅ Ligado: foto + preço B2B';
-  return `<div class="m-sg-it"><b>${esc(x.nome)}</b><div class="kgm-hint-xs">Tabela PE · ${esc(x.cod)}</div>${mine&&mine.mode==='no'?'':`<div class="m-sg-cs">${ids.map(opt).join('')}</div>`}
+  return `<div class="m-sg-it"><b>${esc(x.nome)}</b><div class="kgm-hint-xs">Tabela PE · ${esc(x.cod)}${x.psd>0?` · PSD ${brl(x.psd)}`:''}</div>${mine&&mine.mode==='no'?'':`<div class="m-sg-cs">${ids.map(opt).join('')}</div>`}
     ${mine?`<div class="m-sg-st"><span>${st}</span><button type="button" class="kgm-link" data-sgu="${esc(x.cod)}">↩ Desfazer</button></div>`:`<button type="button" class="m-sg-no" data-sgn="${esc(x.cod)}">❌ Nenhum destes</button>`}</div>`; }
-function sgRender(){ const m=$('m-sg'); if(!m) return; const n={conf:0,auto:0,done:0}; sg.list.forEach(x=>n[sgTab(x)]++);
+function sgRender(){ const m=$('m-sg'); if(!m) return; const n={conf:0,auto:0,bar:0,done:0}; sg.list.forEach(x=>n[sgTab(x)]++);
   const q=norm(sg.q).split(/\s+/).filter(Boolean); const l=sg.list.filter(x=>sgTab(x)===sg.tab&&q.every(t=>norm(x.cod+' '+x.nome).includes(t)));
   m.querySelectorAll('[data-sgt]').forEach(b=>{ b.classList.toggle('on',b.dataset.sgt===sg.tab); b.querySelector('i').textContent=n[b.dataset.sgt]; });
-  m.querySelector('.m-sg-hint').textContent = sg.tab==='auto'?'O app ligou estes sozinho, pelo modelo. Confirme, ou toque em ❌ para tirar a foto e o preço errados.':sg.tab==='done'?'Suas respostas. Toque em ↩ Desfazer para mudar.':'✅ É este: usa a foto e o preço do B2B. 📷 Só a foto: continua só com o preço da Tabela.';
+  m.querySelector('.m-sg-hint').textContent = sg.tab==='bar'?'O app não liga mais estes sozinho, porque algo não bate. 📷 Só a foto aproveita a imagem com o preço da Tabela. ✅ É este se a ligação estava certa.':sg.tab==='auto'?'O app ligou estes sozinho, pelo modelo. Confirme, ou toque em ❌ para tirar a foto e o preço errados.':sg.tab==='done'?'Suas respostas. Toque em ↩ Desfazer para mudar.':'✅ É este: usa a foto e o preço do B2B. 📷 Só a foto: continua só com o preço da Tabela.';
   m.querySelector('.m-sg-list').innerHTML = l.slice(0,sg.max).map(sgCard).join('')+(l.length>sg.max?`<button type="button" class="kgm-btn-secondary" data-sgm="1">Mostrar mais (${l.length-sg.max})</button>`:'') || `<div class="kgm-empty">${!cat.size||!fotos.size?'O catálogo ou as fotos ainda não chegaram. Toque em ⬇️ Baixar tudo de novo.':'Nada para mostrar aqui. 👍'}</div>`; }
 function openSug(){ if(!peList.length){ showToast('Importe a Tabela PE primeiro.',true); return; } sg={tab:'conf',q:'',max:15,list:[]}; sgBuild(); $('m-sg')?.remove();
   const m=document.createElement('div'); m.id='m-sg'; m.className='m-sg';
   m.innerHTML=`<div class="m-sg-head"><div class="m-sg-top"><b>💡 Sugestões de foto</b><button type="button" class="kgm-link" data-sgx="1">✕ Fechar</button></div>
-    <div class="m-sg-tabs"><button type="button" data-sgt="conf">Confirmar <i></i></button><button type="button" data-sgt="auto">🤖 Automáticas <i></i></button><button type="button" data-sgt="done">✔ Feitas <i></i></button></div>
+    <div class="m-sg-tabs"><button type="button" data-sgt="conf">Confirmar <i></i></button><button type="button" data-sgt="auto">🤖 Automáticas <i></i></button><button type="button" data-sgt="bar">🔒 Barradas <i></i></button><button type="button" data-sgt="done">✔ Feitas <i></i></button></div>
     <input class="kgm-input" id="m-sg-q" type="search" placeholder="Procurar por nome ou código"></div><div class="m-sg-body"><div class="kgm-hint-xs m-sg-hint"></div><div class="m-sg-list"></div></div>`;
   const put=(cod,v)=>{ if(v) myLinks[cod]=v; else delete myLinks[cod]; ls.set('copc_links',myLinks); if(v) autoLink.delete(cod); linksOut[cod]=v||{mode:'undo',at:new Date().toISOString()}; ls.set('copc_links_out',linksOut); clearTimeout(linksTimer); linksTimer=setTimeout(linksSync,4000); };
   m.addEventListener('input',e=>{ if(e.target.id==='m-sg-q'){ sg.q=e.target.value; sg.max=15; sgRender(); } });
@@ -592,7 +627,7 @@ function openSug(){ if(!peList.length){ showToast('Importe a Tabela PE primeiro.
     if(d.sgt){ sg.tab=d.sgt; sg.max=15; sgRender(); m.querySelector('.m-sg-body').scrollTop=0; return; }
     if(d.sgm){ sg.max+=15; sgRender(); return; }
     if(d.sgy) put(d.sgy,{id:d.id,mode:'link',at}); else if(d.sgf) put(d.sgf,{id:d.id,mode:'foto',at}); else if(d.sgn) put(d.sgn,{mode:'no',at});
-    else if(d.sgu){ put(d.sgu,null); rebuildProducts(); const x=sg.list.find(i=>i.cod===d.sgu); if(x) x.auto=String(autoLink.get(d.sgu)||''); } else return;
+    else if(d.sgu){ put(d.sgu,null); rebuildProducts(); const x=sg.list.find(i=>i.cod===d.sgu); if(x){ x.auto=String(autoLink.get(d.sgu)||''); x.bar=barred.get(d.sgu)||null; } } else return;
     sgRender(); });
   document.body.appendChild(m); sgRender(); }
 function renderSugInfo(){ const el=$('m-sg-info'); if(!el) return; const v=Object.values(myLinks); el.textContent = v.length ? `${v.filter(x=>x.mode!=='no').length} com foto confirmada · ${v.filter(x=>x.mode==='no').length} marcadas como "nenhum destes"` : 'Veja os itens da Tabela que parecem com um produto do B2B e confirme com um toque.'; }
