@@ -621,7 +621,10 @@ function addLine(cod,qty,forceTier){ const p=byCod.get(cod); if(!p)return; let t
   renderQuote(); search(); }
 function addManual(name,qty){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:'',name,qty,tier:quoteTier(),manualPrice:0}); renderQuote(); }
 function openSettingsPane(){ $('m-btn-settings').click(); }
-window.COP_api = { getProducts:()=>products, byCod:c=>byCod.get(c), addLine, addManual, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
+function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
+function reopenQuote(list, client, fresh){ if(fresh) items=[]; list.forEach(addRaw); if(client){ quote.client=client; $('m-client').value=client; } renderQuote(); search(); openTab('quote'); }
+function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
+window.COP_api = { getProducts:()=>products, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
 $('kgm-b2b-query').addEventListener('input',search);
