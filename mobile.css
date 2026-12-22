@@ -244,3 +244,6 @@ body.m-lp-open { overflow: hidden; }
 @keyframes mSpFade { to { opacity: 1; } }
 @keyframes mSpLoad { 0% { width: 0%; } 55% { width: 72%; } 100% { width: 100%; } }
 @keyframes mSpGlow { 0%, 100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.12); opacity: 1; } }
+/* abertura com o ícone novo (C) */
+.m-splash-icon { background: #0b141a; overflow: hidden; box-shadow: 0 14px 36px rgba(0, 168, 132, .35), 0 0 0 1px rgba(56, 189, 248, .18); }
+.m-splash-icon img { width: 100%; height: 100%; display: block; }
