@@ -269,3 +269,5 @@ button.m-lp-pick:active { border-color: #00a884; background: rgba(0, 168, 132, .
 .m-lp-tobusca { align-self: center; min-height: 32px; }
 .m-lp-oi b { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .m-lp-swap { display: grid; justify-items: center; gap: 1px; padding: 6px 9px; font-size: 12px; } .m-lp-swap span { font-size: 16px; }
+.m-qc-old { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 9px 10px; border-radius: 11px; background: rgba(251, 191, 36, .1); color: #fcd34d; font-size: 12.5px; line-height: 1.35; } .m-qc-old button { flex: none; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: #00a884; color: #04130f; font-weight: 800; }
+.m-sg-p small { font-weight: 500; color: #8696a0; }
