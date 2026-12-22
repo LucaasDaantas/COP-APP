@@ -235,3 +235,21 @@ html, body { background: var(--m-bg); }
 .m-sg-no { width: 100%; margin-top: 10px; border: 1px solid #2a3942; background: transparent; color: #fb7185; }
 .m-sg-st { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 700; }
 #m-sg-q { background: #202c33; border: 1px solid #2a3942; border-radius: 12px; min-height: 44px; }
+
+/* 🔍 Ler pedido: tela cheia, com ✕ Fechar sempre no topo e ➕ Adicionar sempre embaixo; só a lista rola */
+.m-lp { background: #111b21; align-items: stretch; }
+.m-lp-box { max-height: none; height: 100%; overflow: hidden; padding: 0; gap: 0; border-top: 0; border-radius: 0; max-width: 640px; margin: 0 auto; }
+.m-lp-head { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px 16px; border-bottom: 1px solid #2a3942; color: #e9edef; font-size: 17px; }
+.m-lp-x { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #2a3942; background: #202c33; color: #e9edef; font-size: 15px; font-weight: 700; flex: none; }
+.m-lp-toast { position: static; flex: none; margin: 8px 12px 0; }
+.m-lp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px calc(20px + env(safe-area-inset-bottom)); }
+.m-lp-scroll > * { flex: none; }
+#m-lp-again[hidden], .m-lp-foot[hidden] { display: none; }
+.m-lp.is-list .m-lp-tabs, .m-lp.is-list #m-lp-msg, .m-lp.is-list #m-lp-photo { display: none; }
+.m-lp-foot { flex: none; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #111b21; border-top: 1px solid #2a3942; }
+.m-lp-add { position: static; width: 100%; font-size: 15px; }
+.m-lp-row { padding: 12px; border-radius: 14px; }
+.m-lp-top { align-items: center; }
+.m-lp-check { display: flex; } .m-lp-check input { margin: 0; }
+.m-lp .m-lp-qty { width: 56px; min-height: 42px; flex: none; padding: 0; }
+.m-lp-desc { font-size: 15px; }

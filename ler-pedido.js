@@ -241,7 +241,7 @@
   function renderRows() {
     const box = $('m-lp-rows');
     if (!box) return;
-    if (!rows.length) { box.innerHTML = ''; $('m-lp-add').hidden = true; $('m-lp-copy-miss').hidden = true; $('m-lp-oneby').hidden = true; $('m-lp-clear').hidden = true; return; }
+    if (!rows.length) { box.innerHTML = ''; $('m-lp-foot').hidden = true; reading = true; renderEntry(); $('m-lp-copy-miss').hidden = true; $('m-lp-oneby').hidden = true; $('m-lp-clear').hidden = true; return; }
     const open = pending();
     const n = open.filter((r) => r.on).length;
     const nManual = open.filter((r) => r.on && !r.chosen).length;
@@ -251,10 +251,27 @@
     box.innerHTML = `<div class="m-lp-sum">📋 ${rows.length} ite${rows.length === 1 ? 'm' : 'ns'} no pedido${done ? ` · ✅ ${done} lançado${done === 1 ? '' : 's'}` : ''} · 🎯 ${open.length - many - none} achados${many ? ` · ⚠️ ${many} para escolher` : ''}${none ? ` · ❌ ${none} não achados` : ''}</div>` + rows.map(rowHtml).join('');
     $('m-lp-oneby').hidden = !open.length;
     $('m-lp-clear').hidden = false;
-    $('m-lp-add').hidden = !open.length;
+    $('m-lp-foot').hidden = !open.length;
+    renderEntry();
     $('m-lp-add').disabled = !n;
     $('m-lp-add').textContent = `➕ Adicionar ${n} ite${n === 1 ? 'm' : 'ns'} ao Orç. (${tierLabel()})${nManual ? ` · ${nManual} sem preço` : ''}`;
     $('m-lp-copy-miss').hidden = !(many + none);
+  }
+
+  // com a lista já lida, a parte de colar/foto fica recolhida num botão: a lista aparece logo no topo
+  let reading = true;
+  function renderEntry() {
+    const min = !reading && rows.length > 0;
+    $('m-lp').classList.toggle('is-list', min);
+    $('m-lp-again').hidden = !min;
+  }
+  // iPhone: ao abrir o teclado, o Safari empurra a página e o topo (✕ Fechar) sumia. A janela segue a parte visível da tela.
+  let pageY = 0;
+  function fit() {
+    const box = $('m-lp'); const v = window.visualViewport;
+    if (box.hidden || !v) return;
+    const kb = window.innerHeight - v.height > 120; // teclado aberto
+    box.style.top = kb ? v.offsetTop + 'px' : ''; box.style.height = kb ? v.height + 'px' : ''; box.style.bottom = kb ? 'auto' : '';
   }
 
   function setMode(m) {
@@ -278,12 +295,19 @@
 
   function open() {
     if (!API().getProducts().length) { toast('Importe a Tabela PE primeiro (📂 Importar lá em cima).', true); return; }
+    pageY = window.scrollY;
     $('m-lp').hidden = false;
     document.body.classList.add('m-lp-open');
+    reading = !rows.length;
     setMode(mode);
     renderRows();
+    $('m-lp-scroll').scrollTop = 0; fit();
   }
-  function close() { $('m-lp').hidden = true; document.body.classList.remove('m-lp-open'); }
+  function close() {
+    if ($('m-lp').hidden) return;
+    if (document.activeElement && $('m-lp').contains(document.activeElement)) document.activeElement.blur();
+    $('m-lp').hidden = true; document.body.classList.remove('m-lp-open'); window.scrollTo(0, pageY);
+  }
 
   // 📥 proposta enviada (tem "Cód." e preço): vai para a comparação com o preço de hoje
   function asProposal(res) {
@@ -297,8 +321,8 @@
     const items = parseText($('m-lp-text').value);
     if (!items.length) { toast('Não achei produtos nesse texto. Cole a mensagem com a lista do cliente.', true); return; }
     rows = buildRows(items); saveRows();
-    renderRows();
-    $('m-lp-rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    reading = false; $('m-lp-text').blur(); renderRows();
+    $('m-lp-scroll').scrollTop = 0;
   }
 
   function resizeToDataUrl(file, maxSide = 2000) {
@@ -492,12 +516,12 @@ Regras:
       if ((meta.tipo === 'proposta' || prop.items.every((x) => x.codigo && x.oldUnit > 0)) && asProposal(prop)) { photos = []; origs = []; edits = []; return; }
       const items = all.map((it) => sanitizeItem(it && (it.desc || it.name || it.produto), it && (it.qty ?? it.qtd ?? it.quantidade ?? 1))).filter(Boolean);
       if (!items.length) toast('A IA não achou produtos legíveis. Tente uma foto mais nítida ou só a parte da lista.', true);
-      else { rows = buildRows(items); saveRows(); toast(`✅ ${items.length} itens encontrados na foto`); }
+      else { rows = buildRows(items); saveRows(); reading = false; toast(`✅ ${items.length} itens encontrados na foto`); }
     } catch (e) {
       toast('❌ ' + (e.message || 'Erro ao ler a foto.'), true);
     } finally {
       busy = false; renderPhotoBox(); renderRows();
-      if (rows.length) $('m-lp-rows').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (rows.length) $('m-lp-scroll').scrollTop = 0;
     }
   }
 
@@ -524,6 +548,9 @@ Regras:
     if (!root) return;
     document.querySelectorAll('[data-lp-open]').forEach((b) => { b.onclick = open; });
     $('m-lp-close').onclick = close;
+    $('m-lp-again').onclick = () => { reading = true; renderEntry(); $('m-lp-scroll').scrollTop = 0; };
+    if (window.visualViewport) ['resize', 'scroll'].forEach((ev) => window.visualViewport.addEventListener(ev, fit));
+    root.addEventListener('focusout', () => setTimeout(() => { if (!root.hidden && !root.contains(document.activeElement)) window.scrollTo(0, pageY); fit(); }, 80));
     $('m-lp-tab-msg').onclick = () => setMode('msg');
     $('m-lp-tab-photo').onclick = () => setMode('photo');
     $('m-lp-paste').onclick = async () => {

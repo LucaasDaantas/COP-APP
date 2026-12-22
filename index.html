@@ -233,8 +233,10 @@
 <!-- 🔍 LER PEDIDO DO CLIENTE -->
 <div id="m-lp" class="m-lp" hidden>
   <div class="m-lp-box">
+    <div class="m-lp-head"><strong>🔍 Ler pedido ou proposta</strong><button type="button" id="m-lp-close" class="m-lp-x">✕ Fechar</button></div>
     <div id="m-lp-toast" class="m-lp-toast" hidden></div>
-    <div class="m-lp-head"><strong>🔍 Ler pedido ou proposta</strong><button type="button" id="m-lp-close" class="kgm-link">✕ Fechar</button></div>
+    <div id="m-lp-scroll" class="m-lp-scroll">
+    <button type="button" id="m-lp-again" class="kgm-btn-secondary" hidden>📋 Ler outra mensagem ou foto</button>
     <div class="m-lp-tabs">
       <button type="button" id="m-lp-tab-msg" class="m-lp-tab active">💬 Mensagem</button>
       <button type="button" id="m-lp-tab-photo" class="m-lp-tab">📸 Foto (IA)</button>
@@ -257,7 +259,8 @@
     <button type="button" id="m-lp-oneby" class="kgm-btn-secondary m-lp-oneby" hidden>🔍 Lançar um por um na Busca (ver fotos e preços)</button>
     <button type="button" id="m-lp-copy-miss" class="kgm-btn-secondary" hidden>📋 Copiar lista dos não identificados</button>
     <button type="button" id="m-lp-clear" class="kgm-link m-lp-clear" hidden>🗑️ Limpar lista do pedido</button>
-    <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
+    </div>
+    <div id="m-lp-foot" class="m-lp-foot" hidden><button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add">➕ Adicionar ao Orç.</button></div>
   </div>
 </div>
 <script src="shared/defaults.js?v=23"></script>
