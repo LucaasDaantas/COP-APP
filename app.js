@@ -707,7 +707,7 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
 
   const spSt = $('m-splash-status');
   if(spSt) spSt.textContent = 'Pronto para cotar!';
-  const waitMs = Math.max(250, 2000 - (Date.now() - splashT0));
+  const waitMs = Math.max(250, 3000 - (Date.now() - splashT0));
   setTimeout(closeSplash, waitMs);
 })();
 }

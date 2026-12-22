@@ -227,7 +227,7 @@ body.m-lp-open { overflow: hidden; }
 .m-splash-bar {
   height: 100%; width: 0%; border-radius: 99px;
   background: linear-gradient(90deg, #00a884, #38bdf8, #34d399);
-  animation: mSpLoad 1.5s .42s cubic-bezier(.4, 0, .2, 1) forwards;
+  animation: mSpLoad 2.4s .42s cubic-bezier(.4, 0, .2, 1) forwards;
 }
 .m-splash-status {
   position: relative; margin-top: 10px; font-size: 11.5px; color: #64748b; font-weight: 600;
@@ -250,3 +250,5 @@ body.m-lp-open { overflow: hidden; }
 /* versão beta */
 .m-splash-beta { font-size: 10.5px; font-weight: 900; letter-spacing: 1.2px; padding: 3px 8px; border-radius: 99px; background: rgba(250, 204, 21, .16); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; }
 .m-beta { display: inline-block; vertical-align: middle; font-size: 9.5px; font-weight: 900; letter-spacing: .6px; padding: 2px 7px; border-radius: 99px; background: rgba(250, 204, 21, .16); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; }
+.m-splash-foot { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .m-splash-foot .m-splash-beta { font-size: 9.5px; padding: 2px 7px; letter-spacing: 1px; }
+.m-splash-v { text-transform: none; }
