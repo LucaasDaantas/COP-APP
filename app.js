@@ -204,7 +204,7 @@ function renderQuote(){
   $('m-tier-btn').classList.toggle('is-active', !!allPscf);
   totals(); save();
 }
-function totals(){ const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); }
+function totals(){ const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); if($('m-dock-total')){ $('m-dock-total').textContent=brl(t); const n=items.reduce((x,i)=>x+(Number(i.qty)||0),0); $('m-dock-n').textContent=items.length+(items.length===1?' produto':' produtos')+' · '+n+' un.'; } $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); }
 function addItem(cod,tier){ const p=byCod.get(cod); if(!p)return;
   if(tier==='b2b'){ const d=b2bOf(cod); if(!d){ showToast('⚠️ Sem preço do B2B para este produto.',true); return; }
     const ex=items.find(i=>i.codigo===cod&&i.tier==='b2b'&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier:'b2b',manualPrice:0});
@@ -381,7 +381,8 @@ $('m-tier-btn').onclick=()=>{ if(!items.length)return; const to=items.every(i=>i
 
 /* ---------- abas e eventos ---------- */
 function openTab(tab){ document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('.kgm-wa-pane').forEach(p=>p.classList.remove('active')); $(tab==='settings'?'m-pane-settings':'kgm-pane-'+tab).classList.add('active'); window.scrollTo(0,0); }
-document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+document.querySelectorAll('.kgm-wa-tab').forEach(b=>b.onclick=()=> b.dataset.tab==='settings' ? $('m-btn-settings').click() : openTab(b.dataset.tab));
+if($('m-dock-send')) $('m-dock-send').onclick=()=>$('m-send').click();
 $('m-btn-settings').onclick=()=>{ $('m-set-seller').value=settings.sellerName||''; $('m-set-company').value=settings.companyName||''; $('m-set-pay').value=settings.defaultPayment||''; $('m-set-val').value=settings.defaultValidity||''; $('m-set-aikey').value=ls.get('copc_ai_key',''); openTab('settings'); };
 $('m-settings-back').onclick=()=>openTab('quote');
 $('m-set-save').onclick=()=>{ settings={...settings,sellerName:$('m-set-seller').value.trim(),companyName:$('m-set-company').value.trim(),defaultPayment:$('m-set-pay').value.trim(),defaultValidity:$('m-set-val').value.trim()}; ls.set('copc_settings',{sellerName:settings.sellerName,companyName:settings.companyName,defaultPayment:settings.defaultPayment,defaultValidity:settings.defaultValidity}); ls.set('copc_ai_key',$('m-set-aikey').value.trim()); showToast('💾 Configurações salvas'); openTab('quote'); };

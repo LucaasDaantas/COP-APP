@@ -1,0 +1,118 @@
+/* COP Cotação — visual de app de iPhone com as cores da extensão (COP-Vendas)
+   Fundo #111b21 · cartões #202c33 · verde #00a884 · azul #38bdf8 · PSD #34d399 · PSCF #fb7185.
+   Só muda a aparência: o HTML e as classes continuam os da extensão. */
+:root { --m-bg: #0b141a; --m-card: #1b262d; --m-card2: #202c33; --m-line: #2a3942; --m-text: #e9edef; --m-dim: #8696a0;
+  --m-green: #00a884; --m-blue: #38bdf8; --m-psd: #34d399; --m-pscf: #fb7185; --m-r: 16px;
+  --m-tabbar-h: calc(62px + env(safe-area-inset-bottom)); }
+html, body { background: var(--m-bg); }
+#kgm-wa-root, #kgm-wa-root * { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+#kgm-wa-panel { background: var(--m-bg); padding-bottom: var(--m-tabbar-h); }
+
+/* Cabeçalho: marca + duas pílulas de status */
+.kgm-wa-topbar { background: rgba(17, 27, 33, .88); -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
+  border-bottom: 1px solid rgba(42, 57, 66, .7); padding: calc(10px + env(safe-area-inset-top)) 16px 10px; gap: 9px; }
+.kgm-wa-logo { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; box-shadow: 0 4px 14px rgba(0, 168, 132, .35); }
+.kgm-wa-title { font-size: 20px; font-weight: 800; letter-spacing: -.3px; color: var(--m-text); }
+.kgm-wa-title .kgm-v-tag { font-size: 11px; vertical-align: 3px; }
+#m-btn-settings { display: none; }
+.kgm-pe-status-bar { min-height: 38px; border-radius: 999px; padding: 6px 14px; background: var(--m-card); border-color: transparent; font-size: 12.5px; color: #cbd5e1; }
+.kgm-pe-status-bar + .kgm-pe-status-bar { margin-top: -2px; }
+.m-pe-status-act { font-size: 12.5px; }
+
+/* Barra de abas embaixo, estilo iPhone */
+.m-tabbar.kgm-wa-tabs { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 20; max-width: 640px; margin: 0 auto;
+  grid-template-columns: repeat(3, 1fr); gap: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: rgba(17, 27, 33, .92); -webkit-backdrop-filter: saturate(160%) blur(20px); backdrop-filter: saturate(160%) blur(20px);
+  border-top: 1px solid rgba(42, 57, 66, .8); border-bottom: 0; }
+.m-tabbar .kgm-wa-tab { position: relative; overflow: visible; flex-direction: column; gap: 2px; min-height: 50px; background: transparent; border: 0; border-radius: 12px; color: var(--m-dim); font-size: 11px; font-weight: 600; }
+.m-tabbar .kgm-wa-tab .m-ti { position: relative; font-size: 22px; line-height: 1; filter: grayscale(1) opacity(.7); transition: filter .15s, transform .15s; }
+.m-tabbar .kgm-wa-tab .m-tl { letter-spacing: .1px; }
+.m-tabbar .kgm-wa-tab.active { background: transparent; color: var(--m-green); }
+.m-tabbar .kgm-wa-tab.active .m-ti { filter: none; transform: translateY(-1px); }
+#kgm-wa-root .m-tabbar .kgm-mini-pill { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--m-pscf) !important; color: #fff !important; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #111b21; }
+#kgm-wa-root .m-tabbar .kgm-wa-tab.active .kgm-mini-pill { background: var(--m-pscf) !important; color: #fff !important; }
+.kgm-wa-toast { position: fixed; top: auto; bottom: calc(var(--m-tabbar-h) + 82px); left: 16px; right: 16px; max-width: 600px; margin: 0 auto; z-index: 30; border-radius: 14px; }
+
+/* Telas */
+.kgm-wa-pane { padding: 14px 14px 24px; gap: 12px; }
+.kgm-sec-label { font-size: 22px !important; font-weight: 800; letter-spacing: -.5px; color: var(--m-text) !important; text-transform: none !important; margin: 4px 2px 2px; display: block; }
+.kgm-card { background: var(--m-card); border: 0; border-radius: var(--m-r); padding: 14px; }
+.kgm-mini-field > span { color: var(--m-dim); font-size: 12.5px; font-weight: 600; }
+.kgm-input, #kgm-wa-root input.kgm-input, #kgm-wa-root select { background: #111b21; border: 1px solid transparent; border-radius: 12px; min-height: 46px; padding: 10px 12px; color: var(--m-text); }
+.kgm-input:focus { border-color: var(--m-green); box-shadow: 0 0 0 3px rgba(0, 168, 132, .18); outline: none; }
+
+/* Busca: campo grande com lupa */
+#kgm-wa-root #kgm-b2b-query { padding-left: 40px !important; border-radius: 14px; min-height: 50px;
+  background: #111b21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238696a0' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center; }
+#kgm-pane-b2bsearch > .kgm-card { padding: 10px; }
+#kgm-pane-b2bsearch > .kgm-card .kgm-mini-field > span { display: none; }
+
+/* Cartão de produto da Tabela PE */
+.kgm-pe-strip { background: var(--m-card); border: 0; border-radius: var(--m-r); padding: 14px; gap: 10px; font-size: 12.5px; box-shadow: 0 1px 0 rgba(255, 255, 255, .03) inset; }
+.kgm-pe-strip + .kgm-pe-strip { margin-top: 10px; }
+.kgm-pe-head { color: var(--m-dim); font-size: 11.5px; letter-spacing: .2px; }
+.kgm-pe-head strong { color: var(--m-blue); font-weight: 700; }
+.m-cat-strip { box-shadow: inset 3px 0 0 var(--m-blue); }
+.m-photo { width: 76px; height: 76px; border-radius: 14px; border: 1px dashed #36454f; background: #111b21; }
+.m-photo.has { border: 0; background: #fff; }
+.m-pe-name { font-size: 15.5px; font-weight: 700; line-height: 1.3; }
+.kgm-pe-price-grid { gap: 8px; }
+.kgm-pe-cell { background: #111b21; border: 0; border-radius: 12px; padding: 8px 6px; }
+.kgm-pe-cell span { font-size: 10.5px; color: var(--m-dim); font-weight: 700; letter-spacing: .4px; }
+.kgm-pe-cell strong { font-size: 15px; }
+.kgm-pe-cell .is-psd { color: var(--m-psd); } .kgm-pe-cell .is-pscf { color: var(--m-pscf); }
+.m-b2b-line { border-radius: 12px; padding: 8px 11px; }
+.kgm-pe-actions { gap: 8px; }
+.kgm-pe-mini-btn { min-height: 46px; border-radius: 12px; font-size: 14px; font-weight: 700; background: #111b21; border: 1px solid var(--m-line); color: var(--m-text); }
+.kgm-pe-mini-btn.is-accent { background: var(--m-green); border-color: var(--m-green); color: #04241c; }
+.kgm-pe-mini-btn[data-tier="pscf"] { color: var(--m-pscf); border-color: rgba(251, 113, 133, .45); }
+.m-send-one { border-radius: 12px; min-height: 46px; background: rgba(56, 189, 248, .1) !important; border: 1px solid rgba(56, 189, 248, .35) !important; color: var(--m-blue) !important; }
+
+/* Orçamento: cartões de item */
+.m-lp-open-btn { border-radius: var(--m-r); min-height: 54px; background: linear-gradient(135deg, rgba(56, 189, 248, .16), rgba(0, 168, 132, .12)); border: 1px solid rgba(56, 189, 248, .35); }
+#kgm-quote-list { display: flex; flex-direction: column; gap: 10px; }
+.kgm-quote-item { background: var(--m-card); border: 0; border-radius: var(--m-r); padding: 12px 12px 12px 12px; gap: 8px; }
+.kgm-qi-name { font-size: 15px !important; font-weight: 700; white-space: normal !important; line-height: 1.3; color: var(--m-text); }
+.kgm-qi-del { width: 30px; height: 30px; border-radius: 50%; background: #111b21 !important; color: var(--m-dim) !important; border: 0 !important; }
+.m-qi-row { gap: 12px; align-items: center; }
+.m-qi-row .m-photo { width: 68px; height: 68px; }
+.kgm-qi-controls { gap: 8px; }
+.kgm-qi-controls .kgm-tag { background: #111b21; color: var(--m-dim); border: 0; border-radius: 8px; font-size: 11.5px; font-weight: 700; padding: 3px 8px; }
+.m-tier { border-radius: 999px; padding: 3px 9px; font-size: 11px; letter-spacing: .3px; margin-left: 0; }
+.kgm-qty-box { background: #111b21; border: 0; border-radius: 999px; padding: 2px; }
+.kgm-qty-btn { background: transparent; border: 0; border-radius: 50%; color: var(--m-green); font-size: 20px; font-weight: 700; }
+.kgm-qty-val { background: transparent !important; border: 0 !important; font-weight: 800; font-size: 16px !important; }
+.kgm-price-inline { background: #111b21 !important; border: 1px solid transparent !important; border-radius: 12px !important; text-align: right; font-size: 18px !important; font-weight: 800; color: var(--m-psd) !important; }
+.kgm-price-inline.kgm-price-pscf { color: var(--m-pscf) !important; }
+.kgm-price-inline:focus { border-color: var(--m-green) !important; }
+
+/* Cálculo e envio */
+.kgm-quote-calc { gap: 12px; }
+.kgm-pscf-toggle { border-radius: 12px; }
+.kgm-quote-totals { background: #111b21; border-radius: 14px; padding: 12px 14px; border: 0; }
+.kgm-total-value { font-size: 22px !important; color: var(--m-psd); }
+.kgm-btn-primary { background: var(--m-green); border: 0; border-radius: 14px; color: #04241c; font-weight: 800; }
+.kgm-btn-secondary { background: #111b21; border: 1px solid var(--m-line); border-radius: 14px; color: var(--m-text); font-weight: 700; }
+.kgm-btn-lg { min-height: 54px; font-size: 16px; }
+#m-clear { color: var(--m-pscf); border-color: rgba(251, 113, 133, .3); }
+
+/* Total fixo em cima das abas (só no Orçamento) */
+.m-dock { display: none; position: fixed; left: 0; right: 0; bottom: var(--m-tabbar-h); z-index: 19; max-width: 640px; margin: 0 auto;
+  padding: 10px 14px; align-items: center; gap: 12px; background: rgba(27, 38, 45, .94); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  border-top: 1px solid rgba(42, 57, 66, .8); }
+#kgm-wa-panel:has(#kgm-pane-quote.active) .m-dock { display: flex; }
+#kgm-wa-panel:has(#kgm-pane-quote.active) { padding-bottom: calc(var(--m-tabbar-h) + 72px); }
+.m-dock-sum { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.m-dock-sum span { color: var(--m-dim); font-size: 12px; font-weight: 600; }
+.m-dock-sum strong { color: var(--m-psd); font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
+.m-dock-send { min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--m-green); color: #04241c; font-size: 16px; font-weight: 800; box-shadow: 0 6px 18px rgba(0, 168, 132, .35); }
+
+/* Ajustes */
+#m-pane-settings .kgm-row-between .kgm-link { display: none; }
+.m-cloud-card { box-shadow: inset 3px 0 0 var(--m-blue); }
+
+/* Janelas que sobem de baixo */
+.m-sheet-box, .m-lp-box { border-radius: 22px 22px 0 0; }
+.m-lp-box { background: #111b21; }
+.m-sheet-opt { border-radius: 14px; }

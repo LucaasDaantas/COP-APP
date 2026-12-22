@@ -9,12 +9,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="COP Cotação">
-<meta name="theme-color" content="#202c33">
+<meta name="theme-color" content="#111b21">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=8">
-<link rel="stylesheet" href="mobile.css?v=8">
+<link rel="stylesheet" href="styles/whatsapp.css?v=9">
+<link rel="stylesheet" href="mobile.css?v=9">
+<link rel="stylesheet" href="app-theme.css?v=9">
 </head>
 <body>
 <div id="kgm-wa-root">
@@ -43,9 +44,10 @@
       <input type="file" id="m-file-fotos" accept=".json,application/json" hidden>
     </div>
 
-    <nav class="kgm-wa-tabs">
-      <button class="kgm-wa-tab active" data-tab="b2bsearch">🔍 Busca</button>
-      <button class="kgm-wa-tab" data-tab="quote">🧾 Orç.<span id="kgm-tab-quote-count" class="kgm-mini-pill">0</span></button>
+    <nav class="kgm-wa-tabs m-tabbar">
+      <button class="kgm-wa-tab active" data-tab="b2bsearch"><span class="m-ti">🔍</span><span class="m-tl">Busca</span></button>
+      <button class="kgm-wa-tab" data-tab="quote"><span class="m-ti">🧾</span><span id="kgm-tab-quote-count" class="kgm-mini-pill">0</span><span class="m-tl">Orçamento</span></button>
+      <button class="kgm-wa-tab" data-tab="settings"><span class="m-ti">⚙️</span><span class="m-tl">Ajustes</span></button>
     </nav>
 
     <div id="kgm-wa-toast" class="kgm-wa-toast"></div>
@@ -155,6 +157,11 @@
         <button id="m-set-save" class="kgm-btn-primary">💾 Salvar</button>
       </div>
     </section>
+    <!-- total fixo do orçamento (só na aba Orçamento) -->
+    <div class="m-dock" id="m-dock">
+      <div class="m-dock-sum"><span id="m-dock-n">0 itens</span><strong id="m-dock-total">R$ 0,00</strong></div>
+      <button type="button" id="m-dock-send" class="m-dock-send">📲 Enviar</button>
+    </div>
   </aside>
 </div>
 
@@ -188,9 +195,9 @@
     <button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add" hidden>➕ Adicionar ao Orç.</button>
   </div>
 </div>
-<script src="shared/defaults.js?v=8"></script>
-<script src="app.js?v=8"></script>
-<script src="ler-pedido.js?v=8"></script>
+<script src="shared/defaults.js?v=9"></script>
+<script src="app.js?v=9"></script>
+<script src="ler-pedido.js?v=9"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
