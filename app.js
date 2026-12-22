@@ -109,7 +109,9 @@ let products = [], byCod = new Map(), meta = null;
 const fotos = new Map();
 let fotoRef = new Map();   // código da Tabela PE → id do produto no catálogo B2B (mesma foto, guardada uma vez)
 let autoLink = new Map();  // código da Tabela PE → id do catálogo B2B ligado automaticamente por código/modelo exato
-function getFoto(cod){ const aid = fotoRef.get(cod) || autoLink.get(cod); return fotos.get(cod) || (aid ? fotos.get('B2B-'+aid) : undefined); }
+let myLinks = ls.get('copc_links', {}) || {}; // 💡 o que você confirmou: código PE → {id, mode:'link' (foto + preço) | 'foto' | 'no'}
+function myLinkId(cod, mode){ const m=myLinks[cod]; return m&&m.id&&(!mode||m.mode===mode) ? String(m.id) : ''; }
+function getFoto(cod){ const aid = myLinkId(cod) || fotoRef.get(cod) || autoLink.get(cod); return fotos.get(cod) || (aid ? fotos.get('B2B-'+aid) : undefined); }
 let cat = new Map();       // 🛒 catálogo do B2B: id → {n,p,m,d,at,novo}
 let peList = [];
 let b2b = new Map(); let b2bAt = '';   // preço/estoque do B2B vindos do arquivo do Dashboard {p,e,at}
@@ -117,6 +119,7 @@ const B2B_OLD_DAYS = 3;
 let cloud = ls.get('copc_cloud', null); // ☁️ {dev, at, fotosAt, fotosAfter, pairedAt, checkedAt}
 function b2bOf(cod){
   if(String(cod).startsWith('B2B-')){ const c=cat.get(String(cod).slice(4)); return c&&c.p>0 ? {p:c.p,at:c.at} : null; }
+  const mine=myLinkId(cod,'link'); if(mine){ const c=cat.get(mine); if(c&&c.p>0) return {p:c.p,at:c.at,i:mine}; }
   const d=b2b.get(cod); if(d&&d.p>0) return d;
   const aid=autoLink.get(cod); if(aid){ const c=cat.get(aid); if(c&&c.p>0) return {p:c.p,at:c.at,i:aid}; }
   return null;
@@ -219,6 +222,7 @@ function buildAutoLinks(){
   for(const p of peList){
     const cur = b2b.get(p.codigo);
     if(cur && cur.p > 0) continue;
+    if(myLinks[p.codigo]) continue; // você já respondeu em 💡 Sugestões de foto
     // 1) Código exato da Tabela PE no nome do produto B2B
     const byCodHits = byWord.get(norm(p.codigo));
     if(byCodHits && byCodHits.length === 1){ autoLink.set(p.codigo, byCodHits[0]); continue; }
@@ -261,7 +265,7 @@ function buildAutoLinks(){
     if(subMatch) autoLink.set(p.codigo, subMatch);
   }
 }
-function catProducts(){ const linked=new Set(); b2b.forEach(d=>{ if(d&&d.i) linked.add(String(d.i)); }); autoLink.forEach(id=>linked.add(String(id)));
+function catProducts(){ const linked=new Set(); b2b.forEach(d=>{ if(d&&d.i) linked.add(String(d.i)); }); autoLink.forEach(id=>linked.add(String(id))); Object.keys(myLinks).forEach(c=>{ const id=myLinkId(c,'link'); if(id) linked.add(id); });
   const out=[]; cat.forEach((c,id)=>{ if(linked.has(String(id))||!(c.p>0)) return; const cod='B2B-'+id;
     out.push({ codigo:cod, resumo:c.n, descricao:c.m||'', familia:c.d||'', pp:0, psd:0, pscf:0, qm:'', cat:true, marca:c.m||'', dept:c.d||'', novo:!!c.novo, _s:norm(c.n+' '+(c.m||'')+' '+(c.d||'')) }); });
   return out; }
@@ -521,6 +525,58 @@ $('m-cloud-full').onclick=()=>cloudPull(true,true);
 $('m-cloud-off-btn').onclick=()=>{ if(!confirm('Desconectar este celular do computador? Os preços e fotos que já estão aqui continuam.')) return; cloud=null; ls.set('copc_cloud',null); renderCloud(); };
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') cloudPull(false); });
 window.COP_cloudPull = cloudPull;
+
+/* ---------- 💡 sugestões de foto: você confirma qual produto do B2B é o item da Tabela PE ---------- */
+// modelos que aparecem no nome: "VHL 1220 B" → vhl1220 ; "MH 103A" → mh103a e mh103
+function sgCores(s){ const t=norm(s).match(/[a-z0-9]+/g)||[]; const out=[]; const add=w=>{ if(!out.includes(w)) out.push(w); };
+  for(let i=0;i<t.length;i++){ const w=t[i]; let c='';
+    if(/^[a-z]{1,6}\d{0,2}$/.test(w)&&/^\d{3,5}[a-z]{0,2}$/.test(t[i+1]||'')) c=w+t[i+1]; else if(/^[a-z]{2,6}\d{3,5}[a-z]{0,2}$/.test(w)) c=w;
+    if(c){ add(c); add(c.replace(/[a-z]+$/,'')); } }
+  return out; }
+let sg={ tab:'conf', q:'', max:15, list:[] };
+function sgBuild(){ const idx=new Map(); cat.forEach((c,id)=>{ if(c&&c.p>0) sgCores(c.n).forEach(k=>{ if(!idx.has(k)) idx.set(k,[]); idx.get(k).push(String(id)); }); });
+  const list=[];
+  for(const p of peList){ const mine=myLinks[p.codigo]; const d=b2b.get(p.codigo); if(d&&d.p>0&&!mine) continue; // já ligado pelo computador
+    const auto=mine?'':String(autoLink.get(p.codigo)||''); const ids=new Set(); if(auto) ids.add(auto); if(mine&&mine.id) ids.add(String(mine.id));
+    let cores=sgCores(p.resumo); if(!cores.length) cores=sgCores(p.descricao);
+    if(cores.length) (idx.get(cores[0])||idx.get(cores[1])||[]).forEach(id=>ids.add(id));
+    const c=[...ids].filter(id=>cat.has(id)); if(!mine&&!auto&&!c.some(id=>fotos.has('B2B-'+id))) continue;
+    if(c.length||mine) list.push({cod:p.codigo,nome:p.resumo,auto,ids:c}); }
+  sg.list=list; }
+// produtos do B2B que já são de outro item da Tabela: para as variações, só a foto
+function sgTaken(cod){ const m=new Set(); b2b.forEach((d,c)=>{ if(c!==cod&&d&&d.p>0&&d.i) m.add(String(d.i)); }); Object.keys(myLinks).forEach(c=>{ if(c!==cod){ const id=myLinkId(c,'link'); if(id) m.add(id); } }); return m; }
+function sgTab(x){ return myLinks[x.cod]?'done':x.auto?'auto':'conf'; }
+function sgCard(x){ const mine=myLinks[x.cod]; const taken=sgTaken(x.cod);
+  const ids=(mine&&mine.id?[String(mine.id)]:x.ids).filter(id=>mine||id===x.auto||!taken.has(id)||fotos.has('B2B-'+id)).sort((a,b)=>(b===x.auto)-(a===x.auto)||fotos.has('B2B-'+b)-fotos.has('B2B-'+a)).slice(0,8);
+  const opt=id=>{ const c=cat.get(id); if(!c) return ''; const f=fotos.get('B2B-'+id); const tk=taken.has(id);
+    return `<div class="m-sg-c">${f?`<img src="${f}" alt="" loading="lazy">`:'<div class="m-sg-nof">sem foto no B2B</div>'}<div class="m-sg-n">${esc(c.n)}</div><div class="m-sg-p">B2B ${brl(c.p)}</div>
+      ${id===x.auto?'<div class="m-sg-au">🤖 usado hoje pelo app</div>':''}${tk?'<div class="m-sg-au is-tk">já é de outro item da Tabela</div>':''}
+      ${mine?'':`${tk?'':`<button type="button" class="m-sg-ok" data-sgy="${esc(x.cod)}" data-id="${esc(id)}">✅ É este</button>`}${f?`<button type="button" class="m-sg-ft" data-sgf="${esc(x.cod)}" data-id="${esc(id)}">📷 Só a foto</button>`:''}`}</div>`; };
+  const st=!mine?'':mine.mode==='no'?'❌ Nenhum destes':mine.mode==='foto'?'📷 Usando só a foto':'✅ Ligado: foto + preço B2B';
+  return `<div class="m-sg-it"><b>${esc(x.nome)}</b><div class="kgm-hint-xs">Tabela PE · ${esc(x.cod)}</div>${mine&&mine.mode==='no'?'':`<div class="m-sg-cs">${ids.map(opt).join('')}</div>`}
+    ${mine?`<div class="m-sg-st"><span>${st}</span><button type="button" class="kgm-link" data-sgu="${esc(x.cod)}">↩ Desfazer</button></div>`:`<button type="button" class="m-sg-no" data-sgn="${esc(x.cod)}">❌ Nenhum destes</button>`}</div>`; }
+function sgRender(){ const m=$('m-sg'); if(!m) return; const n={conf:0,auto:0,done:0}; sg.list.forEach(x=>n[sgTab(x)]++);
+  const q=norm(sg.q).split(/\s+/).filter(Boolean); const l=sg.list.filter(x=>sgTab(x)===sg.tab&&q.every(t=>norm(x.cod+' '+x.nome).includes(t)));
+  m.querySelectorAll('[data-sgt]').forEach(b=>{ b.classList.toggle('on',b.dataset.sgt===sg.tab); b.querySelector('i').textContent=n[b.dataset.sgt]; });
+  m.querySelector('.m-sg-hint').textContent = sg.tab==='auto'?'O app ligou estes sozinho, pelo modelo. Confirme, ou toque em ❌ para tirar a foto e o preço errados.':sg.tab==='done'?'Suas respostas. Toque em ↩ Desfazer para mudar.':'✅ É este: usa a foto e o preço do B2B. 📷 Só a foto: continua só com o preço da Tabela.';
+  m.querySelector('.m-sg-list').innerHTML = l.slice(0,sg.max).map(sgCard).join('')+(l.length>sg.max?`<button type="button" class="kgm-btn-secondary" data-sgm="1">Mostrar mais (${l.length-sg.max})</button>`:'') || `<div class="kgm-empty">${!cat.size||!fotos.size?'O catálogo ou as fotos ainda não chegaram. Toque em ⬇️ Baixar tudo de novo.':'Nada para mostrar aqui. 👍'}</div>`; }
+function openSug(){ if(!peList.length){ showToast('Importe a Tabela PE primeiro.',true); return; } sg={tab:'conf',q:'',max:15,list:[]}; sgBuild(); $('m-sg')?.remove();
+  const m=document.createElement('div'); m.id='m-sg'; m.className='m-sg';
+  m.innerHTML=`<div class="m-sg-head"><div class="m-sg-top"><b>💡 Sugestões de foto</b><button type="button" class="kgm-link" data-sgx="1">✕ Fechar</button></div>
+    <div class="m-sg-tabs"><button type="button" data-sgt="conf">Confirmar <i></i></button><button type="button" data-sgt="auto">🤖 Automáticas <i></i></button><button type="button" data-sgt="done">✔ Feitas <i></i></button></div>
+    <input class="kgm-input" id="m-sg-q" type="search" placeholder="Procurar por nome ou código"></div><div class="m-sg-body"><div class="kgm-hint-xs m-sg-hint"></div><div class="m-sg-list"></div></div>`;
+  const put=(cod,v)=>{ if(v) myLinks[cod]=v; else delete myLinks[cod]; ls.set('copc_links',myLinks); if(v) autoLink.delete(cod); };
+  m.addEventListener('input',e=>{ if(e.target.id==='m-sg-q'){ sg.q=e.target.value; sg.max=15; sgRender(); } });
+  m.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset; const at=new Date().toISOString();
+    if(d.sgx){ m.remove(); rebuildProducts(); search(); renderQuote(); renderCloud(); renderSugInfo(); return; }
+    if(d.sgt){ sg.tab=d.sgt; sg.max=15; sgRender(); m.querySelector('.m-sg-body').scrollTop=0; return; }
+    if(d.sgm){ sg.max+=15; sgRender(); return; }
+    if(d.sgy) put(d.sgy,{id:d.id,mode:'link',at}); else if(d.sgf) put(d.sgf,{id:d.id,mode:'foto',at}); else if(d.sgn) put(d.sgn,{mode:'no',at});
+    else if(d.sgu){ put(d.sgu,null); rebuildProducts(); const x=sg.list.find(i=>i.cod===d.sgu); if(x) x.auto=String(autoLink.get(d.sgu)||''); } else return;
+    sgRender(); });
+  document.body.appendChild(m); sgRender(); }
+function renderSugInfo(){ const el=$('m-sg-info'); if(!el) return; const v=Object.values(myLinks); el.textContent = v.length ? `${v.filter(x=>x.mode!=='no').length} com foto confirmada · ${v.filter(x=>x.mode==='no').length} marcadas como "nenhum destes"` : 'Veja os itens da Tabela que parecem com um produto do B2B e confirme com um toque.'; }
+$('m-sg-open').onclick=openSug; renderSugInfo();
 
 /* ---------- envio ---------- */
 function dataUrlToFile(d,name){ const [h,b]=d.split(','); const bin=atob(b); const u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i); return new File([u],name,{type:(/:(.*?);/.exec(h)||[0,'image/jpeg'])[1]}); }
