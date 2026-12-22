@@ -179,13 +179,21 @@ function search(){
 /* ---------- orçamento (mesmo cartão de item da aba 🧾 Orç.) ---------- */
 function save(){ ls.set('copc_items',items); ls.set('copc_quote',quote); }
 function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; if(it.tier==='b2b'){ const d=b2bOf(it.codigo); return d?d.p:(it.lastPrice||0); } const p=byCod.get(it.codigo); return p ? (p[it.tier]||0) : (it.lastPrice||0); }
-function pricedItems(){ return items.map(it=>({ name:it.name, sku:it.codigo, qty:it.qty, price:unitOf(it) })); }
+/* % de desconto ou acréscimo só neste produto (igual ao botão % do Orç. da extensão) */
+let adjOpen=null; // id do item com a barra do % aberta
+const ADJ_PILLS=[-20,-10,-5,0,10,20,30];
+function adjOf(it){ return D.clampItemAdjPct(it.adjPct||0); }
+function finalOf(it){ const b=unitOf(it); return b>0 ? D.calcAdjustedUnitPrice(b, adjOf(it), 0) : 0; }
+function pctLabel(a){ return a>0?`+${String(a).replace('.',',')}%`:a<0?`${String(a).replace('.',',')}%`:'%'; }
+function adjStatus(a){ return a>0?`Acréscimo de +${String(a).replace('.',',')}%`:a<0?`Desconto de ${String(Math.abs(a)).replace('.',',')}%`:'Sem ajuste (0%)'; }
+function adjColor(a){ return a>0?'#38bdf8':a<0?'#34d399':'#94a3b8'; }
+function pricedItems(){ return items.map(it=>({ name:it.name, sku:it.codigo, qty:it.qty, price:finalOf(it) })); }
 function msgArgs(){ return { items:pricedItems(), contactName:quote.client, discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
 function renderQuote(){
   const el=$('kgm-quote-list');
   $('kgm-tab-quote-count').textContent=items.length;
   if(!items.length){ el.innerHTML=`<div class="kgm-empty">Nenhum item ainda.<br/>Busque na aba <strong>🔍 Busca</strong> e toque em <strong>➕ Orç. PSD</strong> ou <strong>➕ Orç. PSCF</strong>.</div>`; }
-  else el.innerHTML=items.map((it,idx)=>{ const u=unitOf(it); it.lastPrice=u;
+  else el.innerHTML=items.map((it,idx)=>{ const u=unitOf(it); it.lastPrice=u; const a=adjOf(it); const fin=finalOf(it); const open=adjOpen===it.id; const sign=it.adjSign||(a<0?-1:1);
     return `<div class="kgm-quote-item">
       <div class="kgm-qi-head"><div class="kgm-qi-name">${esc(it.name)}</div>
         <div class="kgm-qi-head-actions"><button type="button" class="kgm-mini-icon kgm-qi-del" data-del="${idx}" title="Remover">✕</button></div></div>
@@ -196,9 +204,21 @@ function renderQuote(){
         </div>
         <div class="kgm-qi-controls">
           <span class="m-tier ${it.manualPrice>0||!it.codigo?'':it.tier}">${it.manualPrice>0?'✏️ manual':!it.codigo?'⚠️ digite o preço':it.tier.toUpperCase()}</span>
-          <div class="kgm-qi-right"><input class="kgm-price-inline${it.tier==='pscf'&&!(it.manualPrice>0)?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${u>0?u.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div>
+          <div class="kgm-qi-right"><button type="button" class="kgm-qi-pct-btn${a>0?' has-plus':a<0?' has-minus':''}${open?' is-open':''}" data-adj="${idx}" title="Desconto ou acréscimo (%) apenas neste produto">${pctLabel(a)}</button><input class="kgm-price-inline${(it.tier==='pscf'&&!(it.manualPrice>0))||a>0?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${fin>0?fin.toFixed(2).replace('.',','):''}" placeholder="0,00" title="${a&&u>0?`Base: ${brl(u)} · Item: ${pctLabel(a)}`:'Preço unitário (R$)'}"></div>
         </div>
-      </div></div></div>`; }).join('');
+      </div></div>
+      ${open?`<div class="kgm-qi-adj-bar">
+        <div class="kgm-qi-adj-top"><span>Base: <strong>${brl(u)}</strong></span><button type="button" class="kgm-qi-orig-btn" data-adjorig="${idx}" title="Volta para o preço da tabela, sem % e sem preço digitado">↺ Preço inicial</button></div>
+        <div class="kgm-qi-adj-substatus"><span class="kgm-qi-adj-status" style="color:${adjColor(a)};">${adjStatus(a)}</span></div>
+        <div class="kgm-qi-adj-pills">${ADJ_PILLS.map(v=>`<button type="button" class="kgm-qi-adj-pill${a===v?' active':''}" data-adjpill="${idx}" data-pct="${v}">${v>0?`+${v}%`:`${v}%`}</button>`).join('')}</div>
+        <div class="kgm-qi-adj-custom">
+          <div class="kgm-qi-adj-mode"><button type="button" class="kgm-qi-adj-sign${sign<0?' active-minus':''}" data-adjsign="${idx}" data-sign="-1">- Desc.</button><button type="button" class="kgm-qi-adj-sign${sign>0?' active-plus':''}" data-adjsign="${idx}" data-sign="1">+ Acrésc.</button></div>
+          <input class="kgm-qi-adj-inp" data-adjinp="${idx}" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="${Math.abs(a)}" aria-label="Percentual do item">
+          <span class="kgm-hint-xs">%</span>
+          <button type="button" class="kgm-qi-adj-close" data-adjclose="1">Fechar</button>
+        </div>
+      </div>`:''}
+      </div>`; }).join('');
   const allPscf=items.length&&items.every(i=>i.tier==='pscf');
   $('m-tier-btn').textContent= allPscf ? '🏷️ Voltar tudo para PSD (revenda)' : '🏷️ Usar PSCF (consumidor) em tudo';
   $('m-tier-btn').classList.toggle('is-active', !!allPscf);
@@ -416,16 +436,28 @@ document.addEventListener('click',e=>{
     addItem(a.dataset.add,a.dataset.tier); return; }
   const so=e.target.closest('[data-sendone]'); if(so){ openSendOne(so.dataset.sendone); return; }
   const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
+  const ab=e.target.closest('[data-adj]'); if(ab){ const it=items[+ab.dataset.adj]; adjOpen=adjOpen===it.id?null:it.id; renderQuote(); return; }
+  const ap=e.target.closest('[data-adjpill]'); if(ap){ const it=items[+ap.dataset.adjpill]; const v=Number(ap.dataset.pct)||0; it.adjPct=v; if(v) it.adjSign=v<0?-1:1; renderQuote(); return; }
+  const as=e.target.closest('[data-adjsign]'); if(as){ const it=items[+as.dataset.adjsign]; it.adjSign=Number(as.dataset.sign)<0?-1:1; it.adjPct=D.clampItemAdjPct(it.adjSign*Math.abs(adjOf(it))); renderQuote(); return; }
+  const ao=e.target.closest('[data-adjorig]'); if(ao){ const it=items[+ao.dataset.adjorig]; it.adjPct=0; it.manualPrice=0; renderQuote(); showToast('↺ Preço inicial da tabela'); return; }
+  if(e.target.closest('[data-adjclose]')){ adjOpen=null; renderQuote(); return; }
   const d=e.target.closest('[data-del]'); if(d){ items.splice(+d.dataset.del,1); renderQuote(); search(); return; }
   const inc=e.target.closest('[data-inc]'); if(inc){ items[+inc.dataset.inc].qty++; renderQuote(); return; }
   const dec=e.target.closest('[data-dec]'); if(dec){ const it=items[+dec.dataset.dec]; if(it.qty>1){ it.qty--; renderQuote(); } return; }
 });
 document.addEventListener('input',e=>{
-  const qi=e.target.dataset.q, ui=e.target.dataset.u;
+  const qi=e.target.dataset.q, ui=e.target.dataset.u, ai=e.target.dataset.adjinp;
+  if(ai!==undefined){ const it=items[+ai]; const sign=it.adjSign||(adjOf(it)<0?-1:1); const v=Math.max(0,parseFloat(String(e.target.value||'0').replace(',','.'))||0); it.adjPct=D.clampItemAdjPct(sign*v);
+    const row=e.target.closest('.kgm-quote-item'); const a=adjOf(it); const fin=finalOf(it);
+    const pi=row&&row.querySelector('[data-u]'); if(pi) pi.value=fin>0?fin.toFixed(2).replace('.',','):'';
+    const pb=row&&row.querySelector('[data-adj]'); if(pb){ pb.textContent=pctLabel(a); pb.className='kgm-qi-pct-btn is-open'+(a>0?' has-plus':a<0?' has-minus':''); }
+    const st=row&&row.querySelector('.kgm-qi-adj-status'); if(st){ st.textContent=adjStatus(a); st.style.color=adjColor(a); }
+    row&&row.querySelectorAll('[data-adjpill]').forEach(b=>b.classList.toggle('active',Number(b.dataset.pct)===a));
+    save(); totals(); return; }
   if(qi!==undefined){ const n=parseInt(e.target.value,10); if(n>0){ items[+qi].qty=n; save(); totals(); } }
-  if(ui!==undefined){ const it=items[+ui]; const v=D.parsePriceBRL(e.target.value); const p=byCod.get(it.codigo); const tab=p?p[it.tier]:0; it.manualPrice = v>0 && Math.abs(v-tab)>0.004 ? v : 0; save(); totals(); }
+  if(ui!==undefined){ const it=items[+ui]; const v=D.parsePriceBRL(e.target.value); const p=byCod.get(it.codigo); const tab=it.tier==='b2b'?((b2bOf(it.codigo)||{}).p||0):(p?p[it.tier]:0); it.adjPct=0; it.manualPrice = v>0 && Math.abs(v-tab)>0.004 ? v : 0; save(); totals(); }
 });
-document.addEventListener('change',e=>{ if(e.target.dataset.u!==undefined||e.target.dataset.q!==undefined) renderQuote(); });
+document.addEventListener('change',e=>{ if(e.target.dataset.u!==undefined||e.target.dataset.q!==undefined||e.target.dataset.adjinp!==undefined) renderQuote(); });
 const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-top',document.querySelector('.kgm-wa-topbar').offsetHeight+'px')); ro.observe(document.querySelector('.kgm-wa-topbar'));
 
 /* ---------- início ---------- */
