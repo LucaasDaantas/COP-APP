@@ -76,7 +76,7 @@
     const brl = api().brl; const n = rows.filter((r) => r.on).length;
     const tot = rows.reduce((s, r) => s + (r.on ? (r.use === 'now' && r.known ? r.now : r.oldUnit) * r.qty : 0), 0);
     const changed = rows.filter((r) => r.known && r.oldUnit > 0 && Math.abs(r.now - r.oldUnit) > 0.004).length;
-    sheet.querySelector('.m-rp-body').innerHTML = '<button type="button" class="m-rp-back">← Ler outra proposta</button>' + (!rows.length ? `<div class="kgm-empty">Não achei nenhuma linha com "Cód:". Confira se o texto veio da proposta.</div>` : `
+    sheet.querySelector('.m-rp-body').innerHTML = '<button type="button" class="m-rp-back">← Ler outro pedido ou proposta</button>' + (!rows.length ? `<div class="kgm-empty">Não achei nenhuma linha com "Cód:". Confira se o texto veio da proposta.</div>` : `
       ${client ? `<div class="m-rp-client">👤 Cliente: <b>${esc(client)}</b></div>` : ''}
       <div class="m-rp-all"><span>${changed ? `⚠️ ${changed} preço${changed > 1 ? 's' : ''} mudou desde a proposta` : '✅ Preços iguais aos de hoje'}</span>
         <div><button type="button" data-all="now">Hoje em tudo</button><button type="button" data-all="old">Proposta em tudo</button></div></div>
@@ -97,7 +97,7 @@
     if (sheet) sheet.remove();
     sheet = document.createElement('div'); sheet.className = 'm-sheet m-rp-sheet';
     sheet.innerHTML = `<div class="m-sheet-box"><div class="m-la-grab"></div>
-      <div class="m-rp-title"><b>📥 Reabrir proposta enviada</b><button type="button" class="m-rp-x" aria-label="Fechar">✕</button></div>
+      <div class="m-rp-title"><b>📥 Proposta enviada · conferir preços</b><button type="button" class="m-rp-x" aria-label="Fechar">✕</button></div>
       <div class="m-rp-in">
         <div class="m-rp-tip">💡 <b>Sem IA:</b> abra a imagem da proposta em Fotos ou no WhatsApp, <b>segure em cima do texto</b> → <b>Selecionar tudo</b> → <b>Copiar</b> e cole aqui.</div>
         <textarea id="m-rp-text" class="kgm-input" rows="6" placeholder="Cole aqui o texto da proposta (ou a mensagem que você mandou ao cliente)"></textarea>
@@ -110,7 +110,7 @@
     const go = (res) => { client = res.client; rows = enrich(res.items); showStep('list'); render(); };
     sheet.addEventListener('click', (e) => {
       if (e.target === sheet || e.target.closest('.m-rp-x')) { sheet.remove(); sheet = null; return; }
-      if (e.target.closest('.m-rp-back')) { showStep('in'); return; }
+      if (e.target.closest('.m-rp-back')) { sheet.remove(); sheet = null; window.COP_lerPedido && window.COP_lerPedido.open(); return; }
       if (e.target.closest('#m-rp-read')) { go(parseText($('m-rp-text').value)); return; }
       const u = e.target.closest('[data-use]'); if (u) { rows[+u.dataset.use].use = u.dataset.v; render(); return; }
       const al = e.target.closest('[data-all]'); if (al) { rows.forEach((r) => { if (r.known) r.use = al.dataset.all; }); render(); return; }
@@ -130,6 +130,7 @@
       }
     });
   }
-  window.COP_reabrir = { parseText, open };
-  document.addEventListener('click', (e) => { if (e.target.closest('#m-rp-open')) open(); });
+  // vem do 🔍 Ler pedido ou proposta, já lido
+  function openWith(res) { open(); client = res.client || ''; rows = enrich(res.items); showStep('list'); render(); }
+  window.COP_reabrir = { parseText, open, openWith };
 })();

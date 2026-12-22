@@ -14,7 +14,7 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 - **Ícone** (opção C, 22/12): anel verde e azul com o ⚡ e "COP" (`icons/icon.svg` é a fonte; os PNG 180/192/512 saem dele). A tela de abertura usa o mesmo ícone. No iPhone o ícone da Tela de Início só troca ao adicionar o app de novo.
 - **➕ Adicionar ao orçamento**: um botão por produto abre a mesma janela do 📤, com quantidade (− +, respeita a Qtd. múltipla) e %; tocar no preço lança o item.
 - **% no 📤 Enviar foto + preço**: −15% a +10% ou valor digitado; o preço enviado já sai com o %. Opção de mostrar "de R$ X por R$ Y" ao cliente (fica lembrada).
-- **📥 Reabrir proposta enviada** (Orçamento): cole o texto da imagem da proposta (Texto ao Vivo do iPhone) ou escolha a imagem (com a chave da IA). O app lê código, quantidade e preço, mostra o preço da proposta e o de hoje para conferir e monta o orçamento de novo. O iPhone não deixa app da Tela de Início aparecer no menu Compartilhar.
+- **🔍 Ler pedido ou proposta** (Orçamento, uma entrada só): se o texto ou a imagem tiver "Cód." e preço, o app trata como proposta já enviada e compara com o preço de hoje; senão, lê como pedido do cliente e busca os produtos. Para proposta: cole o texto da imagem da proposta (Texto ao Vivo do iPhone) ou escolha a imagem (com a chave da IA). O app lê código, quantidade e preço, mostra o preço da proposta e o de hoje para conferir e monta o orçamento de novo. O iPhone não deixa app da Tela de Início aparecer no menu Compartilhar.
 - Este repositório só tem o código da página. Preços, fotos e clientes nunca saem do celular.
 
 ## Instalar no iPhone
