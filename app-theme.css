@@ -205,3 +205,19 @@ html, body { background: var(--m-bg); }
 .m-rp-sheet [hidden] { display: none !important; }
 .m-rp-sheet textarea { width: 100%; box-sizing: border-box; resize: vertical; font-size: 14px !important; }
 .m-rp-back { justify-self: start; background: none; border: 0; color: #7dd3fc; font: inherit; font-size: 13.5px; font-weight: 700; padding: 2px 0; }
+
+/* 🔄 Trocar produto (cartão do Orçamento) */
+.m-qc-side { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.m-qc-swap { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #2a3942; background: #111b21; color: #38bdf8; font-size: 18px; display: grid; place-items: center; }
+.m-qc-swap:active { background: #202c33; }
+.m-sw-cur { font-size: 13px; color: #cbd5e1; background: #111b21; border-radius: 12px; padding: 8px 10px; }
+.m-sw-list { display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
+.m-sw-row { display: grid; grid-template-columns: 46px 1fr auto; gap: 10px; align-items: center; text-align: left; background: #111b21; border: 1px solid #2a3942; border-radius: 14px; padding: 8px; color: #e9edef; }
+.m-sw-row img, .m-sw-nofoto { width: 46px; height: 46px; border-radius: 10px; object-fit: contain; background: #fff; display: grid; place-items: center; }
+.m-sw-nofoto { background: #202c33; font-size: 18px; }
+.m-sw-info { display: grid; gap: 2px; min-width: 0; }
+.m-sw-info b { font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.m-sw-info small { font-size: 11.5px; color: var(--m-dim); }
+.m-sw-price { font-weight: 800; font-size: 14px; text-align: right; white-space: nowrap; display: grid; }
+.m-sw-price small { font-size: 10.5px; font-weight: 700; opacity: .75; }
+.m-sw-price.psd { color: #34d399; } .m-sw-price.pscf { color: #fb7185; } .m-sw-price.b2b { color: #38bdf8; } .m-sw-price.pp, .m-sw-price.ppplus { color: #fde047; }

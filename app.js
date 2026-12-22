@@ -359,7 +359,7 @@ function renderQuote(){
       <div class="m-qc-top">${it.codigo?photoBtn(it.codigo):''}
         <div class="m-qc-info"><div class="kgm-qi-name">${esc(it.name)}</div>
           <div class="m-qc-meta"><span class="kgm-tag">${it.codigo?esc(it.codigo):'✏️ sem código'}</span><span class="m-tier ${it.manualPrice>0||!it.codigo?'':it.tier}">${tierTxt}</span></div></div>
-        <button type="button" class="kgm-mini-icon kgm-qi-del" data-del="${idx}" title="Remover">✕</button></div>
+        <div class="m-qc-side"><button type="button" class="kgm-mini-icon kgm-qi-del" data-del="${idx}" title="Remover">✕</button>${it.codigo||it.name?`<button type="button" class="m-qc-swap" data-swap="${idx}" title="Trocar por outro produto">🔄</button>`:''}</div></div>
       <div class="m-qc-bar">
         <div class="m-qc-cell"><span class="m-qc-lbl">Qtd.</span><div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">−</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div></div>
         <div class="m-qc-cell m-qc-pricecell"><span class="m-qc-lbl">Unitário${a&&u>0?` <s>${brl(u)}</s>`:''}</span><div class="m-qc-price"><button type="button" class="kgm-qi-pct-btn${a>0?' has-plus':a<0?' has-minus':''}${open?' is-open':''}" data-adj="${idx}" title="Desconto ou acréscimo (%) apenas neste produto">${pctLabel(a)}</button><input class="kgm-price-inline${(it.tier==='pscf'&&!(it.manualPrice>0))||a>0?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${fin>0?fin.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div></div>
@@ -658,6 +658,32 @@ function addManual(name,qty){ items.push({id:'m'+Date.now()+Math.random().toStri
 function openSettingsPane(){ $('m-btn-settings').click(); }
 function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
 function reopenQuote(list, client, fresh){ if(fresh) items=[]; list.forEach(addRaw); if(client){ quote.client=client; $('m-client').value=client; } renderQuote(); search(); openTab('quote'); }
+/* 🔄 Trocar o produto de um item do orçamento (mantém posição, qtd, tipo de preço e %) */
+function swapPrice(p,tier){ const r=p.cat?{}:priceRuleOf(p); const d=b2bOf(p.codigo);
+  const v = tier==='b2b'?(d?d.p:0) : tier==='ppplus'?(r.canPPPlus?r.ppPlus:0) : tier==='pp'?(r.canPP?p.pp:0) : (p[tier]||0);
+  if(v>0) return {tier,v}; if(p.psd>0) return {tier:'psd',v:p.psd}; if(p.pscf>0) return {tier:'pscf',v:p.pscf}; if(d) return {tier:'b2b',v:d.p}; return {tier,v:0}; }
+function openSwap(idx){ const it=items[idx]; if(!it) return; document.querySelector('.m-sheet')?.remove();
+  const m=document.createElement('div'); m.className='m-sheet m-sw-sheet'; let q=it.name||'';
+  const list=()=>{ const L=window.COP_lerPedido; const c=(L?L.findCandidates(q,14):[]).map(x=>byCod.get(x.codigo)).filter(p=>p&&p.codigo!==it.codigo).slice(0,12);
+    const a=adjOf(it);
+    return c.length ? c.map(p=>{ const sp=swapPrice(p,it.tier); const fin=a?D.calcAdjustedUnitPrice(sp.v,a,0):sp.v; const qm=qmNum(p);
+      return `<button type="button" class="m-sw-row" data-swto="${esc(p.codigo)}">${getFoto(p.codigo)?`<img src="${getFoto(p.codigo)}" alt="">`:'<span class="m-sw-nofoto">📷</span>'}
+        <span class="m-sw-info"><b>${esc(p.resumo)}</b><small>${p.cat?'🛒 Só no B2B':esc(p.codigo)}${qm>1?` · múltiplo de ${qm}`:''}${sp.tier!==it.tier&&it.tier?` · ⚠️ sem ${tierName(it.tier)}, vai ${tierName(sp.tier)}`:''}</small></span>
+        <span class="m-sw-price ${sp.tier}">${sp.v>0?brl(fin):'—'}<small>${tierName(sp.tier)}${a?` ${pctLabel(a)}`:''}</small></span></button>`; }).join('')
+      : `<div class="kgm-empty">Nada parecido. Digite o modelo ou o código.</div>`; };
+  m.innerHTML=`<div class="m-sheet-box"><div class="m-so-title">🔄 Trocar produto</div>
+    <div class="m-sw-cur">Agora: <b>${esc(it.name)}</b> · ${it.qty} un.${it.codigo?` · ${tierName(it.tier)}`:''}${adjOf(it)?` · ${pctLabel(adjOf(it))}`:''}</div>
+    <input id="m-sw-q" class="kgm-input" type="search" placeholder="Buscar outro produto (modelo, nome ou código)" value="${esc(q)}">
+    <div class="kgm-hint-xs">Parecidos com o item atual. A quantidade, o tipo de preço e o % continuam.</div>
+    <div class="m-sw-list">${list()}</div>
+    <button type="button" class="m-sheet-cancel" data-swx="1">Cancelar</button></div>`;
+  m.addEventListener('input',e=>{ if(e.target.id==='m-sw-q'){ q=e.target.value; m.querySelector('.m-sw-list').innerHTML=list(); } });
+  m.addEventListener('click',e=>{ if(e.target===m||e.target.closest('[data-swx]')){ m.remove(); return; }
+    const b=e.target.closest('[data-swto]'); if(!b) return; const p=byCod.get(b.dataset.swto); if(!p) return;
+    const before={...it}; const sp=swapPrice(p,it.tier); const qm=qmNum(p); const nq=qm>1?Math.max(qm,Math.ceil(it.qty/qm)*qm):it.qty;
+    Object.assign(it,{codigo:p.codigo,name:p.resumo,tier:sp.tier,manualPrice:0,qty:nq}); m.remove(); renderQuote(); search();
+    showToast(`🔄 Trocado: ${p.resumo}`+(nq!==before.qty?` · qtd ${before.qty} → ${nq} (múltiplo de ${qm})`:'')+(sp.tier!==before.tier&&before.codigo?` · preço ${tierName(sp.tier)}`:'')+(before.manualPrice>0?' · preço digitado saiu':'')); });
+  document.body.appendChild(m); setTimeout(()=>{ const i=m.querySelector('#m-sw-q'); if(i) i.select(); },50); }
 function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
 window.COP_api = { getProducts:()=>products, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
@@ -695,6 +721,7 @@ document.addEventListener('click',e=>{
   const as2=e.target.closest('[data-addsheet]'); if(as2){ openSendOne(as2.dataset.addsheet,'add'); return; }
   const so=e.target.closest('[data-sendone]'); if(so){ openSendOne(so.dataset.sendone); return; }
   const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
+  const sw=e.target.closest('[data-swap]'); if(sw){ openSwap(+sw.dataset.swap); return; }
   const ab=e.target.closest('[data-adj]'); if(ab){ const it=items[+ab.dataset.adj]; adjOpen=adjOpen===it.id?null:it.id; renderQuote(); return; }
   const ap=e.target.closest('[data-adjpill]'); if(ap){ const it=items[+ap.dataset.adjpill]; const v=Number(ap.dataset.pct)||0; it.adjPct=v; if(v) it.adjSign=v<0?-1:1; renderQuote(); return; }
   const as=e.target.closest('[data-adjsign]'); if(as){ const it=items[+as.dataset.adjsign]; it.adjSign=Number(as.dataset.sign)<0?-1:1; it.adjPct=D.clampItemAdjPct(it.adjSign*Math.abs(adjOf(it))); renderQuote(); return; }
