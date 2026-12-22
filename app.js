@@ -309,26 +309,13 @@ function search(){
       return `<div class="kgm-pe-strip m-cat-strip">
       <div class="kgm-pe-head"><strong>🛒 Só no B2B${a.dept?` · ${esc(a.dept)}`:''}</strong>${a.novo?'<span class="m-cat-new">🆕 novo</span>':''}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
       <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}${a.marca?`<div class="kgm-hint-xs">${esc(a.marca)} · não está na Tabela PE</div>`:''}</div></div>
-      <div class="m-pt-grid is-one"><button type="button" class="m-pt is-b2b" data-add="${esc(a.codigo)}" data-tier="b2b"><span class="m-pt-lbl">🛒 B2B</span><strong class="m-pt-val">${brl(d?d.p:0)}</strong><span class="m-pt-sub">${old?'⚠️ ':''}de ${esc(b2bWhen(d))}${old?` (há ${age} dias)`:''}</span><span class="m-pt-add">＋ ${lp?`Lançar ${lp.qty}`:'Orç.'}</span></button></div>
+      ${launchHTML(a)}
       <button type="button" class="m-send-one2" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço ao cliente</button>
       </div>`; }
     const rule=priceRuleOf(a);
     const rulePill = rule.canPPPlus ? '<span class="m-rule-pill m-rule-pp">⚡ Regra PP · PP+0,01</span>'
       : rule.canPP ? `<span class="m-rule-pill m-rule-free">✅ ${rule.ref==='PMP'?'PMP':'S/ Controle'} · pode PP</span>`
       : rule.hasRule ? `<span class="m-rule-pill m-rule-psd">🔒 Regra ${esc(rule.ref)}</span>` : '';
-    const addLbl = lp?`Lançar ${lp.qty}`:'Orç.';
-    const tile = (tier, cls, lbl, price, sub, on) => on
-      ? `<button type="button" class="m-pt ${cls}" data-add="${esc(a.codigo)}" data-tier="${tier}"><span class="m-pt-lbl">${lbl}</span><strong class="m-pt-val">${price}</strong>${sub?`<span class="m-pt-sub">${sub}</span>`:''}<span class="m-pt-add">＋ ${addLbl}</span></button>`
-      : `<div class="m-pt ${cls} is-off"><span class="m-pt-lbl">${lbl}</span><strong class="m-pt-val">${price}</strong>${sub?`<span class="m-pt-sub">${sub}</span>`:''}</div>`;
-    const ppOn = rule.canPPPlus || rule.canPP;
-    const d2 = b2bOf(a.codigo); const age2=b2bAgeDays(d2); const old2=age2>B2B_OLD_DAYS;
-    const tiles = [
-      tile(rule.canPPPlus?'ppplus':'pp', 'is-pp', rule.canPPPlus?'⚡ PP+0,01':(rule.hasRule&&!ppOn?'🔒 PP':'PP'), rule.canPPPlus?brl(rule.ppPlus):(a.pp>0?brl(a.pp):'—'), ppOn?'piso liberado':(rule.hasRule?'bloqueado pela regra':'sem regra'), ppOn),
-      tile('psd', 'is-psd', 'PSD', a.psd>0?brl(a.psd):'—', 'revenda', a.psd>0),
-      tile('pscf', 'is-pscf', 'PSCF', a.pscf>0?brl(a.pscf):'—', 'consumidor', a.pscf>0),
-      d2 ? tile('b2b', 'is-b2b', '🛒 B2B', brl(d2.p), `${old2?'⚠️ ':''}de ${esc(b2bWhen(d2))}${old2?` (há ${age2} dias)`:''}`, true)
-         : `<div class="m-pt is-b2b is-off"><span class="m-pt-lbl">🛒 B2B</span><strong class="m-pt-val">—</strong><span class="m-pt-sub">${b2b.size?'sem preço no arquivo':'sem dados'}</span></div>`
-    ].join('');
     const ruleHint = rule.canPPPlus ? `Piso liberado: PP+0,01 (${brl(rule.ppPlus)})`
       : rule.canPP ? `Liberado trabalhar com PP (${brl(a.pp)})`
       : rule.hasRule ? `Somente PSD ou PSCF pela regra`
@@ -336,11 +323,54 @@ function search(){
     return `<div class="kgm-pe-strip">
       <div class="kgm-pe-head"><strong>📊 Tabela Intelbras PE · ${esc(a.codigo)}</strong>${rulePill}${inQ?`<span class="kgm-pe-ref">🧾 ${inQ} no Orç.</span>`:''}</div>
       <div class="m-pe-row">${photoBtn(a.codigo)}<div class="m-pe-name">${esc(a.resumo)}<div class="kgm-hint-xs">${esc(ruleHint)}${a.qm?` · Qtd. múltipla: ${esc(String(a.qm).replace(/[.,]0+$/,''))}`:''}</div></div></div>
-      <div class="m-pt-grid">${tiles}</div>
+      ${launchHTML(a)}
       <button type="button" class="m-send-one2" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço ao cliente</button>
       </div>`; }).join('');
 }
 
+
+/* ---------- jeitos de lançar no orçamento (prévia com 3 opções: A janela, B escolhe e adiciona, C ➕ direto) ---------- */
+function launchMode(){ return ls.get('copc_launch','b'); }
+const selTier = new Map(); const selQty = new Map();
+function priceOpts(a){
+  const d=b2bOf(a.codigo); const age=b2bAgeDays(d); const old=age>B2B_OLD_DAYS;
+  const b2bOpt={ tier:'b2b', cls:'is-b2b', lbl:'🛒 B2B', val:d?d.p:0, sub:d?`${old?'⚠️ ':''}de ${b2bWhen(d)}`:(b2b.size?'sem preço no arquivo':'sem dados'), on:!!d };
+  if(a.cat) return [b2bOpt];
+  const r=priceRuleOf(a); const ppOn=r.canPPPlus||r.canPP;
+  return [
+    { tier:r.canPPPlus?'ppplus':'pp', cls:'is-pp', lbl:r.canPPPlus?'⚡ PP+0,01':(r.hasRule&&!ppOn?'🔒 PP':'PP'), val:r.canPPPlus?r.ppPlus:(a.pp||0), sub:ppOn?'piso liberado':(r.hasRule?'bloqueado pela regra':'sem regra'), on:ppOn&&(r.canPPPlus?r.ppPlus:a.pp)>0 },
+    { tier:'psd', cls:'is-psd', lbl:'PSD', val:a.psd||0, sub:'revenda', on:a.psd>0 },
+    { tier:'pscf', cls:'is-pscf', lbl:'PSCF', val:a.pscf||0, sub:'consumidor', on:a.pscf>0 },
+    b2bOpt ];
+}
+function defTier(a, opts){ const pref=a.cat?'b2b':quoteTier(); const o=opts.find(x=>x.tier===pref&&x.on)||opts.find(x=>x.tier==='psd'&&x.on)||opts.find(x=>x.on); return o?o.tier:''; }
+function priceRow(opts){ return `<div class="m-pr-row${opts.length===1?' is-one':''}">${opts.map(o=>`<div class="m-pr ${o.cls}${o.on?'':' is-off'}"><span>${o.lbl}</span><strong>${o.val>0?brl(o.val):'—'}</strong></div>`).join('')}</div>`; }
+function launchHTML(a){
+  const opts=priceOpts(a), cod=esc(a.codigo), m=launchMode(); const dt=defTier(a,opts);
+  if(m==='a') return priceRow(opts)+`<button type="button" class="m-la-open" data-lsheet="${cod}">${lp?`➕ Lançar ${lp.qty} no orçamento`:'➕ Adicionar ao orçamento'}</button>`;
+  if(m==='c'){ const o=opts.find(x=>x.tier===dt); return `<div class="m-lc-wrap">${priceRow(opts)}${o?`<button type="button" class="m-lc-fab" data-add="${cod}" data-tier="${dt}" title="Adicionar no ${esc(o.lbl)}">＋</button>`:''}</div>`+(o?`<div class="m-lc-hint">➕ entra no <b>${esc(o.lbl.replace(/^[^A-Z]+/,''))}</b> · troque o preço depois no Orçamento</div>`:''); }
+  const st=selTier.get(a.codigo); const sel=(opts.find(x=>x.tier===st&&x.on)||opts.find(x=>x.tier===dt)||{}); const q=lp?lp.qty:(selQty.get(a.codigo)||1);
+  return `<div class="m-pr-row is-pick${opts.length===1?' is-one':''}">${opts.map(o=>o.on?`<button type="button" class="m-pr ${o.cls}${o.tier===sel.tier?' is-sel':''}" data-lpick="${cod}" data-tier="${o.tier}"><span>${o.lbl}</span><strong>${brl(o.val)}</strong></button>`:`<div class="m-pr ${o.cls} is-off"><span>${o.lbl}</span><strong>${o.val>0?brl(o.val):'—'}</strong></div>`).join('')}</div>
+    ${sel.tier?`<div class="m-lb-bar">${lp?'':`<div class="kgm-qty-box m-lb-qty"><button type="button" class="kgm-qty-btn" data-lqty="${cod}" data-d="-1">−</button><span class="kgm-qty-val">${q}</span><button type="button" class="kgm-qty-btn" data-lqty="${cod}" data-d="1">+</button></div>`}<button type="button" class="m-lb-add ${sel.cls}" data-add="${cod}" data-tier="${sel.tier}" data-qty="${q}">${lp?`Lançar ${q}`:'Adicionar'} · ${brl(sel.val*q)}</button></div>`:''}`;
+}
+function openLaunchSheet(cod){ const a=byCod.get(cod); if(!a) return; const opts=priceOpts(a); let tier=defTier(a,opts), q=lp?lp.qty:1, adj=0;
+  const sh=document.createElement('div'); sh.className='m-sheet m-la-sheet';
+  const draw=()=>{ const o=opts.find(x=>x.tier===tier)||{val:0}; const unit=o.val>0?D.calcAdjustedUnitPrice(o.val,adj,0):0;
+    sh.innerHTML=`<div class="m-sheet-box"><div class="m-la-grab"></div>
+      <div class="m-sheet-head">${getFoto(cod)?`<img src="${getFoto(cod)}" alt="">`:''}<div><b>${esc(a.resumo)}</b><div class="kgm-hint-xs">${esc(cod)}</div></div></div>
+      <div class="m-la-lbl">Preço</div>
+      <div class="m-la-opts">${opts.map(x=>`<button type="button" class="m-la-opt ${x.cls}${x.tier===tier?' is-sel':''}" ${x.on?`data-lt="${x.tier}"`:'disabled'}><i></i><span>${x.lbl}<small>${esc(x.sub)}</small></span><strong>${x.val>0?brl(x.val):'—'}</strong></button>`).join('')}</div>
+      ${lp?'':`<div class="m-la-two"><div><div class="m-la-lbl">Quantidade</div><div class="kgm-qty-box m-lb-qty"><button type="button" class="kgm-qty-btn" data-lq="-1">−</button><span class="kgm-qty-val">${q}</span><button type="button" class="kgm-qty-btn" data-lq="1">+</button></div></div>
+      <div><div class="m-la-lbl">Desconto / acréscimo</div><div class="m-la-adj">${[-10,-5,0,5,10].map(v=>`<button type="button" class="kgm-qi-adj-pill${adj===v?' active':''}" data-pct="${v}" data-la="${v}">${v>0?'+'+v:v}%</button>`).join('')}</div></div></div>`}
+      <button type="button" class="m-lb-add ${(opts.find(x=>x.tier===tier)||{}).cls||''}" data-add="${esc(cod)}" data-tier="${tier}" data-qty="${q}" data-adjv="${adj}">${lp?`Lançar ${q}`:`Adicionar ${q} ×`} ${brl(unit)} = ${brl(unit*q)}</button>
+      <button type="button" class="m-la-cancel">Cancelar</button></div>`; };
+  draw(); document.body.appendChild(sh);
+  sh.addEventListener('click',e=>{ if(e.target===sh||e.target.closest('.m-la-cancel')){ sh.remove(); return; }
+    const t=e.target.closest('[data-lt]'); if(t){ tier=t.dataset.lt; draw(); return; }
+    const qq=e.target.closest('[data-lq]'); if(qq){ q=Math.max(1,q+Number(qq.dataset.lq)); draw(); return; }
+    const aj=e.target.closest('[data-la]'); if(aj){ adj=Number(aj.dataset.la); draw(); return; }
+    if(e.target.closest('[data-add]')) setTimeout(()=>sh.remove(),0); });
+}
 /* ---------- orçamento (mesmo cartão de item da aba 🧾 Orç.) ---------- */
 function save(){ ls.set('copc_items',items); ls.set('copc_quote',quote); }
 function unitOf(it){ if(it.manualPrice>0) return it.manualPrice; if(it.tier==='b2b'){ const d=b2bOf(it.codigo); return d?d.p:(it.lastPrice||0); } const p=byCod.get(it.codigo); if(!p) return it.lastPrice||0; if(it.tier==='ppplus') return ppPlusOf(p)||(it.lastPrice||0); return p[it.tier]||0; }
@@ -651,7 +681,13 @@ document.addEventListener('click',e=>{
       showToast(`✅ ${cur.qty}× ${p.resumo} (${tier==='ppplus'?'PP+0,01':tier.toUpperCase()})`+(nx?` · próximo: ${nx.pos} de ${nx.total}`:' · pedido concluído'));
       if(nx) startLp(nx); else { endLp(); openTab('quote'); }
       return; }
-    addItem(a.dataset.add,a.dataset.tier); return; }
+    { const cod=a.dataset.add, tier=a.dataset.tier, q=Math.max(1,Number(a.dataset.qty)||1), adj=Number(a.dataset.adjv)||0; addItem(cod,tier);
+      if(q>1||adj){ const it=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(it){ it.qty+=q-1; if(adj) it.adjPct=D.clampItemAdjPct(adj); renderQuote(); if(q>1) showToast(`✅ ${q}× ${(byCod.get(cod)||{}).resumo||cod}`); } }
+      selQty.delete(cod); }
+    return; }
+  const lpk=e.target.closest('[data-lpick]'); if(lpk){ selTier.set(lpk.dataset.lpick,lpk.dataset.tier); search(); return; }
+  const lq=e.target.closest('[data-lqty]'); if(lq){ const c=lq.dataset.lqty; selQty.set(c,Math.max(1,(selQty.get(c)||1)+Number(lq.dataset.d))); search(); return; }
+  const lsh=e.target.closest('[data-lsheet]'); if(lsh){ openLaunchSheet(lsh.dataset.lsheet); return; }
   const so=e.target.closest('[data-sendone]'); if(so){ openSendOne(so.dataset.sendone); return; }
   const f=e.target.closest('[data-photo]'); if(f){ photoCod=f.dataset.photo; $('m-file-photo').click(); return; }
   const ab=e.target.closest('[data-adj]'); if(ab){ const it=items[+ab.dataset.adj]; adjOpen=adjOpen===it.id?null:it.id; renderQuote(); return; }
