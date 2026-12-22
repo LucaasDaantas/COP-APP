@@ -12,7 +12,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let data = get(DATA), mark = get(MARK), tab = 'all';
 
-  const idOf = (cod) => { if (String(cod).startsWith('B2B-')) return String(cod).slice(4); const d = A().b2bOf(cod); return d && d.i ? String(d.i) : ''; };
+  const idOf = (cod) => A().b2bIdOf(cod);
   const watching = (id) => (mark[id] ? mark[id].on : !!data[id]);
   const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
   const day = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };

@@ -69,7 +69,7 @@
       let tier = 'psd', diff = Infinity;
       Object.entries(tp.prices).forEach(([t, v]) => { const dd = Math.abs(v - it.oldUnit); if (dd < diff) { diff = dd; tier = t; } });
       if (!(it.oldUnit > 0)) tier = tp.prices.psd ? 'psd' : Object.keys(tp.prices)[0];
-      return { ...it, known: true, tier, now: tp.prices[tier] || 0, pe: tp.name, use: 'now', on: true };
+      return { ...it, known: true, tier, now: tp.prices[tier] || 0, prices: tp.prices, pe: tp.name, use: 'now', on: true };
     });
   }
   function render() {
@@ -87,8 +87,8 @@
           <div class="m-rp-meta"><span class="kgm-tag">${esc(r.codigo)}</span> <b>${r.qty}×</b>${r.known ? '' : ' <span class="m-rp-warn">fora da Tabela PE · entra como manual</span>'}</div>
           <div class="m-rp-prices">
             <button type="button" class="m-rp-p${r.use === 'old' ? ' is-sel' : ''}" data-use="${i}" data-v="old"><small>Proposta</small>${r.oldUnit > 0 ? brl(r.oldUnit) : '—'}</button>
-            ${r.known ? `<button type="button" class="m-rp-p is-now${r.use === 'now' ? ' is-sel' : ''}" data-use="${i}" data-v="now"><small>Hoje · ${TIER_LBL[r.tier]}</small>${brl(r.now)}${Math.abs(up) > 0.004 ? `<em class="${up > 0 ? 'up' : 'down'}">${up > 0 ? '▲' : '▼'} ${brl(Math.abs(up))}</em>` : '<em class="eq">igual</em>'}</button>` : ''}
-          </div></div></div>`; }).join('')}</div>
+            ${r.known ? `<button type="button" class="m-rp-p is-now t-${r.tier}${r.use === 'now' ? ' is-sel' : ''}" data-use="${i}" data-v="now"><small>Hoje · ${TIER_LBL[r.tier]}</small>${brl(r.now)}${Math.abs(up) > 0.004 ? `<em class="${up > 0 ? 'up' : 'down'}">${up > 0 ? '▲' : '▼'} ${brl(Math.abs(up))}</em>` : '<em class="eq">igual</em>'}</button>` : ''}
+          </div>${r.known && Object.keys(r.prices).length > 1 ? `<div class="m-rp-tiers">${Object.keys(r.prices).map((t) => `<button type="button" class="t-${t}${r.tier === t ? ' on' : ''}" data-rpt="${i}" data-t="${t}">${TIER_LBL[t]}</button>`).join('')}</div>` : ''}</div></div>`; }).join('')}</div>
       <label class="m-rp-fresh"><input type="checkbox" id="m-rp-fresh" checked> Começar orçamento novo (apaga o que está no Orçamento)</label>
       <button type="button" class="kgm-btn-primary kgm-btn-lg m-rp-go" ${n ? '' : 'disabled'}>🧾 Montar orçamento · ${n} ${n === 1 ? 'item' : 'itens'} · ${brl(tot)}</button>`);
   }
@@ -113,6 +113,7 @@
       if (e.target.closest('.m-rp-back')) { sheet.remove(); sheet = null; window.COP_lerPedido && window.COP_lerPedido.open(); return; }
       if (e.target.closest('#m-rp-read')) { go(parseText($('m-rp-text').value)); return; }
       const u = e.target.closest('[data-use]'); if (u) { rows[+u.dataset.use].use = u.dataset.v; render(); return; }
+      const rt = e.target.closest('[data-rpt]'); if (rt) { const r = rows[+rt.dataset.rpt]; r.tier = rt.dataset.t; r.now = r.prices[r.tier]; r.use = 'now'; render(); return; }
       const al = e.target.closest('[data-all]'); if (al) { rows.forEach((r) => { if (r.known) r.use = al.dataset.all; }); render(); return; }
       if (e.target.closest('.m-rp-go')) {
         const list = rows.filter((r) => r.on).map((r) => r.known
