@@ -301,7 +301,7 @@ button.m-lp-pick:active { border-color: #00a884; background: rgba(0, 168, 132, .
 .m-vr-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .m-vr-seg button { flex: 1 1 auto; min-height: 44px; padding: 4px 8px; border-radius: 12px; border: 1px solid #2a3942; background: #202c33; color: #e9edef; font-size: 13.5px; font-weight: 700; }
 .m-vr-seg button.on { border-color: #00a884; background: rgba(0, 168, 132, .18); color: #6ee7b7; }
-.m-vr-seg.is-fmt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .m-vr-seg small { display: block; font-size: 11px; font-weight: 600; opacity: .7; }
+.m-vr-seg.is-fmt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .m-vr-seg small { display: block; font-size: 11px; font-weight: 600; opacity: .7; }
 .m-vr-warn { display: grid; gap: 8px; font-size: 13px; color: #fbbf24; }
 .m-vr-prev { min-width: 0; } .m-vr-imgs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
 .m-vr-imgs img { height: 300px; width: auto; border-radius: 10px; flex: none; background: #fff; }
@@ -318,3 +318,9 @@ button.m-lp-pick:active { border-color: #00a884; background: rgba(0, 168, 132, .
 .m-vr-er .is-add { border: 1px solid #00a884; color: #6ee7b7; }
 .m-vr-er.is-out .m-lp-oi, .m-vr-er.is-out img, .m-vr-er.is-out .m-lp-nof { opacity: .45; } .m-vr-er.is-out .m-lp-oi b { text-decoration: line-through; }
 .m-vr-er .m-lp-oi b { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.m-vr-bub { max-width: 330px; padding: 5px; border-radius: 12px; background: #005c4b; color: #e9edef; font-size: 14.5px; line-height: 1.4; } .m-vr-bub img { display: block; width: 100%; max-height: 300px; object-fit: contain; background: #fff; border-radius: 9px; } .m-vr-bub div { padding: 7px 8px 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.m-vr-bar2 { height: 5px; border-radius: 9px; background: #2a3942; overflow: hidden; } .m-vr-bar2 i { display: block; height: 100%; background: #00a884; }
+.m-vr-done { display: grid; justify-items: center; gap: 8px; padding: 50px 0; font-size: 44px; } .m-vr-done b { font-size: 20px; } .m-vr-done small { font-size: 14px; color: #8696a0; }
+.m-vr-cont { display: flex; gap: 8px; margin: 0 0 8px; } .m-vr-cont[hidden] { display: none; } .m-vr-cont button { min-height: 46px; border-radius: 13px; border: 1px solid #38bdf8; background: rgba(56, 189, 248, .12); color: #7dd3fc; font-weight: 800; font-size: 14.5px; } .m-vr-cont button:first-child { flex: 1; } .m-vr-cont button:last-child { width: 46px; }
+.m-vr-imgs.is-one img { width: 100%; height: auto; }
+.m-vr-seg.is-fmt button:last-child:nth-child(odd) { grid-column: 1 / -1; }

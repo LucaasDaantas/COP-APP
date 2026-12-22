@@ -1,6 +1,6 @@
 /* COP Cotação: ☑️ vários produtos da Busca de uma vez.
    Marca os produtos (ou a família inteira), escolhe preço e % uma vez só e manda tudo junto:
-   catálogo em imagens, uma imagem por produto ou só a lista em texto. Também lança todos no Orçamento. */
+   uma foto por produto com as informações, uma por vez com legenda, catálogo ou só texto. Também lança todos no Orçamento. */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -73,13 +73,14 @@
 
   /* ---------- janela: preço, % e formato ---------- */
   const PILLS = [-15, -10, -5, 0, 5, 10];
-  const FMT = [['cat', '🖼️ Catálogo', '6 por imagem'], ['um', '📷 Separadas', '1 por produto'], ['txt', '📝 Só texto', 'sem imagem']];
+  const FMT = [['um', '📷 Foto por foto', 'todas num envio só'], ['fila', '👆 Uma por vez', 'foto + texto na legenda'], ['uma', '🧩 1 imagem só', 'todos juntos'], ['cat', '🖼️ Catálogo', '6 por imagem'], ['txt', '📝 Só texto', 'sem imagem']];
   const PART = 30; // imagens por envio
   let st = null, gen = 0, files = [], thumbs = [], part = 0;
-  const TN = { psd: 'PSD', pscf: 'PSCF', ambos: 'PSD + PSCF', b2b: 'B2B' };
-  function val(p, t) { if (t === 'b2b') { const d = A().b2bOf(p.codigo); return d ? d.p : 0; } return t === 'ambos' ? (p.psd > 0 || p.pscf > 0 ? 1 : 0) : p[t] || 0; }
+  const TN = { ppplus: 'PP+0,01', psd: 'PSD', pscf: 'PSCF', ambos: 'PSD + PSCF', b2b: 'B2B' };
+  const ruleOf = (p) => (p.cat ? {} : A().priceRuleOf(p)); // mesma regra da Tabela PE usada no 📤 de um produto
+  function val(p, t) { if (t === 'ppplus') { const r = ruleOf(p); return r.canPPPlus ? r.ppPlus : 0; } if (t === 'b2b') { const d = A().b2bOf(p.codigo); return d ? d.p : 0; } return t === 'ambos' ? (p.psd > 0 || p.pscf > 0 ? 1 : 0) : p[t] || 0; }
   // tipo de preço de cada produto: quem não tem o escolhido segue a opção "faltam"
-  function tierOf(p) { if (val(p, st.tier) > 0) return st.tier; return st.miss === 'b2b' && val(p, 'b2b') > 0 ? 'b2b' : ''; }
+  function tierOf(p) { if (val(p, st.tier) > 0) return st.tier; return (st.miss === 'b2b' || st.miss === 'psd') && val(p, st.miss) > 0 ? st.miss : ''; }
   function list() { return [...picked].map((c) => A().byCod(c)).filter((p) => p && (st.miss !== 'out' || val(p, st.tier) > 0)); }
   const fin = (v) => (st.adj ? D.calcAdjustedUnitPrice(v, st.adj, 0) : v);
   const pctTxt = (a) => `${a > 0 ? '+' : ''}${String(a).replace('.', ',')}%`;
@@ -100,7 +101,7 @@
   }
   const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   function card(g, p, img, x, y, w, h, big) {
-    const pad = big ? 48 : 24; const fs = big ? 46 : 27; const ph = h - (big ? 430 : 262);
+    const pad = big ? 48 : 24; const fs = big ? 46 : 27; const ph = img || !big ? h - (big ? 430 : 262) : 24;
     g.fillStyle = '#fff'; g.strokeStyle = '#d5dde2'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 24); g.fill(); g.stroke();
     if (img) { const s = Math.min((w - pad * 2) / img.width, (ph - pad) / img.height); const iw = img.width * s, ih = img.height * s; g.drawImage(img, x + (w - iw) / 2, y + pad / 2 + (ph - ih) / 2, iw, ih); }
     g.textAlign = 'left'; let ty = y + ph + pad / 2 + fs;
@@ -125,9 +126,41 @@
     const L = wrap(g, p.resumo, w - pw - 80, 2); let ty = y + h / 2 + (p.cat ? 10 : -6) - (L.length - 1) * 16; L.forEach((l) => { g.fillText(l, x + 24, ty); ty += 32; });
     if (!p.cat) { g.fillStyle = '#66757f'; g.font = `500 22px ${FONT}`; g.fillText('Cód. ' + p.codigo, x + 24, ty); }
   }
+  /* 🧩 todos numa imagem só: escolhe o nº de colunas que deixa a imagem mais quadrada (o WhatsApp reduz o lado maior) */
+  const WA_SIDE = 1600; // lado maior aproximado de uma foto comum depois de enviada no WhatsApp
+  const READ_MIN = 11;  // menor altura de letra (px) ainda legível dando zoom
+  let small = false;    // letra ficaria pequena demais
+  function planOne(nf, ns, title) {
+    const head = title ? 108 : 24; let best = null;
+    for (let c = 2; c <= 14; c++) {
+      const w = 48 + c * 506 + (c - 1) * 20; const rc = Math.max(1, Math.floor(w / 760));
+      const h = head + Math.ceil(nf / c) * 580 + Math.ceil(ns / rc) * 132 + 10; const side = Math.max(w, h);
+      if (!best || side < best.side) best = { c, w, rc, h, side, head };
+    }
+    return best;
+  }
+  async function makeOne(all, my) {
+    const title = st.title.trim(); const fs = all.filter((p) => A().foto(p.codigo)); const ss = all.filter((p) => !A().foto(p.codigo));
+    const L = planOne(fs.length, ss.length, title); small = 22 * Math.min(1, WA_SIDE / L.side) < READ_MIN;
+    const k = Math.min(1, Math.sqrt(16e6 / (L.w * L.h)), 4096 / L.side); // limite de tamanho de imagem do iPhone
+    const cv = document.createElement('canvas'); cv.width = Math.round(L.w * k); cv.height = Math.round(L.h * k); const g = cv.getContext('2d'); g.scale(k, k);
+    g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, L.w, L.h);
+    if (title) { g.fillStyle = '#111b21'; g.font = `800 46px ${FONT}`; g.fillText(wrap(g, title, L.w - 56, 1)[0], 28, 72); }
+    for (let i = 0; i < fs.length; i++) {
+      const im = await loadImg(A().foto(fs[i].codigo)); if (my !== gen) return null;
+      const r = Math.floor(i / L.c); const inRow = Math.min(L.c, fs.length - r * L.c); const x0 = (L.w - (inRow * 526 - 20)) / 2;
+      card(g, fs[i], im, x0 + (i % L.c) * 526, L.head + r * 580, 506, 560, false);
+    }
+    const y0 = L.head + Math.ceil(fs.length / L.c) * 580; const rw = (L.w - 48 - (L.rc - 1) * 14) / L.rc;
+    ss.forEach((p, i) => row(g, p, 24 + (i % L.rc) * (rw + 14), y0 + Math.floor(i / L.rc) * 132, rw, 118));
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9)); cv.width = cv.height = 0;
+    if (my !== gen) return null; if (!blob) throw new Error('imagem');
+    return [new File([blob], 'produtos.jpg', { type: 'image/jpeg' })];
+  }
   async function makePages(all, my) {
-    const foto = (p) => A().foto(p.codigo); const l = all.filter(foto); const semFoto = st.fmt === 'um' ? [] : all.filter((p) => !foto(p));
-    const out = []; const title = st.title.trim(); const one = st.fmt === 'um'; const pages = [];
+    small = false; if (st.fmt === 'uma') return makeOne(all, my);
+    const foto = (p) => A().foto(p.codigo); const one = st.fmt === 'um'; const l = one ? all : all.filter(foto); const semFoto = one ? [] : all.filter((p) => !foto(p));
+    const out = []; const title = st.title.trim(); const pages = [];
     for (let i = 0; i < l.length; i += one ? 1 : 6) pages.push({ g: l.slice(i, i + (one ? 1 : 6)) });
     // última página de fotos com espaço sobrando: já recebe linhas dos que não têm foto
     let k0 = 0; const last = pages[pages.length - 1];
@@ -137,7 +170,7 @@
       const pg = pages[n]; const gs = pg.g || []; const rs = pg.r || []; const imgs = await Promise.all(gs.map((p) => loadImg(foto(p))));
       if (my !== gen) return null;
       const cv = document.createElement('canvas'); const g = cv.getContext('2d'); cv.width = 1080;
-      if (one) { cv.height = 1180; g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, 1080, cv.height); card(g, gs[0], imgs[0], 24, 24, 1032, 1132, true); }
+      if (one) { const h = imgs[0] ? 1132 : 480; cv.height = h + 48; g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, 1080, cv.height); card(g, gs[0], imgs[0], 24, 24, 1032, h, true); }
       else {
         const rows = Math.ceil(gs.length / 2); const ch = 560; const rh = 118; const head = title || pages.length > 1 ? 108 : 24;
         cv.height = head + rows * (ch + 20) + rs.length * (rh + 14) + 10; g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, 1080, cv.height);
@@ -160,7 +193,7 @@
     const nf = {}; l0.forEach((p) => { if (p.familia && !p.cat) nf[p.familia] = (nf[p.familia] || 0) + 1; });
     const f = Object.keys(nf).sort((a, b) => nf[b] - nf[a])[0]; const same = f && nf[f] >= l0.length * 0.8;
     const old = st; // fechou e abriu de novo: mantém preço, % e formato já escolhidos
-    st = { tier: l0.some((p) => p.psd > 0) ? 'psd' : l0.some((p) => p.pscf > 0) ? 'pscf' : 'b2b', adj: 0, sign: -1, dePor: true, fmt: 'cat', miss: 'ask', title: same ? f : '', lista: true, fam: same ? f : '' };
+    st = { tier: l0.some((p) => p.psd > 0) ? 'psd' : l0.some((p) => p.pscf > 0) ? 'pscf' : 'b2b', adj: 0, sign: -1, dePor: true, fmt: 'um', miss: 'ask', title: same ? f : '', lista: false, fam: same ? f : '' };
     if (old) { const tt = old.title !== old.fam ? old.title : st.title; const tr = l0.some((p) => val(p, old.tier) > 0) ? old.tier : st.tier; st = { ...old, tier: tr, title: tt, fam: st.fam }; }
     const m = document.createElement('div'); m.id = 'm-vr'; m.className = 'm-sg m-vr';
     m.innerHTML = `<div class="m-sg-head"><div class="m-sg-top"><b id="m-vr-h"></b><button type="button" class="m-lp-x" data-vx="1">✕ Fechar</button></div></div><div class="m-sg-body" id="m-vr-b"></div><div class="m-vr-foot" id="m-vr-f"></div>`;
@@ -201,40 +234,84 @@
     const no = allP.filter((p) => !(val(p, st.tier) > 0)); const noB2b = no.filter((p) => val(p, 'b2b') > 0).length;
     document.querySelector('#m-vr [data-vx]').textContent = '✕ Fechar';
     $('m-vr-h').textContent = `${l.length} produto${l.length === 1 ? '' : 's'}`;
-    const tiers = ['psd', 'pscf', 'ambos', 'b2b'].map((t) => [t, allP.filter((p) => val(p, t) > 0).length]).filter((x) => x[1]);
+    const tiers = ['ppplus', 'psd', 'pscf', 'ambos', 'b2b'].map((t) => [t, allP.filter((p) => val(p, t) > 0).length]).filter((x) => x[1]);
     $('m-vr-b').innerHTML = `
       <button type="button" class="m-vr-edit" data-vedit="1"><span>📋 <b>${allP.length} ${allP.length === 1 ? 'item' : 'itens'} neste envio</b></span><em>➕ Adicionar ou tirar ▸</em></button>
-      <div class="m-vr-sec"><span>Preço para todos</span><div class="m-vr-seg">${tiers.map(([t]) => `<button type="button" data-vt="${t}" class="${st.tier === t ? 'on' : ''}">${TN[t]}</button>`).join('')}</div>
-      ${no.length ? `<div class="m-vr-warn">⚠️ ${no.length} sem preço ${TN[st.tier]}. O que fazer com ${no.length === 1 ? 'ele' : 'eles'}?<div class="m-vr-seg"><button type="button" data-vm="ask" class="${st.miss === 'ask' ? 'on' : ''}">"Sob consulta"</button>${noB2b && st.tier !== 'b2b' ? `<button type="button" data-vm="b2b" class="${st.miss === 'b2b' ? 'on' : ''}">Usar B2B (${noB2b})</button>` : ''}<button type="button" data-vm="out" class="${st.miss === 'out' ? 'on' : ''}">Não mandar</button></div></div>` : ''}</div>
+      <div class="m-vr-sec"><span>Preço para todos</span><div class="m-vr-seg">${tiers.map(([t, n]) => `<button type="button" data-vt="${t}" class="${st.tier === t ? 'on' : ''}">${TN[t]}${t === 'ppplus' ? `<small>${n} de ${allP.length}</small>` : ''}</button>`).join('')}</div>${allP.some((p) => ruleOf(p).hasRule) ? '' : '<div class="kgm-hint-xs">O PP+0,01 aparece depois de importar de novo a Tabela PE (.xlsx), que traz a regra de cada produto.</div>'}
+      ${no.length ? `<div class="m-vr-warn">${st.tier === 'ppplus' ? `${allP.length - no.length} com PP+0,01. ⚠️ ${no.length} não ${no.length === 1 ? 'tem' : 'têm'} essa opção e ${no.length === 1 ? 'vai' : 'vão'} assim:` : `⚠️ ${no.length} sem preço ${TN[st.tier]}. O que fazer com ${no.length === 1 ? 'ele' : 'eles'}?`}<div class="m-vr-seg">${st.tier === 'ppplus' && no.some((p) => p.psd > 0) ? `<button type="button" data-vm="psd" class="${st.miss === 'psd' ? 'on' : ''}">Usar PSD (${no.filter((p) => p.psd > 0).length})</button>` : ''}<button type="button" data-vm="ask" class="${st.miss === 'ask' ? 'on' : ''}">"Sob consulta"</button>${noB2b && st.tier !== 'b2b' ? `<button type="button" data-vm="b2b" class="${st.miss === 'b2b' ? 'on' : ''}">Usar B2B (${noB2b})</button>` : ''}<button type="button" data-vm="out" class="${st.miss === 'out' ? 'on' : ''}">Não mandar</button></div></div>` : ''}</div>
       <div class="m-so-adj"><div class="m-so-adj-top"><span>Desconto / acréscimo em todos</span><b style="color:${st.adj < 0 ? '#34d399' : st.adj > 0 ? '#38bdf8' : '#94a3b8'}">${st.adj ? pctTxt(st.adj) : 'Sem ajuste'}</b></div>
         <div class="m-so-pills">${PILLS.map((v) => `<button type="button" class="kgm-qi-adj-pill${st.adj === v ? ' active' : ''}" data-pct="${v}" data-vpct="${v}">${v > 0 ? '+' + v : v}%</button>`).join('')}</div>
         <div class="m-so-custom"><div class="kgm-qi-adj-mode"><button type="button" class="kgm-qi-adj-sign${st.sign < 0 ? ' active-minus' : ''}" data-vsign="-1">- Desc.</button><button type="button" class="kgm-qi-adj-sign${st.sign > 0 ? ' active-plus' : ''}" data-vsign="1">+ Acrésc.</button></div><input class="kgm-qi-adj-inp" id="m-vr-pct" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="${Math.abs(st.adj)}" aria-label="Percentual"><span class="kgm-hint-xs">%</span></div>
-        ${st.adj < 0 ? `<label class="m-so-depor"><input type="checkbox" id="m-vr-depor" ${st.dePor ? 'checked' : ''}> Mostrar o preço antigo riscado</label>` : ''}</div>
+        ${st.adj < 0 ? `<label class="m-so-depor"><input type="checkbox" id="m-vr-depor" ${st.dePor ? 'checked' : ''}> Mostrar o preço antigo riscado</label>` : ''}${st.adj < 0 && st.tier === 'ppplus' ? '<div class="m-vr-warn">⚠️ Com desconto, o preço fica abaixo do piso PP+0,01 da regra.</div>' : ''}</div>
       <div class="m-vr-sec"><span>Como mandar</span><div class="m-vr-seg is-fmt">${FMT.map(([k, a, b]) => `<button type="button" data-vf="${k}" class="${st.fmt === k ? 'on' : ''}">${a}<small>${b}</small></button>`).join('')}</div>
-        ${st.fmt !== 'txt' ? `<label class="m-so-depor"><input type="checkbox" id="m-vr-lista" ${st.lista ? 'checked' : ''}> Mandar junto a lista em texto (nome, código e preço)</label>` : ''}
-        ${st.fmt !== 'txt' && nSem() ? `<div class="kgm-hint-xs">📷 ${nSem()} sem foto: ${st.fmt === 'um' ? 'vão só na lista em texto' : 'entram como tabela, com nome, código e preço'}.</div>` : ''}</div>
+        ${st.fmt === 'fila' ? '<div class="kgm-hint-xs">Você escolhe o cliente no WhatsApp a cada produto, e o app já deixa o próximo pronto. O texto também fica copiado.</div>' : ''}${st.fmt === 'um' ? '<div class="kgm-hint-xs">Nome, código e preço vão escritos em cada foto.</div>' : ''}
+        ${st.fmt === 'um' || st.fmt === 'cat' || st.fmt === 'uma' ? `<label class="m-so-depor"><input type="checkbox" id="m-vr-lista" ${st.lista ? 'checked' : ''}> Mandar junto a lista em texto (nome, código e preço)</label>` : ''}
+        ${st.fmt !== 'txt' && nSem() ? `<div class="kgm-hint-xs">📷 ${nSem()} sem foto: ${st.fmt === 'um' ? 'vão numa imagem só com nome, código e preço' : st.fmt === 'fila' ? 'vão só com o texto' : 'entram como tabela, com nome, código e preço'}.</div>` : ''}</div>
       <label class="m-vr-sec"><span>Título (opcional)</span><input class="kgm-input" id="m-vr-title" type="text" autocomplete="off" value="${esc(st.title)}" placeholder="Ex.: Fechaduras digitais"></label>
       <div class="m-vr-sec"><span>O que o cliente vai receber</span><div id="m-vr-prev" class="m-vr-prev"></div></div>`;
   }
   const nSem = () => list().filter((p) => !A().foto(p.codigo)).length;
-  // separadas: quem não tem foto só vai pela lista em texto
-  function msg() { return st.fmt === 'txt' || st.lista || !files.length || (st.fmt === 'um' && nSem()) ? textAll(list()) : st.title.trim(); }
+  function msg() { return st.fmt === 'txt' || st.lista || !files.length ? textAll(list()) : st.title.trim(); }
   function foot(state) {
+    if (st.fmt === 'fila') { const k = list().length; $('m-vr-f').innerHTML = `<button type="button" class="m-vr-orc" data-vorc="1" ${k && st.tier !== 'ambos' ? '' : 'disabled'}>➕ Orçamento</button><button type="button" class="m-dock-send" data-vfila="1" ${k ? '' : 'disabled'}>▶ Começar (${k})</button>`; return; }
     const n = files.length; const parts = Math.ceil(n / PART); const lbl = state === 'wait' ? '⏳ Montando…' : state === 'err' ? '❌ Não deu para montar' : !n ? '📤 Enviar lista' : parts > 1 ? `📤 Enviar parte ${part + 1} de ${parts}` : `📤 Enviar ${n} image${n === 1 ? 'm' : 'ns'}`;
     $('m-vr-f').innerHTML = `<button type="button" class="m-vr-orc" data-vorc="1" ${list().length && st.tier !== 'ambos' ? '' : 'disabled'}>➕ Orçamento</button><button type="button" class="m-dock-send" data-vgo="1" ${state || !list().length ? 'disabled' : ''}>${lbl}</button>`;
   }
   // as imagens ficam prontas antes do toque em Enviar (o iPhone só abre o compartilhamento logo após o toque)
   async function build() {
     const my = ++gen; const l = list(); files = []; part = 0; freeThumbs(); const pv = $('m-vr-prev');
+    if (st.fmt === 'fila') { foot(); pv.innerHTML = l.length ? bubble(l[0]) + (l.length > 1 ? `<div class="kgm-hint-xs">E assim com os outros ${l.length - 1}, um de cada vez.</div>` : '') : ''; return; }
     if (st.fmt !== 'txt' && l.length) {
       foot('wait'); pv.innerHTML = '<div class="kgm-hint-xs">⏳ Montando as imagens…</div>';
       try { const r = await makePages(l, my); if (!r || my !== gen) return; files = r; } catch (e) { if (my === gen) { foot('err'); pv.innerHTML = '<div class="kgm-hint-xs">Não consegui montar as imagens. Tente com menos produtos ou use 📝 Só texto.</div>'; } return; }
     }
     if (my !== gen || !$('m-vr')) return;
     thumbs = files.map((f) => URL.createObjectURL(f)); const t = msg();
-    pv.innerHTML = (thumbs.length ? `<div class="m-vr-imgs">${thumbs.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : '') + (t ? `<pre class="m-share-text">${esc(t.length > 700 ? t.slice(0, 700) + '…' : t)}</pre>` : '');
+    pv.innerHTML = (small ? `<div class="m-vr-warn">⚠️ Com ${l.length} produtos numa imagem só, as letras ficam pequenas no WhatsApp. Melhor tirar alguns ou dividir em imagens.<div class="m-vr-seg"><button type="button" data-vf="cat">🖼️ Dividir (6 por imagem)</button></div></div>` : '') + (thumbs.length ? `<div class="m-vr-imgs${st.fmt === 'uma' ? ' is-one' : ''}">${thumbs.map((u) => `<img src="${u}" alt="">`).join('')}</div>` : '') + (t ? `<pre class="m-share-text">${esc(t.length > 700 ? t.slice(0, 700) + '…' : t)}</pre>` : '');
     foot();
   }
+  /* ---------- 👆 uma por vez: foto + texto na legenda; ao voltar do WhatsApp o próximo já está pronto ---------- */
+  const QK = 'copc_vr_fila'; // guardada: o iPhone pode fechar o app enquanto o WhatsApp está aberto
+  let fila = null; // { items: [{ c: código, t: texto, s: enviado }], i, ok, at }
+  const wa = (t) => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
+  const capOf = (p) => { const k = tierOf(p); return k ? A().oneText(p, k, st.adj, st.dePor && st.adj < 0) : `*${p.resumo}*${p.cat ? '' : `\nCód.: ${p.codigo}`}\n💰 Sob consulta`; };
+  const bubble = (p, t) => { const f = A().foto(p.codigo); return `<div class="m-vr-bub">${f ? `<img src="${f}" alt="">` : ''}<div>${wa(t || capOf(p))}</div></div>`; };
+  function saveFila() { try { if (fila) localStorage.setItem(QK, JSON.stringify(fila)); else localStorage.removeItem(QK); } catch (_) {} filaBar(); }
+  function loadFila() { try { const f = JSON.parse(localStorage.getItem(QK)); if (f && Array.isArray(f.items) && f.i < f.items.length && Date.now() - f.at < 12 * 3600000) fila = f; else localStorage.removeItem(QK); } catch (_) {} filaBar(); }
+  function filaBar() {
+    let b = $('m-vr-cont'); if (!b) { b = document.createElement('div'); b.id = 'm-vr-cont'; b.className = 'm-vr-cont'; $('m-results').before(b); }
+    b.hidden = !fila; if (fila) b.innerHTML = `<button type="button" data-qgo="1">▶ Continuar envio: ${fila.i + 1} de ${fila.items.length}</button><button type="button" data-qend="1" aria-label="Encerrar envio">✕</button>`;
+  }
+  function openFila() {
+    gen++; $('m-vr')?.remove(); const m = document.createElement('div'); m.id = 'm-vr'; m.className = 'm-sg m-vr';
+    m.innerHTML = '<div class="m-sg-head"><div class="m-sg-top"><b id="m-vr-h"></b><button type="button" class="m-lp-x" data-qx="1">✕ Fechar</button></div><div class="m-vr-bar2"><i id="m-vr-pg"></i></div></div><div class="m-sg-body" id="m-vr-b"></div><div class="m-vr-foot" id="m-vr-f"></div>';
+    document.body.appendChild(m); m.addEventListener('click', filaClick); drawFila();
+  }
+  function drawFila() {
+    const n = fila.items.length; const it = fila.items[fila.i];
+    $('m-vr-pg').style.width = `${Math.round(fila.i / n * 100)}%`; $('m-vr-b').scrollTop = 0;
+    if (!it) { $('m-vr-h').textContent = 'Envio concluído'; $('m-vr-b').innerHTML = `<div class="m-vr-done">✅<b>${fila.ok} de ${n} enviados</b>${fila.ok < n ? `<small>${n - fila.ok} pulados</small>` : ''}</div>`; $('m-vr-f').innerHTML = '<button type="button" class="m-dock-send" data-qdone="1">✔ Concluir</button>'; return; }
+    const p = A().byCod(it.c); const nx = fila.items[fila.i + 1]; const np = nx && A().byCod(nx.c);
+    $('m-vr-h').textContent = `Produto ${fila.i + 1} de ${n}`;
+    $('m-vr-b').innerHTML = `${p ? bubble(p, it.t) : `<div class="m-vr-bub"><div>${wa(it.t)}</div></div>`}${np ? `<div class="kgm-hint-xs">Próximo: ${esc(np.resumo)}</div>` : '<div class="kgm-hint-xs">É o último.</div>'}`;
+    $('m-vr-f').innerHTML = `<button type="button" class="m-vr-orc" data-qback="1" ${fila.i ? '' : 'disabled'} aria-label="Anterior">‹</button><button type="button" class="m-vr-orc" data-qskip="1">Pular</button><button type="button" class="m-dock-send" data-qsend="1">📤 Enviar este</button>`;
+  }
+  async function filaClick(e) {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.qx) { $('m-vr').remove(); filaBar(); return; }
+    if (d.qdone) { fila = null; saveFila(); $('m-vr').remove(); return; }
+    if (d.qback) { fila.i--; if (fila.items[fila.i].s) { fila.items[fila.i].s = 0; fila.ok--; } saveFila(); drawFila(); return; }
+    if (d.qskip) { fila.i++; saveFila(); drawFila(); return; }
+    if (d.qsend) {
+      const it = fila.items[fila.i]; const f = A().foto(it.c); b.disabled = true;
+      const ok = await A().share({ files: f ? [A().toFile(f, `${it.c}.jpg`)] : [], text: it.t, preview: f ? [f] : [] });
+      if (ok === 'panel') { $('m-vr')?.remove(); return; }
+      if (ok === 'sent') { it.s = 1; fila.ok++; fila.i++; saveFila(); }
+      if ($('m-vr')) drawFila();
+    }
+  }
+  function startFila() { fila = { items: list().map((p) => ({ c: p.codigo, t: capOf(p) })), i: 0, ok: 0, at: Date.now() }; saveFila(); close(); leave(); openFila(); }
+
   async function onClick(e) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.vx) { if (ed && picked.size) endEdit(); else { close(); redraw(); } return; }
@@ -248,11 +325,12 @@
       if (ok === 'sent') { close(); leave(); } else if (ok === 'panel') { const el = $('m-vr'); if (el) el.remove(); gen++; }
       return;
     }
+    if (d.vfila) { startFila(); return; }
     if (d.vorc) {
       let n = 0, skip = 0; list().forEach((p) => { const k = tierOf(p); if (!k) { skip++; return; } if (A().addFromSheet(p.codigo, k, A().qmNum(p), st.adj, true)) n++; else skip++; });
       close(); leave(); A().refresh(); A().openTab('quote'); A().toast(`✅ ${n} produto${n === 1 ? '' : 's'} no orçamento${skip ? ` · ${skip} sem preço ficaram de fora` : ''}. Ajuste as quantidades.`, !n); return;
     }
-    if (d.vt) { st.tier = d.vt; if (d.vt === 'b2b' && st.miss === 'b2b') st.miss = 'ask'; } else if (d.vm) st.miss = d.vm; else if (d.vf) st.fmt = d.vf;
+    if (d.vt) { st.tier = d.vt; if (d.vt === 'ppplus') st.miss = 'psd'; else if (st.miss === 'psd') st.miss = 'ask'; if (d.vt === 'b2b' && st.miss === 'b2b') st.miss = 'ask'; } else if (d.vm) st.miss = d.vm; else if (d.vf) st.fmt = d.vf;
     else if (d.vpct !== undefined) { st.adj = Number(d.vpct); if (st.adj) st.sign = st.adj < 0 ? -1 : 1; } else if (d.vsign) { st.sign = Number(d.vsign); st.adj = D.clampItemAdjPct(st.sign * Math.abs(st.adj)); } else return;
     draw(); build();
   }
@@ -279,5 +357,7 @@
     const b = e.target.closest('#m-vr-dock button'); if (!b) return;
     if (b.dataset.vclear) { st = null; picked = new Set(); redraw(); } else if (b.dataset.vsend) open(); else if (b.dataset.vlist) { open(); if (st && $('m-vr')) openEdit(); }
   });
+  document.addEventListener('click', (e) => { const b = e.target.closest('#m-vr-cont button'); if (!b) return; if (b.dataset.qgo) openFila(); else { fila = null; saveFila(); } });
+  loadFila();
   window.COP_varios = { render, isOn: () => on, newQuery: () => { fam = ''; } };
 })();
