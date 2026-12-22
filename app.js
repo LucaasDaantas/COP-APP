@@ -477,6 +477,7 @@ async function cloudPull(force, full){
   if(!cloud||!cloud.dev||cloudBusy) return;
   if(!force && !cloudErr && Date.now()-(Date.parse(cloud.checkedAt||'')||0) < 10*60000) return;
   cloudBusy=true; let step='preços';
+  linksSync();
   try{
     if(force) renderCloud('☁️ Conferindo…');
     if(full){ cloud.at=null; cloud.fotosAt=null; cloud.fotosAfter=''; ls.set('copc_cloud',cloud); }
@@ -505,6 +506,25 @@ async function cloudPull(force, full){
     setCloudErr(msg); showToast('❌ '+msg,true); renderQuote(); search(); }
   finally{ cloudBusy=false; renderCloud(); }
 }
+// 💡 respostas das sugestões: manda as deste celular e recebe as do computador (vale a mais recente de cada código)
+let linksOut = ls.get('copc_links_out', null), linksTimer = 0, linksBusy = false; // ainda não foram para a nuvem
+if(!linksOut){ linksOut={...myLinks}; ls.set('copc_links_out',linksOut); } // respostas dadas antes de existir a nuvem
+async function linksSync(){
+  if(!cloud||!cloud.dev||linksBusy) return;
+  linksBusy=true;
+  try{
+    const sent={...linksOut};
+    const r=await cloudRpc('cop_links_sync',{p_key:cloud.dev,p_items:Object.entries(sent).map(([c,v])=>({c,i:v.id||'',m:v.mode,a:v.at}))},20000);
+    if(!r||!r.ok) return;
+    Object.keys(sent).forEach(c=>{ if(linksOut[c]&&linksOut[c].at===sent[c].at) delete linksOut[c]; }); ls.set('copc_links_out',linksOut);
+    let n=0;
+    for(const x of r.items||[]){ const c=String(x.c); if(linksOut[c]) continue; const cur=myLinks[c]; // resposta nova daqui, ainda não enviada: fica
+      if(x.m==='undo'){ if(cur){ delete myLinks[c]; n++; } }
+      else if(!cur||cur.mode!==x.m||String(cur.id||'')!==String(x.i||'')){ myLinks[c]={id:String(x.i||''),mode:x.m,at:x.a}; n++; } }
+    if(n){ ls.set('copc_links',myLinks); renderSugInfo(); if(!$('m-sg')){ rebuildProducts(); renderQuote(); search(); } }
+  }catch(e){} // sem internet: ficam guardadas e vão na próxima vez
+  finally{ linksBusy=false; }
+}
 async function cloudConnect(){
   const code=String($('m-cloud-code').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(code.length!==8){ showToast('Digite as 8 letras/números do código que aparece no computador',true); return; }
@@ -512,7 +532,7 @@ async function cloudConnect(){
   try{
     const r=await cloudRpc('cop_pair_claim',{p_code:code});
     if(!r||!r.ok||!r.token){ showToast('❌ Código errado ou vencido. Gere outro no computador (📱 Conectar celular).',true); return; }
-    cloud={dev:r.token,pairedAt:new Date().toISOString()}; ls.set('copc_cloud',cloud); $('m-cloud-code').value='';
+    cloud={dev:r.token,pairedAt:new Date().toISOString()}; ls.set('copc_cloud',cloud); linksOut={...myLinks,...linksOut}; ls.set('copc_links_out',linksOut); $('m-cloud-code').value='';
     renderCloud('☁️ Conectado! Puxando preços e fotos…'); showToast('✅ Celular conectado ao computador');
     await cloudPull(true);
   }catch(e){ showToast('❌ Sem conexão com a nuvem. Confira a internet.',true); }
@@ -565,7 +585,7 @@ function openSug(){ if(!peList.length){ showToast('Importe a Tabela PE primeiro.
   m.innerHTML=`<div class="m-sg-head"><div class="m-sg-top"><b>💡 Sugestões de foto</b><button type="button" class="kgm-link" data-sgx="1">✕ Fechar</button></div>
     <div class="m-sg-tabs"><button type="button" data-sgt="conf">Confirmar <i></i></button><button type="button" data-sgt="auto">🤖 Automáticas <i></i></button><button type="button" data-sgt="done">✔ Feitas <i></i></button></div>
     <input class="kgm-input" id="m-sg-q" type="search" placeholder="Procurar por nome ou código"></div><div class="m-sg-body"><div class="kgm-hint-xs m-sg-hint"></div><div class="m-sg-list"></div></div>`;
-  const put=(cod,v)=>{ if(v) myLinks[cod]=v; else delete myLinks[cod]; ls.set('copc_links',myLinks); if(v) autoLink.delete(cod); };
+  const put=(cod,v)=>{ if(v) myLinks[cod]=v; else delete myLinks[cod]; ls.set('copc_links',myLinks); if(v) autoLink.delete(cod); linksOut[cod]=v||{mode:'undo',at:new Date().toISOString()}; ls.set('copc_links_out',linksOut); clearTimeout(linksTimer); linksTimer=setTimeout(linksSync,4000); };
   m.addEventListener('input',e=>{ if(e.target.id==='m-sg-q'){ sg.q=e.target.value; sg.max=15; sgRender(); } });
   m.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const d=b.dataset; const at=new Date().toISOString();
     if(d.sgx){ m.remove(); rebuildProducts(); search(); renderQuote(); renderCloud(); renderSugInfo(); return; }

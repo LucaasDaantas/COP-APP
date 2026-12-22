@@ -12,7 +12,7 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 - **Topo do app**: ícone C + "COP-Vendas v1.0" + selo BETA (a etiqueta 📱 Cotação saiu do topo para caber em qualquer iPhone).
 - **Abertura**: ícone C, selo BETA e "COP-Vendas — Copiloto de Vendas" no rodapé; dura uns 3 s (um toque pula).
 - **Ícone** (opção C, 22/12): anel verde e azul com o ⚡ e "COP" (`icons/icon.svg` é a fonte; os PNG 180/192/512 saem dele). A tela de abertura usa o mesmo ícone. No iPhone o ícone da Tela de Início só troca ao adicionar o app de novo.
-- **💡 Sugestões de foto** (⚙️ Ajustes): mostra os itens da Tabela PE que parecem com um produto do B2B; ✅ É este (foto + preço), 📷 Só a foto ou ❌ Nenhum destes. A aba 🤖 Automáticas confere o que o app ligou sozinho. As respostas ficam neste celular.
+- **💡 Sugestões de foto** (⚙️ Ajustes): mostra os itens da Tabela PE que parecem com um produto do B2B; ✅ É este (foto + preço), 📷 Só a foto ou ❌ Nenhum destes. A aba 🤖 Automáticas confere o que o app ligou sozinho. As respostas valem também no computador (Dashboard → 📱 Celular → 💡 Sugestões de foto): vão e voltam pela nuvem.
 - **☁️ Download da nuvem mais firme**: fotos em pacotes pequenos (aguenta 4G lento), preços guardados antes das fotos, pede tudo de novo se o celular estiver sem catálogo, erro aparece na tela (barra 📷 e ⚙️ Ajustes) e botão ⬇️ Baixar tudo de novo.
 - **➕ Adicionar ao orçamento**: um botão por produto abre a mesma janela do 📤, com quantidade (− +, respeita a Qtd. múltipla) e %; tocar no preço lança o item.
 - **% no 📤 Enviar foto + preço**: −15% a +10% ou valor digitado; o preço enviado já sai com o %. Opção de mostrar "de R$ X por R$ Y" ao cliente (fica lembrada).
