@@ -11,11 +11,11 @@
 <meta name="apple-mobile-web-app-title" content="COP Cotação">
 <meta name="theme-color" content="#111b21">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=33">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=34">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=33">
-<link rel="stylesheet" href="mobile.css?v=33">
-<link rel="stylesheet" href="app-theme.css?v=33">
+<link rel="stylesheet" href="styles/whatsapp.css?v=34">
+<link rel="stylesheet" href="mobile.css?v=34">
+<link rel="stylesheet" href="app-theme.css?v=34">
 </head>
 <body>
 <div id="m-splash" class="m-splash" aria-label="Abrindo COP-Vendas">
@@ -208,6 +208,11 @@
         </div>
       </div>
       <div class="kgm-card">
+        <strong>📊 Cotação enviada vira follow-up</strong>
+        <label class="m-kb-tg"><input type="checkbox" id="m-kb-on"><span>Mandar para o Kanban do computador</span></label>
+        <div class="kgm-hint-xs">Vão empresa, solicitante, produtos, valores e pagamento. Sai daqui trancado e só o seu computador consegue abrir. Quando ele busca, a cópia da nuvem é apagada.</div>
+      </div>
+      <div class="kgm-card">
         <strong>💡 Sugestões de foto</strong>
         <div id="m-sg-info" class="kgm-hint-xs"></div>
         <button id="m-sg-open" class="kgm-btn-primary">💡 Confirmar fotos do B2B</button>
@@ -274,12 +279,13 @@
     <div id="m-lp-foot" class="m-lp-foot" hidden><button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add">➕ Adicionar ao Orç.</button></div>
   </div>
 </div>
-<script src="shared/defaults.js?v=33"></script>
-<script src="app.js?v=33"></script>
-<script src="ler-pedido.js?v=33"></script>
-<script src="reabrir.js?v=33"></script>
-<script src="varios.js?v=33"></script>
-<script src="estoque.js?v=33"></script>
+<script src="shared/defaults.js?v=34"></script>
+<script src="app.js?v=34"></script>
+<script src="ler-pedido.js?v=34"></script>
+<script src="reabrir.js?v=34"></script>
+<script src="varios.js?v=34"></script>
+<script src="estoque.js?v=34"></script>
+<script src="kanban.js?v=34"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
