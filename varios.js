@@ -345,7 +345,7 @@
     }
     if (d.vfila) { startFila(); return; }
     if (d.vorc) {
-      let n = 0, skip = 0; list().forEach((p) => { const k = tierOf(p); if (!k) { skip++; return; } if (A().addFromSheet(p.codigo, k, A().qmNum(p), st.adj, true)) n++; else skip++; });
+      let n = 0, skip = 0; list().forEach((p) => { const k = tierOf(p); if (!k) { skip++; return; } if (A().addFromSheet(p.codigo, k, 1, st.adj, true)) n++; else skip++; });
       close(); leave(); A().refresh(); A().openTab('quote'); A().toast(`✅ ${n} produto${n === 1 ? '' : 's'} no orçamento${skip ? ` · ${skip} sem preço ficaram de fora` : ''}. Ajuste as quantidades.`, !n); return;
     }
     if (d.vt) { st.tier = d.vt; if (d.vt === 'ppplus') st.miss = 'psd'; else if (st.miss === 'psd') st.miss = 'ask'; if (d.vt === 'b2b' && st.miss === 'b2b') st.miss = 'ask'; } else if (d.vm) st.miss = d.vm; else if (d.vf) st.fmt = d.vf;
