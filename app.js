@@ -129,8 +129,6 @@ function b2bLinkOf(cod){
   const aid=autoLink.get(cod); if(aid){ const c=cat.get(aid); if(c&&c.p>0) return {p:c.p,at:c.at,i:aid}; }
   return null;
 }
-// id do produto do B2B que é o mesmo item (para o estoque); "só a foto" e "nenhum destes" não contam
-function b2bIdOf(cod){ if(String(cod).startsWith('B2B-')) return String(cod).slice(4); if(myLinks[cod]&&myLinks[cod].mode!=='link') return ''; const d=b2bLinkOf(cod); return d&&d.i?String(d.i):''; }
 function b2bAgeDays(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(t) ? Math.floor((Date.now()-t)/86400000) : 99; }
 function b2bWhen(d){ const t=Date.parse(d&&d.at||''); return Number.isFinite(t) ? new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : ''; }
 function b2bStockOk(d){ return /em\s*estoque/i.test(d&&d.e||''); }
@@ -516,7 +514,6 @@ async function applyCloudData(data, at){
   const man=new Set(data.manuais||[]); const fr=new Map();
   b2b.forEach((d,code)=>{ if(d.i && !man.has(code) && !(manualPhotos.has(code)&&fotos.get(code))) fr.set(code,d.i); });
   fotoRef=fr; const ok3=await idbPut('kv','fotoRef',Object.fromEntries(fotoRef));
-  if(data.estoque&&window.COP_estoque) window.COP_estoque.setData(data.estoque);
   rebuildProducts();
   if(!(ok1&&ok2&&ok3)) throw new Error('o iPhone não deixou gravar os preços (pouco espaço livre?)');
 }
@@ -526,8 +523,7 @@ var cloudErr=ls.get('copc_cloud_err',null);
 // force = tocou em Atualizar; sem force, confere no máximo a cada 10 minutos; full = baixa tudo de novo
 async function cloudPull(force, full){
   if(!cloud||!cloud.dev||cloudBusy) return;
-  const every=window.COP_estoque&&window.COP_estoque.waiting()?2.5:10; // ⭐ esperando o estoque: confere mais vezes
-  if(!force && !cloudErr && Date.now()-(Date.parse(cloud.checkedAt||'')||0) < every*60000) return;
+  if(!force && !cloudErr && Date.now()-(Date.parse(cloud.checkedAt||'')||0) < 10*60000) return;
   cloudBusy=true; let step='preços';
   linksSync(); if(window.COP_estoque) window.COP_estoque.sync();
   try{
@@ -596,8 +592,6 @@ $('m-cloud-pull').onclick=()=>cloudPull(true);
 $('m-cloud-full').onclick=()=>cloudPull(true,true);
 $('m-cloud-off-btn').onclick=()=>{ if(!confirm('Desconectar este celular do computador? Os preços e fotos que já estão aqui continuam.')) return; cloud=null; ls.set('copc_cloud',null); renderCloud(); };
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') cloudPull(false); });
-// app aberto com ⭐ esperando: busca o número sozinho
-setInterval(()=>{ if(document.visibilityState==='visible'&&navigator.onLine!==false&&!cloudErr&&window.COP_estoque&&window.COP_estoque.waiting()) cloudPull(false); },3*60000);
 window.COP_cloudPull = cloudPull;
 
 /* ---------- 💡 sugestões de foto: você confirma qual produto do B2B é o item da Tabela PE ---------- */
@@ -894,7 +888,7 @@ function openSettingsPane(){ $('m-btn-settings').click(); }
 function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
 function reopenQuote(list, client, fresh){ if(fresh){ items=[]; delete quote.sentId; quote.company=''; quote.requester=''; } list.forEach(addRaw); if(client&&(client.company||client.requester)){ quote.company=client.company||''; quote.requester=client.requester||''; } fillQuoteFields(); renderQuote(); search(); openTab('quote'); }
 function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
-window.COP_api = { b2bOf, b2bIdOf, priceRuleOf, oneText, share, toFile:dataUrlToFile, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, tierName, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane, cloudKey:()=>(cloud&&cloud.dev)||'', cloudRpc };
+window.COP_api = { b2bOf, priceRuleOf, oneText, share, toFile:dataUrlToFile, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, tierName, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane, cloudKey:()=>(cloud&&cloud.dev)||'', cloudRpc };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
 $('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
 $('kgm-b2b-query').addEventListener('input',()=>{ if(window.COP_varios) window.COP_varios.newQuery(); search(); });
