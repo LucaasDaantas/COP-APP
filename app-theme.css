@@ -363,3 +363,4 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-sent-row .m-sent-del.sure { width: auto; padding: 0 12px; background: #b3303f; color: #fff; font-size: 14px; font-weight: 700; }
 .m-sent-q { display: grid; gap: 4px; color: var(--m-text); font-size: 18px; text-align: center; padding: 4px 0 6px; }
 .m-sent-q span { color: var(--m-dim); font-size: 14px; overflow-wrap: anywhere; }
+#m-who .kgm-mini-field { display: grid; gap: 6px; } #m-who .kgm-input { box-sizing: border-box; width: 100%; min-height: 50px; font-size: 16px; }
