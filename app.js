@@ -705,6 +705,7 @@ function keepSent(s,wait){ const old=sent.find(x=>x.id===s.quote.sentId), upd=!!
 function dropSent(s){ const x=sent.find(y=>y.id===s.quote.sentId); if(!x||!x.wait) return; sent=sent.filter(y=>y!==x); if(x.prev) sent.push(x.prev); sent.sort((a,b)=>a.at<b.at?1:-1); saveSent(); }
 function quoteSent(s){ ls.set('copc_share_wait',null); $('m-sent-ask')?.remove();
   const cleared=sameQuote(s), { upd, ok }=keepSent(s,false); if(!ok) return;   // não guardou: não apaga o orçamento
+  if(window.COP_kanban) window.COP_kanban.queue(copyOf(sent[0]));   // 📊 vai trancada para o Kanban do computador (se ligado em ⚙️)
   if(cleared) loadQuote([],{});       // se já mexeu em outra coisa, não apaga
   $('m-share-box').classList.add('kgm-hidden');
   const n=quoteName(s.quote); sentBar(`✅ Cotação${n?` de <b>${esc(n)}</b>`:''} ${upd?'enviada. A guardada foi atualizada.':'enviada e guardada.'}${cleared?' O Orçamento já está em branco.':''} <button type="button" class="kgm-link" data-reopen="${sent[0].id}">↩️ Reabrir</button>`);
@@ -726,12 +727,12 @@ function checkShareWait(){ const s=ls.get('copc_share_wait',null); if(s&&s.items
 function openSentList(){ $('m-sent-list')?.remove(); const m=document.createElement('div'); m.id='m-sent-list'; m.className='m-sheet m-rp-sheet';
   m.innerHTML=`<div class="m-sheet-box"><div class="m-rp-title"><b>🕘 Cotações enviadas</b><button type="button" class="m-rp-x" aria-label="Fechar">✕</button></div>
     <div class="kgm-hint-xs">As últimas ${SENT_MAX}, guardadas só neste celular.</div>
-    ${sent.map(s=>`<div class="m-sent-row"><div><b>${esc(quoteName(s.quote)||'Sem nome')}</b><small>${new Date(s.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${s.items.length} ${s.items.length===1?'produto':'produtos'} · ${esc(s.total)}</small>${s.wait?'<small class="m-sent-wait">⏳ Envio não confirmado</small>':''}</div><button type="button" class="kgm-btn-secondary" data-reopen="${s.id}">↩️ Reabrir</button><button type="button" class="m-sent-del" data-sentdel="${s.id}" aria-label="Excluir cotação guardada">🗑️</button></div>`).join('')}</div>`;
+    ${sent.map(s=>`<div class="m-sent-row"><div><b>${esc(quoteName(s.quote)||'Sem nome')}</b><small>${new Date(s.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${s.items.length} ${s.items.length===1?'produto':'produtos'} · ${esc(s.total)}</small>${s.wait?'<small class="m-sent-wait">⏳ Envio não confirmado</small>':''}<span data-kbst="${s.id}">${window.COP_kanban?window.COP_kanban.label(s.id):''}</span></div><button type="button" class="kgm-btn-secondary" data-reopen="${s.id}">↩️ Reabrir</button><button type="button" class="m-sent-del" data-sentdel="${s.id}" aria-label="Excluir cotação guardada">🗑️</button></div>`).join('')}</div>`;
   m.addEventListener('click',e=>{ if(e.target===m||e.target.closest('.m-rp-x')) m.remove(); });
   document.body.appendChild(m); }
 // 1º toque pergunta, 2º apaga só a cópia guardada (o Orçamento aberto não muda)
 function deleteSent(btn){ if(!btn.dataset.sure){ btn.dataset.sure='1'; btn.classList.add('sure'); btn.textContent='Excluir?'; setTimeout(()=>{ delete btn.dataset.sure; btn.classList.remove('sure'); btn.textContent='🗑️'; },4000); return; }
-  const id=btn.dataset.sentdel; sent=sent.filter(x=>x.id!==id); ls.set('copc_sent',sent); renderSentBtn();
+  const id=btn.dataset.sentdel; sent=sent.filter(x=>x.id!==id); ls.set('copc_sent',sent); renderSentBtn(); if(window.COP_kanban) window.COP_kanban.forget(id);
   if($('m-sent-bar').querySelector(`[data-reopen="${id}"]`)) sentBar('');
   btn.closest('.m-sent-row').remove(); if(!sent.length) $('m-sent-list')?.remove(); }
 function reopenSent(btn){ const s=sent.find(x=>x.id===btn.dataset.reopen); if(!s) return;

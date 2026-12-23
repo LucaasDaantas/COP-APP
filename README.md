@@ -26,7 +26,8 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 - **➕ Adicionar ao orçamento**: um botão por produto abre a mesma janela do 📤, com quantidade (começa em 1 e aceita qualquer número; a Qtd. múltipla da Tabela não é usada) e %; tocar no preço lança o item.
 - **% no 📤 Enviar foto + preço**: −15% a +10% ou valor digitado; o preço enviado já sai com o %. Opção de mostrar "de R$ X por R$ Y" ao cliente (fica lembrada).
 - **🔍 Ler pedido ou proposta** (Orçamento, uma entrada só): se o texto ou a imagem tiver "Cód." e preço, o app trata como proposta já enviada e compara com o preço de hoje; senão, lê como pedido do cliente e busca os produtos. Para proposta: cole o texto da imagem da proposta (Texto ao Vivo do iPhone) ou escolha a imagem (com a chave da IA). O app lê código, quantidade e preço, mostra o preço da proposta e o de hoje para conferir e monta o orçamento de novo. O iPhone não deixa app da Tela de Início aparecer no menu Compartilhar.
-- Este repositório só tem o código da página. Preços, fotos e clientes nunca saem do celular.
+- **📊 Cotação enviada vira follow-up** (⚙️ Ajustes, vem desligado; `kanban.js`): a cotação confirmada como enviada vai para o Kanban da extensão. Sobem empresa, solicitante, produtos, valores e pagamento; nunca foto, telefone ou CPF/CNPJ. Sai do celular trancada e só o computador ligado a ele consegue abrir. O conteúdo é apagado da nuvem quando o computador busca, ou em 7 dias; nesse caso aparece um botão para mandar de novo. Em 🕘 Cotações enviadas cada uma mostra a situação, e excluir ali antes da busca também apaga da nuvem.
+- Este repositório só tem o código da página. Tabela, fotos e dados de clientes ficam no celular; a única saída é a opção acima, quando ligada.
 
 ## Instalar no iPhone
 1. Abra o endereço do GitHub Pages no **Safari**.
