@@ -31,7 +31,7 @@
     const id = idOf(cod); if (!id) return '';
     const e = data[id]; const on = watching(id);
     if (!on) return `<button type="button" class="m-est-add" data-est="${esc(id)}">☆ Acompanhar o estoque</button>`;
-    if (!e) return `<div class="m-est is-wait"><span><b>⭐ Na lista do estoque</b><br>Recife e Olinda aparecem aqui depois que o computador ler o B2B: uma vez por dia, com o Chrome aberto.</span><button type="button" class="m-est-st" data-est="${esc(id)}" aria-label="Parar de acompanhar">✕</button></div>`;
+    if (!e) return `<div class="m-est is-wait"><span><b>⭐ Na lista do estoque</b><br>Recife e Olinda aparecem aqui em uns 20 minutos, se o computador estiver ligado com o Chrome aberto.</span><button type="button" class="m-est-st" data-est="${esc(id)}" aria-label="Parar de acompanhar">✕</button></div>`;
     const w = when(e.at);
     return `<div class="m-est${w.old ? ' is-old' : ''}"><div>${pills(e)}<small>📦 Estoque ${w.old ? '⚠️ ' : ''}de ${w.txt}</small></div></div>`;
   }
@@ -52,6 +52,9 @@
     } catch (_) {} finally { busy = false; }
   }
 
+  // marcado nas últimas 12 horas e ainda sem as duas filiais
+  const waiting = () => Object.keys(mark).some((id) => mark[id].on && Date.now() - Date.parse(mark[id].at) < 12 * 3600000 && !(data[id] && isNum(data[id].r) && isNum(data[id].o)));
+
   /* 📦 lista em Ajustes */
   function rows() {
     const ids = [...new Set([...Object.keys(data), ...Object.keys(mark)])].filter(watching);
@@ -67,7 +70,7 @@
     const last = all.map((x) => x.e && x.e.at).filter(Boolean).sort().pop();
     $('m-est-tabs').innerHTML = [['all', 'Todos'], ['one', 'Só em uma filial'], ['out', 'Sem estoque']].map(([k, n]) => `<button type="button" data-et="${k}" class="${tab === k ? 'on' : ''}">${n} <i>${sets[k].length}</i></button>`).join('');
     $('m-est-b').innerHTML = `<div class="kgm-hint-xs">${last ? `Última leitura: ${when(last).txt}. ` : ''}Entram os produtos que mais aparecem nos seus orçamentos e os que você marcar com ⭐ na Busca.</div><div class="m-est-l">${l.map((x) => { const f = A().foto(x.p.codigo); const w = x.e ? when(x.e.at) : null;
-      return `<div class="m-est-r">${f ? `<img src="${f}" alt="" loading="lazy">` : '<span class="m-lp-nof">sem foto</span>'}<div class="m-est-i"><b>${esc(x.p.resumo)}</b><small>${x.star ? '⭐ marcado por você' : `🧾 em ${x.e.q || 1} orçamento${x.e.q > 1 ? 's' : ''}`}${x.p.cat ? '' : ` · Cód. ${esc(x.p.codigo)}`}</small>${x.e ? pills(x.e) + (w.old ? `<small class="m-est-w">⚠️ de ${w.txt}</small>` : '') : '<small class="m-est-w">⏳ Esperando o computador ler (uma vez por dia)</small>'}</div><button type="button" class="m-est-del" data-est="${esc(x.id)}" aria-label="Tirar da lista">✕</button></div>`; }).join('') || '<div class="kgm-empty">Nenhum produto aqui.</div>'}</div>`;
+      return `<div class="m-est-r">${f ? `<img src="${f}" alt="" loading="lazy">` : '<span class="m-lp-nof">sem foto</span>'}<div class="m-est-i"><b>${esc(x.p.resumo)}</b><small>${x.star ? '⭐ marcado por você' : `🧾 em ${x.e.q || 1} orçamento${x.e.q > 1 ? 's' : ''}`}${x.p.cat ? '' : ` · Cód. ${esc(x.p.codigo)}`}</small>${x.e ? pills(x.e) + (w.old ? `<small class="m-est-w">⚠️ de ${w.txt}</small>` : '') : '<small class="m-est-w">⏳ Esperando o computador ler o B2B</small>'}</div><button type="button" class="m-est-del" data-est="${esc(x.id)}" aria-label="Tirar da lista">✕</button></div>`; }).join('') || '<div class="kgm-empty">Nenhum produto aqui.</div>'}</div>`;
   }
   function open() {
     $('m-est')?.remove(); tab = 'all';
@@ -86,5 +89,5 @@
     const on = toggle(b.dataset.est); A().toast(on ? '⭐ Na lista do estoque' : 'Saiu da lista do estoque'); const y = window.scrollY; A().search(); window.scrollTo(0, y);
   });
   $('m-est-open')?.addEventListener('click', open);
-  window.COP_estoque = { line, open, sync, setData: (d) => { data = d || {}; put(DATA, data); } };
+  window.COP_estoque = { line, open, sync, waiting, setData: (d) => { data = d || {}; put(DATA, data); } };
 })();

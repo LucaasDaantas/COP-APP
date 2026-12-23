@@ -526,7 +526,8 @@ var cloudErr=ls.get('copc_cloud_err',null);
 // force = tocou em Atualizar; sem force, confere no máximo a cada 10 minutos; full = baixa tudo de novo
 async function cloudPull(force, full){
   if(!cloud||!cloud.dev||cloudBusy) return;
-  if(!force && !cloudErr && Date.now()-(Date.parse(cloud.checkedAt||'')||0) < 10*60000) return;
+  const every=window.COP_estoque&&window.COP_estoque.waiting()?2.5:10; // ⭐ esperando o estoque: confere mais vezes
+  if(!force && !cloudErr && Date.now()-(Date.parse(cloud.checkedAt||'')||0) < every*60000) return;
   cloudBusy=true; let step='preços';
   linksSync(); if(window.COP_estoque) window.COP_estoque.sync();
   try{
@@ -595,6 +596,8 @@ $('m-cloud-pull').onclick=()=>cloudPull(true);
 $('m-cloud-full').onclick=()=>cloudPull(true,true);
 $('m-cloud-off-btn').onclick=()=>{ if(!confirm('Desconectar este celular do computador? Os preços e fotos que já estão aqui continuam.')) return; cloud=null; ls.set('copc_cloud',null); renderCloud(); };
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') cloudPull(false); });
+// app aberto com ⭐ esperando: busca o número sozinho
+setInterval(()=>{ if(document.visibilityState==='visible'&&navigator.onLine!==false&&!cloudErr&&window.COP_estoque&&window.COP_estoque.waiting()) cloudPull(false); },3*60000);
 window.COP_cloudPull = cloudPull;
 
 /* ---------- 💡 sugestões de foto: você confirma qual produto do B2B é o item da Tabela PE ---------- */
