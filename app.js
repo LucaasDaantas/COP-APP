@@ -683,31 +683,41 @@ function sentBar(html,warn){ const b=$('m-sent-bar'); b.hidden=!html; b.classLis
 function renderSentBtn(){ const b=$('m-sent-open'); b.hidden=!sent.length; b.innerHTML=`🕘 Cotações enviadas <small>(${sent.length})</small>`; }
 // reaberta e enviada de novo: atualiza a mesma guardada. Se o cliente mudou, guarda como nova (não apaga a do outro cliente)
 function sameClient(a,b){ a=toQuote(a); b=toQuote(b); const eq=k=>{ const x=norm(clean(a[k])), y=norm(clean(b[k])); return x&&y ? x===y : null; }; const c=eq('company'); return c!==null ? c : eq('requester')!==false; }
-function quoteSent(s){ ls.set('copc_share_wait',null); $('m-sent-ask')?.remove();
-  const old=sent.find(x=>x.id===s.quote.sentId), upd=!!old&&sameClient(old.quote,s.quote), id=upd?old.id:'s'+Date.now(), cleared=sameQuote(s);
+// grava no celular; sem espaço, tira as mais antigas e, se nem assim couber, avisa em vez de perder calado
+function saveSent(){ let ok=false; while(!ok){ try{ localStorage.setItem('copc_sent',JSON.stringify(sent)); ok=true; }catch(e){ if(sent.length<2) break; sent=sent.slice(0,-1); } }
+  renderSentBtn(); if(!ok) showToast('⚠️ O celular está sem espaço: não consegui guardar esta cotação.',true); return ok; }
+// guarda (ou atualiza) a cotação. wait = ainda sem confirmação; prev = como estava antes, para poder voltar
+function keepSent(s,wait){ const old=sent.find(x=>x.id===s.quote.sentId), upd=!!old&&sameClient(old.quote,s.quote), id=upd?old.id:'s'+Date.now();
   s.quote.sentId=id;                        // enviar esta mesma de novo atualiza, não duplica
-  sent=[{ ...copyOf(s), id, at:new Date().toISOString() }, ...sent.filter(x=>x.id!==id)].slice(0,SENT_MAX); ls.set('copc_sent',sent); renderSentBtn();
+  if(sameQuote(s)){ quote.sentId=id; save(); }
+  const e={ ...copyOf(s), id, at:new Date().toISOString() }, prev=upd?(old.wait?old.prev:old):null; if(wait){ e.wait=1; if(prev) e.prev=prev; }
+  sent=[e, ...sent.filter(x=>x.id!==id)].slice(0,SENT_MAX); return { upd:!!prev, ok:saveSent() }; }
+// "ainda não enviei": tira a que estava sem confirmação (ou volta a guardada de antes). O Orçamento continua como está
+function dropSent(s){ const x=sent.find(y=>y.id===s.quote.sentId); if(!x||!x.wait) return; sent=sent.filter(y=>y!==x); if(x.prev) sent.push(x.prev); sent.sort((a,b)=>a.at<b.at?1:-1); saveSent(); }
+function quoteSent(s){ ls.set('copc_share_wait',null); $('m-sent-ask')?.remove();
+  const cleared=sameQuote(s), { upd, ok }=keepSent(s,false); if(!ok) return;   // não guardou: não apaga o orçamento
   if(cleared) loadQuote([],{});       // se já mexeu em outra coisa, não apaga
   $('m-share-box').classList.add('kgm-hidden');
-  const n=quoteName(s.quote); sentBar(`✅ Cotação${n?` de <b>${esc(n)}</b>`:''} ${upd?'enviada. A guardada foi atualizada.':'enviada e guardada.'} O Orçamento já está em branco. <button type="button" class="kgm-link" data-reopen="${sent[0].id}">↩️ Reabrir</button>`);
+  const n=quoteName(s.quote); sentBar(`✅ Cotação${n?` de <b>${esc(n)}</b>`:''} ${upd?'enviada. A guardada foi atualizada.':'enviada e guardada.'}${cleared?' O Orçamento já está em branco.':''} <button type="button" class="kgm-link" data-reopen="${sent[0].id}">↩️ Reabrir</button>`);
   openTab('quote'); window.scrollTo(0,0); }
 // quando o app não tem como saber se foi enviado, pergunta (e não apaga nada sozinho)
-function askSent(s,title){ $('m-sent-ask')?.remove(); const n=quoteName(s.quote);
+function askSent(s,title){ $('m-sent-ask')?.remove(); if(!sent.some(x=>x.wait&&x.id===s.quote.sentId)) keepSent(s,true); ls.set('copc_share_wait',s); const n=quoteName(s.quote);
   const m=document.createElement('div'); m.id='m-sent-ask'; m.className='m-sheet';
   m.innerHTML=`<div class="m-sheet-box"><div class="m-sent-q"><b>${title||'Você enviou esta cotação?'}</b><span>${n?`🏷️ ${esc(n)} · `:''}${s.items.length} ${s.items.length===1?'produto':'produtos'} · ${esc(s.total)}</span></div>
     <button type="button" class="kgm-btn-primary kgm-btn-lg" data-asky="1">✅ Já enviei, começar em branco</button><button type="button" class="m-sheet-cancel" data-askn="1">Ainda não enviei, manter aqui</button></div>`;
-  m.addEventListener('click',e=>{ if(e.target.closest('[data-asky]')) quoteSent(s); else if(e.target.closest('[data-askn]')){ ls.set('copc_share_wait',null); m.remove(); } });
+  m.addEventListener('click',e=>{ if(e.target.closest('[data-asky]')) quoteSent(s); else if(e.target.closest('[data-askn]')){ ls.set('copc_share_wait',null); dropSent(s); m.remove(); } });
   document.body.appendChild(m); }
-async function sendQuote(args){ const s=snapshot(); ls.set('copc_share_wait',s); const r=await share(args);
-  if(r==='sent'){ quoteSent(s); return; }
-  ls.set('copc_share_wait',null); $('m-sent-ask')?.remove();
-  if(r==='cancel') showToast('Envio cancelado. O orçamento continua aqui.'); else lastShare.snap=s; }
+// guarda ANTES de abrir o compartilhamento: se o iPhone fechar o app ou não confirmar o envio, a cotação não se perde
+async function sendQuote(args){ const s=snapshot(); keepSent(s,true); ls.set('copc_share_wait',s); const r=await share(args);
+  if(r==='sent'){ const x=sent.find(y=>y.id===s.quote.sentId); if(!x||x.wait) quoteSent(s); return; }
+  if(r==='cancel'){ if(ls.get('copc_share_wait',null)&&!$('m-sent-ask')) askSent(s); return; }   // o iPhone também responde "cancelado" quando não sabe: pergunta
+  ls.set('copc_share_wait',null); $('m-sent-ask')?.remove(); dropSent(s); lastShare.snap=s; }
 // o iPhone pode fechar o app enquanto o WhatsApp está aberto: ao voltar, pergunta
 function checkShareWait(){ const s=ls.get('copc_share_wait',null); if(s&&s.items&&s.items.length&&sameQuote(s)&&!$('m-sent-ask')) askSent(s); else if(s&&!$('m-sent-ask')) ls.set('copc_share_wait',null); }
 function openSentList(){ $('m-sent-list')?.remove(); const m=document.createElement('div'); m.id='m-sent-list'; m.className='m-sheet m-rp-sheet';
   m.innerHTML=`<div class="m-sheet-box"><div class="m-rp-title"><b>🕘 Cotações enviadas</b><button type="button" class="m-rp-x" aria-label="Fechar">✕</button></div>
     <div class="kgm-hint-xs">As últimas ${SENT_MAX}, guardadas só neste celular.</div>
-    ${sent.map(s=>`<div class="m-sent-row"><div><b>${esc(quoteName(s.quote)||'Sem nome')}</b><small>${new Date(s.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${s.items.length} ${s.items.length===1?'produto':'produtos'} · ${esc(s.total)}</small></div><button type="button" class="kgm-btn-secondary" data-reopen="${s.id}">↩️ Reabrir</button><button type="button" class="m-sent-del" data-sentdel="${s.id}" aria-label="Excluir cotação guardada">🗑️</button></div>`).join('')}</div>`;
+    ${sent.map(s=>`<div class="m-sent-row"><div><b>${esc(quoteName(s.quote)||'Sem nome')}</b><small>${new Date(s.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${s.items.length} ${s.items.length===1?'produto':'produtos'} · ${esc(s.total)}</small>${s.wait?'<small class="m-sent-wait">⏳ Envio não confirmado</small>':''}</div><button type="button" class="kgm-btn-secondary" data-reopen="${s.id}">↩️ Reabrir</button><button type="button" class="m-sent-del" data-sentdel="${s.id}" aria-label="Excluir cotação guardada">🗑️</button></div>`).join('')}</div>`;
   m.addEventListener('click',e=>{ if(e.target===m||e.target.closest('.m-rp-x')) m.remove(); });
   document.body.appendChild(m); }
 // 1º toque pergunta, 2º apaga só a cópia guardada (o Orçamento aberto não muda)
