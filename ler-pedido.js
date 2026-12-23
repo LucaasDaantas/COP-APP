@@ -178,7 +178,7 @@
     const b = $('m-lp-reopen'); if (!b) return;
     const n = pending().length;
     b.hidden = !n;
-    b.innerHTML = n ? `📋 Pedido do cliente: <b>${n}</b> ite${n === 1 ? 'm' : 'ns'} para lançar` : '';
+    b.innerHTML = n ? `<span class="m-ro-ic" aria-hidden="true">📋</span><span class="m-ro-tx"><b>Pedido do cliente</b><small>${n} ite${n === 1 ? 'm' : 'ns'} para lançar</small></span><span class="m-ro-go">Abrir</span>` : '';
   }
   function lpInfo(r) { return { id: r.id, qty: Math.max(1, parseInt(r.qty, 10) || 1), desc: r.desc, pos: rows.indexOf(r) + 1, total: rows.length }; }
   // próximo item ainda não lançado, depois do atual (dá a volta)
