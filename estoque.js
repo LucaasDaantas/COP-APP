@@ -21,8 +21,10 @@
     const n = Math.round((day(Date.now()) - day(t)) / 86400000); const h = new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     return { txt: n <= 0 ? `hoje ${h}` : n === 1 ? `ontem ${h}` : `${new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} (há ${n} dias)`, old: n >= 1 };
   }
-  const pill = (nome, n) => `<span class="m-est-p ${!isNum(n) ? 'is-nd' : n > 0 ? 'is-ok' : 'is-no'}">${nome} <b>${!isNum(n) ? 'não leu' : n > 0 ? `${n.toLocaleString('pt-BR')} un` : 'sem estoque'}</b></span>`;
-  const pills = (e) => `<span class="m-est-ps">${pill('Recife', e.r)}${pill('Olinda', e.o)}</span>`;
+  const pill = (nome, n, dia) => `<span class="m-est-p ${!isNum(n) ? 'is-nd' : n > 0 ? 'is-ok' : 'is-no'}">${nome} <b>${!isNum(n) ? 'não leu' : n > 0 ? `${n.toLocaleString('pt-BR')} un` : 'sem estoque'}</b>${dia ? ` <i>${dia}</i>` : ''}</span>`;
+  // as filiais são lidas em horas diferentes: se uma ficou de outro dia, a data aparece nela
+  const other = (at, e) => { const t = Date.parse(at || ''); const n = Date.parse(e.at || ''); return Number.isFinite(t) && Number.isFinite(n) && day(t) !== day(n) ? new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : ''; };
+  const pills = (e) => `<span class="m-est-ps">${pill('Recife', e.r, other(e.ra, e))}${pill('Olinda', e.o, other(e.oa, e))}</span>`;
 
   /* linha no cartão da Busca */
   function line(cod) {
@@ -33,7 +35,22 @@
     const w = when(e.at);
     return `<div class="m-est${w.old ? ' is-old' : ''}"><div>${pills(e)}<small>📦 Estoque ${w.old ? '⚠️ ' : ''}de ${w.txt}</small></div></div>`;
   }
-  function toggle(id) { const on = !watching(id); mark[id] = { on, at: new Date().toISOString() }; put(MARK, mark); return on; }
+  function toggle(id) { const on = !watching(id); mark[id] = { on, at: new Date().toISOString() }; put(MARK, mark); clearTimeout(timer); timer = setTimeout(sync, 4000); return on; }
+
+  /* ⭐ vão para o computador pela nuvem; vale a marcação mais recente. Sem internet, ficam aqui e vão na próxima vez */
+  let timer = 0, busy = false;
+  async function sync() {
+    const key = A() && A().cloudKey(); if (!key || busy) return;
+    busy = true;
+    try {
+      const r = await A().cloudRpc('cop_estoque_sync', { p_key: key, p_items: Object.keys(mark).map((id) => ({ i: id, on: !!mark[id].on, a: mark[id].at })) }, 20000);
+      if (!r || !r.ok) return;
+      let n = 0;
+      (r.items || []).forEach((x) => { const id = String(x.i), cur = mark[id]; if (!cur || Date.parse(x.a) > Date.parse(cur.at)) { if (!cur || cur.on !== !!x.on) n++; mark[id] = { on: !!x.on, at: x.a }; } });
+      put(MARK, mark);
+      if (n) { if ($('m-est')) draw(); else A().search(); }
+    } catch (_) {} finally { busy = false; }
+  }
 
   /* 📦 lista em Ajustes */
   function rows() {
@@ -69,5 +86,5 @@
     const on = toggle(b.dataset.est); A().toast(on ? '⭐ Na lista do estoque' : 'Saiu da lista do estoque'); const y = window.scrollY; A().search(); window.scrollTo(0, y);
   });
   $('m-est-open')?.addEventListener('click', open);
-  window.COP_estoque = { line, open, setData: (d) => { data = d || {}; put(DATA, data); } };
+  window.COP_estoque = { line, open, sync, setData: (d) => { data = d || {}; put(DATA, data); } };
 })();
