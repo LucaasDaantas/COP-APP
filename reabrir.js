@@ -10,7 +10,11 @@
   /* ---------- leitura do texto ---------- */
   function parseText(raw) {
     const text = String(raw || '').replace(/\r/g, '').replace(/[ \t]+/g, ' ');
-    const client = ((text.replace(/[*_]/g, '').match(/Cliente\s*:\s*([^\n•|]+?)(?:\s{2,}|\s*[•|]|\s*Data\b|\n|$)/i) || [])[1] || '').trim();
+    const plain = text.replace(/[*_]/g, '');
+    const field = (label) => ((plain.match(new RegExp(label + '\\s*:\\s*([^\\n•|]+?)(?:\\s{2,}|\\s*[•|]|\\s*Data\\s*:|\\s*Solicitante\\s*:|\\n|$)', 'i')) || [])[1] || '').trim();
+    const hello = ((plain.match(/^\s*Ol[áa],\s*([^!\n]+)!/i) || [])[1] || '').trim();
+    // "Cliente:" é das propostas de antes dos campos Empresa e Solicitante
+    const client = { company: field('Empresa').replace(/\s*\(#\d+\)$/, '') || field('Cliente'), requester: field('Solicitante') || hello };
     const re = /C[óo]d(?:igo)?\.?\s*:?\s*(\d{3,9})/gi;
     const hits = []; let m;
     while ((m = re.exec(text))) hits.push({ cod: m[1], start: m.index, end: re.lastIndex });
@@ -49,18 +53,18 @@
   async function readImage(dataUrl) {
     let key = ''; try { key = JSON.parse(localStorage.getItem('copc_ai_key') || '""'); } catch (e) { key = localStorage.getItem('copc_ai_key') || ''; }
     if (!key) throw new Error('Para ler a imagem, coloque a chave da IA em ⚙️ Ajustes. Ou use o Texto ao Vivo (veja a dica).');
-    const parts = [{ text: 'Esta imagem é uma cotação/proposta comercial. Extraia o cliente e TODAS as linhas de produto. Responda só JSON: {"cliente":"","itens":[{"codigo":"4671095","nome":"...","qtd":2,"unit":280.26}]}. "codigo" é o número depois de "Cód". "unit" é o preço unitário (não o subtotal), em número com ponto decimal.' },
+    const parts = [{ text: 'Esta imagem é uma cotação/proposta comercial. Extraia a empresa, o solicitante e TODAS as linhas de produto. Responda só JSON: {"empresa":"","solicitante":"","itens":[{"codigo":"4671095","nome":"...","qtd":2,"unit":280.26}]}. "empresa" é o nome depois de "Empresa:" (ou de "Cliente:", se não houver "Empresa:"), sem o código (#123). "solicitante" é o nome depois de "Solicitante:". Deixe "" no que não existir. "codigo" é o número depois de "Cód". "unit" é o preço unitário (não o subtotal), em número com ponto decimal.' },
       { inlineData: { mimeType: (dataUrl.match(/^data:([^;]+);/) || [0, 'image/jpeg'])[1], data: dataUrl.replace(/^data:[^;]+;base64,/, '') } }];
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { temperature: 0.1, responseMimeType: 'application/json', thinkingConfig: { thinkingBudget: 0 } } }) });
     if (!r.ok) throw new Error(r.status === 429 ? 'A IA está no limite agora. Tente em 1 minuto.' : `A IA respondeu erro ${r.status}.`);
     const d = await r.json(); const t = ((d.candidates || [])[0]?.content?.parts || []).map((p) => p.text || '').join('');
     const o = JSON.parse(t.replace(/^```(?:json)?|```$/g, ''));
-    return { client: o.cliente || '', items: (o.itens || []).map((x) => ({ codigo: String(x.codigo || '').replace(/\D/g, ''), name: x.nome || '', qty: Math.max(1, parseInt(x.qtd, 10) || 1), oldUnit: Number(x.unit) || 0 })) };
+    return { client: { company: o.empresa || '', requester: o.solicitante || '' }, items: (o.itens || []).map((x) => ({ codigo: String(x.codigo || '').replace(/\D/g, ''), name: x.nome || '', qty: Math.max(1, parseInt(x.qtd, 10) || 1), oldUnit: Number(x.unit) || 0 })) };
   }
 
   /* ---------- conferência ---------- */
-  let rows = [], client = '', sheet = null;
+  let rows = [], client = {}, sheet = null;
   function enrich(list) {
     return list.map((it) => {
       const tp = api().tierPrices(it.codigo);
@@ -77,7 +81,8 @@
     const tot = rows.reduce((s, r) => s + (r.on ? (r.use === 'now' && r.known ? r.now : r.oldUnit) * r.qty : 0), 0);
     const changed = rows.filter((r) => r.known && r.oldUnit > 0 && Math.abs(r.now - r.oldUnit) > 0.004).length;
     sheet.querySelector('.m-rp-body').innerHTML = '<button type="button" class="m-rp-back">← Ler outro pedido ou proposta</button>' + (!rows.length ? `<div class="kgm-empty">Não achei nenhuma linha com "Cód:". Confira se o texto veio da proposta.</div>` : `
-      ${client ? `<div class="m-rp-client">👤 Cliente: <b>${esc(client)}</b></div>` : ''}
+      ${client.company ? `<div class="m-rp-client">🏢 Empresa: <b>${esc(client.company)}</b></div>` : ''}
+      ${client.requester ? `<div class="m-rp-client">👤 Solicitante: <b>${esc(client.requester)}</b></div>` : ''}
       <div class="m-rp-all"><span>${changed ? `⚠️ ${changed} preço${changed > 1 ? 's' : ''} mudou desde a proposta` : '✅ Preços iguais aos de hoje'}</span>
         <div><button type="button" data-all="now">Hoje em tudo</button><button type="button" data-all="old">Proposta em tudo</button></div></div>
       <div class="m-rp-list">${rows.map((r, i) => { const up = r.known && r.oldUnit > 0 ? r.now - r.oldUnit : 0;
@@ -132,6 +137,6 @@
     });
   }
   // vem do 🔍 Ler pedido ou proposta, já lido
-  function openWith(res) { open(); client = res.client || ''; rows = enrich(res.items); showStep('list'); render(); }
+  function openWith(res) { open(); client = res.client || {}; rows = enrich(res.items); showStep('list'); render(); }
   window.COP_reabrir = { parseText, open, openWith };
 })();

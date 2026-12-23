@@ -135,8 +135,10 @@ function b2bStockOk(d){ return /em\s*estoque/i.test(d&&d.e||''); }
 function b2bStockNo(d){ return /indispon|sem\s*estoque|esgotado/i.test(d&&d.e||''); }
 let items = ls.get('copc_items', []).filter(i => !/^EX-\d{4}$/.test(i.codigo)); // limpa itens de teste antigos           // {id,codigo,name,qty,tier,manualPrice}
 let settings = { ...D.DEFAULT_SETTINGS, ...ls.get('copc_settings', {}) };
-const blankQuote = () => ({ client:'', discount:0, shipping:0, payment:'', paymentMethods:[], installments:1 });
-let quote = { ...blankQuote(), ...ls.get('copc_quote', {}) };
+const blankQuote = () => ({ company:'', requester:'', discount:0, shipping:0, payment:'', paymentMethods:[], installments:1 });
+// orçamento salvo antes dos campos Empresa e Solicitante: o nome antigo do cliente vira a Empresa
+function toQuote(o){ const q={ ...blankQuote(), ...o }; if(q.client&&!q.company&&!q.requester) q.company=q.client; delete q.client; return q; }
+let quote = toQuote(ls.get('copc_quote', {}));
 
 const PAYMENT_METHOD_OPTIONS = [
   { id: 'pix', group: 'vista', label: 'PIX', installments: 1, needsAnalysis: false },
@@ -389,7 +391,7 @@ function adjStatus(a){ return a>0?`Acréscimo de +${String(a).replace('.',',')}%
 function subOf(i){ const it=items[i], el=$('m-s'+i); if(!it||!el) return; const f=finalOf(it); el.textContent=f>0?brl(f*it.qty):'—'; }
 function adjColor(a){ return a>0?'#38bdf8':a<0?'#34d399':'#94a3b8'; }
 function pricedItems(){ return items.map(it=>({ name:it.name, sku:it.codigo, qty:it.qty, price:finalOf(it) })); }
-function msgArgs(){ return { items:pricedItems(), contactName:quote.client, discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, installments:Number(quote.installments)||1, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
+function msgArgs(){ return { items:pricedItems(), clientCompany:clean(quote.company), requesterName:clean(quote.requester), discountPct:Number(quote.discount)||0, shipping:D.parsePriceBRL(quote.shipping)||0, installments:Number(quote.installments)||1, paymentNote:quote.payment, validityNote:settings.defaultValidity, settings }; }
 // botões PP+0,01 / PSD / PSCF do orçamento inteiro
 function renderTierSeg(){ const seg=$('m-tier-seg'); const cod=items.filter(i=>i.codigo); const can=cod.filter(i=>{ const p=byCod.get(i.codigo); return p&&!p.cat&&priceRuleOf(p).canPPPlus; });
   const on={ ppplus: can.length>0&&can.every(i=>i.tier==='ppplus'), pscf: items.length>0&&items.every(i=>i.tier==='pscf'), psd: items.length>0&&items.every(i=>i.tier==='psd') };
@@ -671,16 +673,16 @@ function needItems(){ if(!items.length){ showToast('Adicione pelo menos 1 item a
 const SENT_MAX=40;
 let sent=ls.get('copc_sent',[]);            // [{id,at,items,quote,total,units}], a mais nova primeiro
 const copyOf=o=>JSON.parse(JSON.stringify(o));
-const quoteName=q=>clean(q&&q.client);
+const quoteName=q=>[q&&(q.company||q.client),q&&q.requester].map(clean).filter(Boolean).join(' · ');
 function snapshot(){ return copyOf({ items, quote, units:items.map(finalOf), total:$('kgm-q-total').textContent }); }
 function sameQuote(s){ return JSON.stringify([s.items.map(i=>[i.codigo,i.name,i.qty]),quoteName(s.quote)])===JSON.stringify([items.map(i=>[i.codigo,i.name,i.qty]),quoteName(quote)]); }
-function fillQuoteFields(){ $('m-client').value=quote.client||''; $('kgm-q-discount').value=quote.discount||0; $('kgm-q-shipping').value=quote.shipping||0; $('kgm-q-payment').value=quote.payment||''; renderPaymentPicker(); }
-function loadQuote(its,q){ items=its; quote={...blankQuote(),...q}; tierOpen=null; adjOpen=null; fillQuoteFields(); renderQuote(); search(); }
+function fillQuoteFields(){ $('m-company').value=quote.company||''; $('m-requester').value=quote.requester||''; $('kgm-q-discount').value=quote.discount||0; $('kgm-q-shipping').value=quote.shipping||0; $('kgm-q-payment').value=quote.payment||''; renderPaymentPicker(); }
+function loadQuote(its,q){ items=its; quote=toQuote(q); tierOpen=null; adjOpen=null; fillQuoteFields(); renderQuote(); search(); }
 function hasQuote(){ return items.length>0||!!quoteName(quote); }
 function sentBar(html,warn){ const b=$('m-sent-bar'); b.hidden=!html; b.classList.toggle('warn',!!warn); b.innerHTML=html?`<span>${html}</span><button type="button" class="m-sent-x" data-sentx="1" aria-label="Fechar aviso">✕</button>`:''; }
 function renderSentBtn(){ const b=$('m-sent-open'); b.hidden=!sent.length; b.innerHTML=`🕘 Cotações enviadas <small>(${sent.length})</small>`; }
 // reaberta e enviada de novo: atualiza a mesma guardada. Se o cliente mudou, guarda como nova (não apaga a do outro cliente)
-function sameClient(a,b){ const x=norm(clean(a.client)), y=norm(clean(b.client)); return !x||!y||x===y; }
+function sameClient(a,b){ a=toQuote(a); b=toQuote(b); const eq=k=>{ const x=norm(clean(a[k])), y=norm(clean(b[k])); return x&&y ? x===y : null; }; const c=eq('company'); return c!==null ? c : eq('requester')!==false; }
 function quoteSent(s){ ls.set('copc_share_wait',null); $('m-sent-ask')?.remove();
   const old=sent.find(x=>x.id===s.quote.sentId), upd=!!old&&sameClient(old.quote,s.quote), id=upd?old.id:'s'+Date.now(), cleared=sameQuote(s);
   s.quote.sentId=id;                        // enviar esta mesma de novo atualiza, não duplica
@@ -723,13 +725,28 @@ $('m-sent-open').onclick=openSentList;
 document.addEventListener('click',e=>{ const r=e.target.closest('[data-reopen]'); const x=e.target.closest('[data-sentdel]'); if(r) reopenSent(r); else if(x) deleteSent(x); else if(e.target.closest('[data-sentx]')) sentBar(''); });
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(checkShareWait,1500); });
 renderSentBtn();
-$('m-send').onclick=()=>{ if(!needItems())return; lastText=D.formatQuoteMessage(msgArgs());
+// Empresa e Solicitante são opcionais: se faltar algum, pergunta antes de enviar e segue com ou sem
+function askWho(go){ const miss=[['company','🏢 Empresa','Ex: Segurança Total',80],['requester','👤 Solicitante','Ex: João Silva',60]].filter(([k])=>!clean(quote[k]));
+  if(!miss.length){ go(); return; }
+  $('m-who')?.remove(); const m=document.createElement('div'); m.id='m-who'; m.className='m-sheet';
+  m.innerHTML=`<div class="m-sheet-box"><div class="m-sent-q"><b>${miss.length===2?'Quer informar a empresa e o solicitante?':miss[0][0]==='company'?'Quer informar a empresa?':'Quer informar o solicitante?'}</b><span>É opcional. O que ficar vazio não aparece na cotação.</span></div>
+    ${miss.map(([k,l,ph,mx])=>`<label class="kgm-mini-field"><span>${l}</span><input class="kgm-input" id="m-who-${k}" data-who="${k}" type="text" autocomplete="off" autocapitalize="words" maxlength="${mx}" placeholder="${ph}"></label>`).join('')}
+    <button type="button" class="kgm-btn-primary kgm-btn-lg" data-whogo="1"></button><button type="button" class="m-sheet-cancel" data-whox="1">Voltar ao orçamento</button></div>`;
+  const label=()=>{ m.querySelector('[data-whogo]').textContent=[...m.querySelectorAll('[data-who]')].some(i=>clean(i.value))?'📲 Continuar com esses dados':'📲 Continuar sem informar'; };
+  m.addEventListener('input',label); label();
+  m.addEventListener('click',e=>{ if(e.target===m||e.target.closest('[data-whox]')){ m.remove(); return; }
+    if(e.target.closest('[data-whogo]')){ m.querySelectorAll('[data-who]').forEach(i=>{ quote[i.dataset.who]=clean(i.value); }); fillQuoteFields(); save(); m.remove(); go(); } });
+  document.body.appendChild(m); }
+$('m-send').onclick=()=>{ if(needItems()) askWho(sendText); };
+function sendText(){ lastText=D.formatQuoteMessage(msgArgs());
   const codes=[...new Set(items.map(i=>i.codigo))].filter(c=>getFoto(c));
-  sendQuote({ files:codes.map((c,i)=>dataUrlToFile(getFoto(c),`${i+1}-${c}.jpg`)), text:lastText, preview:codes.map(c=>getFoto(c)) }); };
-$('m-send-img').onclick=()=>{ if(!needItems())return; const cv=D.renderQuoteCardCanvas(msgArgs()); const d=cv.toDataURL('image/png');
-  lastText=D.applyTemplateVars('Segue sua cotação{nome_virgula}! Qualquer dúvida ou ajuste, é só me avisar.',{contactName:quote.client,settings});
-  sendQuote({ files:[dataUrlToFile(d,'cotacao.png')], text:lastText, preview:[d] }); };
-$('m-copy').onclick=async()=>{ if(!needItems())return; const t=D.formatQuoteMessage(msgArgs()); try{ await navigator.clipboard.writeText(t); showToast('📋 Texto da cotação copiado'); askSent(snapshot(),'Texto copiado. Já enviou ao cliente?'); }catch(e){ $('m-share-msg').textContent='Não deu para copiar automático aqui: segure o texto abaixo e copie.'; $('m-share-imgs').innerHTML=''; $('m-share-text').textContent=t; $('m-share-box').classList.remove('kgm-hidden'); } };
+  sendQuote({ files:codes.map((c,i)=>dataUrlToFile(getFoto(c),`${i+1}-${c}.jpg`)), text:lastText, preview:codes.map(c=>getFoto(c)) }); }
+$('m-send-img').onclick=()=>{ if(needItems()) askWho(sendImage); };
+function sendImage(){ const cv=D.renderQuoteCardCanvas(msgArgs()); const d=cv.toDataURL('image/png');
+  lastText=D.applyTemplateVars('Segue sua cotação{nome_virgula}! Qualquer dúvida ou ajuste, é só me avisar.',{contactName:quote.requester,settings});
+  sendQuote({ files:[dataUrlToFile(d,'cotacao.png')], text:lastText, preview:[d] }); }
+$('m-copy').onclick=()=>{ if(needItems()) askWho(copyQuote); };
+async function copyQuote(){ const t=D.formatQuoteMessage(msgArgs()); try{ await navigator.clipboard.writeText(t); showToast('📋 Texto da cotação copiado'); askSent(snapshot(),'Texto copiado. Já enviou ao cliente?'); }catch(e){ $('m-share-msg').textContent='Não deu para copiar automático aqui: segure o texto abaixo e copie.'; $('m-share-imgs').innerHTML=''; $('m-share-text').textContent=t; $('m-share-box').classList.remove('kgm-hidden'); } }
 $('m-share-close').onclick=()=>$('m-share-box').classList.add('kgm-hidden');
 /* envio de 1 produto (foto + preço), como na extensão */
 function qmTxt(v){ const n=Number(String(v||'').replace(',','.')); return Number.isFinite(n)&&n>0 ? String(n).replace('.',',') : clean(v); }
@@ -855,7 +872,7 @@ function addLine(cod,qty,forceTier){ const p=byCod.get(cod); if(!p)return; let t
 function addManual(name,qty){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:'',name,qty,tier:quoteTier(),manualPrice:0}); renderQuote(); }
 function openSettingsPane(){ $('m-btn-settings').click(); }
 function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
-function reopenQuote(list, client, fresh){ if(fresh){ items=[]; delete quote.sentId; quote.client=''; $('m-client').value=''; } list.forEach(addRaw); if(client){ quote.client=client; $('m-client').value=client; } renderQuote(); search(); openTab('quote'); }
+function reopenQuote(list, client, fresh){ if(fresh){ items=[]; delete quote.sentId; quote.company=''; quote.requester=''; } list.forEach(addRaw); if(client&&(client.company||client.requester)){ quote.company=client.company||''; quote.requester=client.requester||''; } fillQuoteFields(); renderQuote(); search(); openTab('quote'); }
 function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
 window.COP_api = { b2bOf, priceRuleOf, oneText, share, toFile:dataUrlToFile, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, tierName, startLp, endLp, currentTier:quoteTier, brl, toast:showToast, openTab, openSettings:openSettingsPane };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
@@ -873,7 +890,7 @@ $('kgm-q-payment-picker')?.addEventListener('click', e => {
   applyPaymentMethods(cur);
 });
 $('kgm-q-pay-clear')?.addEventListener('click', () => applyPaymentMethods([]));
-for(const [id,k] of [['m-client','client'],['kgm-q-discount','discount'],['kgm-q-shipping','shipping'],['kgm-q-payment','payment']]) $(id).addEventListener('input',()=>{ quote[k]=$(id).value; save(); totals(); });
+for(const [id,k] of [['m-company','company'],['m-requester','requester'],['kgm-q-discount','discount'],['kgm-q-shipping','shipping'],['kgm-q-payment','payment']]) $(id).addEventListener('input',()=>{ quote[k]=$(id).value; save(); totals(); });
 document.addEventListener('click',e=>{
   const lb=e.target.closest('[data-lpb]'); if(lb){ const k=lb.dataset.lpb; const L=window.COP_lerPedido;
     if(k==='x') endLp(); else if(k==='list'){ endLp(); L&&L.open(); } else if(k==='skip'){ const nx=L&&L.next(lp.id); nx?startLp(nx):(endLp(), L&&L.open()); }

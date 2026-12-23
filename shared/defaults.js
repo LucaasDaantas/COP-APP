@@ -2112,7 +2112,7 @@
     } else {
       ctx.fillStyle = "#d1fae5";
       ctx.font = "16px Segoe UI, Arial, sans-serif";
-      const clientLabel = personName ? `Cliente: ${personName}` : "Proposta B2B";
+      const clientLabel = String(requesterName || "").trim() ? `Solicitante: ${personName}` : personName ? `Cliente: ${personName}` : "Proposta B2B";
       ctx.fillText(`${clientLabel}   •   Data: ${todayStr}`, 32, 82);
     }
 
