@@ -11,11 +11,11 @@
 <meta name="apple-mobile-web-app-title" content="COP Cotação">
 <meta name="theme-color" content="#111b21">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=37">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=38">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=37">
-<link rel="stylesheet" href="mobile.css?v=37">
-<link rel="stylesheet" href="app-theme.css?v=37">
+<link rel="stylesheet" href="styles/whatsapp.css?v=38">
+<link rel="stylesheet" href="mobile.css?v=38">
+<link rel="stylesheet" href="app-theme.css?v=38">
 </head>
 <body>
 <div id="m-splash" class="m-splash" aria-label="Abrindo COP-Vendas">
@@ -96,6 +96,7 @@
         </label>
       </div>
 
+      <div id="m-q-stock" class="m-q-stock" hidden></div>
       <div id="kgm-quote-list" class="kgm-list"></div>
 
       <div class="kgm-card kgm-quote-calc">
@@ -240,7 +241,7 @@
     </section>
     <!-- total fixo do orçamento (só na aba Orçamento) -->
     <div class="m-dock" id="m-dock">
-      <div class="m-dock-sum"><span id="m-dock-n">0 itens</span><strong id="m-dock-total">R$ 0,00</strong></div>
+      <div class="m-dock-sum"><span id="m-dock-n">0 itens</span><strong id="m-dock-total">R$ 0,00</strong><span id="m-dock-w" class="m-dock-w" hidden></span></div>
       <button type="button" id="m-dock-send" class="m-dock-send">📲 Enviar</button>
     </div>
   </aside>
@@ -279,13 +280,13 @@
     <div id="m-lp-foot" class="m-lp-foot" hidden><button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add">➕ Adicionar ao Orç.</button></div>
   </div>
 </div>
-<script src="shared/defaults.js?v=37"></script>
-<script src="app.js?v=37"></script>
-<script src="ler-pedido.js?v=37"></script>
-<script src="reabrir.js?v=37"></script>
-<script src="varios.js?v=37"></script>
-<script src="estoque.js?v=37"></script>
-<script src="kanban.js?v=37"></script>
+<script src="shared/defaults.js?v=38"></script>
+<script src="app.js?v=38"></script>
+<script src="ler-pedido.js?v=38"></script>
+<script src="reabrir.js?v=38"></script>
+<script src="varios.js?v=38"></script>
+<script src="estoque.js?v=38"></script>
+<script src="kanban.js?v=38"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
