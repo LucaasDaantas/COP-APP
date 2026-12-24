@@ -11,11 +11,11 @@
 <meta name="apple-mobile-web-app-title" content="COP Cotação">
 <meta name="theme-color" content="#111b21">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=38">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=39">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="styles/whatsapp.css?v=38">
-<link rel="stylesheet" href="mobile.css?v=38">
-<link rel="stylesheet" href="app-theme.css?v=38">
+<link rel="stylesheet" href="styles/whatsapp.css?v=39">
+<link rel="stylesheet" href="mobile.css?v=39">
+<link rel="stylesheet" href="app-theme.css?v=39">
 </head>
 <body>
 <div id="m-splash" class="m-splash" aria-label="Abrindo COP-Vendas">
@@ -61,6 +61,7 @@
     <nav class="kgm-wa-tabs m-tabbar">
       <button class="kgm-wa-tab active" data-tab="b2bsearch"><span class="m-ti">🔍</span><span class="m-tl">Busca</span></button>
       <button class="kgm-wa-tab" data-tab="quote"><span class="m-ti">🧾</span><span id="kgm-tab-quote-count" class="kgm-mini-pill">0</span><span class="m-tl">Orçamento</span></button>
+      <button class="kgm-wa-tab" data-tab="natal"><span class="m-ti">🎄</span><span class="m-tl">Mensagens</span></button>
       <button class="kgm-wa-tab" data-tab="settings"><span class="m-ti">⚙️</span><span class="m-tl">Ajustes</span></button>
     </nav>
 
@@ -187,6 +188,52 @@
       </div>
     </section>
 
+    <!-- MENSAGENS DE FIM DE ANO -->
+    <section id="kgm-pane-natal" class="kgm-wa-pane">
+      <strong class="kgm-sec-label">🎄 Mensagens de Natal</strong>
+      <div id="m-nt-styles" class="m-nt-styles" role="group" aria-label="Estilo da mensagem"></div>
+      <div class="kgm-card m-nt-card" id="m-nt-card">
+        <div class="m-nt-two">
+          <label class="kgm-mini-field"><span>Cliente</span><input id="m-nt-name" class="kgm-input" type="text" autocomplete="off" autocapitalize="words" maxlength="80" placeholder="Ex: João"></label>
+          <label class="kgm-mini-field"><span>WhatsApp (opcional)</span><input id="m-nt-phone" class="kgm-input" type="tel" autocomplete="off" placeholder="(81) 99999-9999"></label>
+        </div>
+        <div id="m-nt-old" class="m-nt-old" hidden></div>
+        <textarea id="m-nt-text" class="m-nt-text" rows="9" aria-label="Mensagem (pode editar)"></textarea>
+        <div id="m-nt-acts" class="m-nt-acts">
+          <a id="m-nt-wa" class="kgm-btn-primary m-nt-wa" target="_blank" rel="noopener" href="https://wa.me/">🟢 Abrir WhatsApp</a>
+          <div class="m-nt-three">
+            <button type="button" id="m-nt-new" class="kgm-btn-secondary">🎲 Outra</button>
+            <button type="button" id="m-nt-copy" class="kgm-btn-secondary">📋 Copiar</button>
+            <button type="button" id="m-nt-skip" class="kgm-btn-secondary">⏭️ Pular</button>
+          </div>
+        </div>
+        <div id="m-nt-ask" class="m-nt-acts" hidden>
+          <strong id="m-nt-ask-q"></strong>
+          <button type="button" id="m-nt-yes" class="kgm-btn-primary m-nt-wa">✅ Enviei, próximo</button>
+          <button type="button" id="m-nt-no" class="kgm-btn-secondary">Ainda não</button>
+        </div>
+      </div>
+      <div class="kgm-card m-nt-card">
+        <strong>👥 Lista de clientes</strong>
+        <div id="m-nt-count" class="kgm-hint-xs"></div>
+        <div class="m-nt-prog"><i id="m-nt-bar"></i></div>
+        <textarea id="m-nt-paste" class="kgm-input m-nt-paste" rows="3" aria-label="Colar lista de clientes" placeholder="Um cliente por linha:&#10;João Silva 81 99999-9999&#10;Segurança Total"></textarea>
+        <div class="m-nt-two">
+          <button type="button" id="m-nt-add" class="kgm-btn-primary">➕ Pôr na lista</button>
+          <button type="button" id="m-nt-file-btn" class="kgm-btn-secondary">📇 Abrir arquivo</button>
+        </div>
+        <input type="file" id="m-nt-file" accept=".vcf,.csv,.txt,text/vcard,text/x-vcard,text/csv,text/plain" hidden>
+        <div class="kgm-hint-xs">O arquivo pode ser de contatos do iPhone (.vcf) ou planilha .csv com as colunas Nome e WhatsApp. A lista fica só neste celular.</div>
+        <div id="m-nt-list" class="m-nt-list"></div>
+        <button type="button" id="m-nt-again" class="kgm-btn-secondary" hidden>🔁 Nova rodada (ex.: Ano Novo)</button>
+        <button type="button" id="m-nt-wipe" class="kgm-link" hidden>🗑️ Apagar lista</button>
+      </div>
+      <div class="kgm-card m-nt-card">
+        <label class="kgm-mini-field"><span>Assinatura (vazio = sem assinatura)</span><input id="m-nt-sign" class="kgm-input" type="text" autocomplete="off" maxlength="80" placeholder="Seu nome"></label>
+        <label class="m-kb-tg"><input type="checkbox" id="m-nt-first"><span>Chamar só pelo primeiro nome</span></label>
+      </div>
+    </section>
+
     <!-- CONFIGURAÇÕES -->
     <section id="m-pane-settings" class="kgm-wa-pane">
       <div class="kgm-row-between">
@@ -280,13 +327,14 @@
     <div id="m-lp-foot" class="m-lp-foot" hidden><button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add">➕ Adicionar ao Orç.</button></div>
   </div>
 </div>
-<script src="shared/defaults.js?v=38"></script>
-<script src="app.js?v=38"></script>
-<script src="ler-pedido.js?v=38"></script>
-<script src="reabrir.js?v=38"></script>
-<script src="varios.js?v=38"></script>
-<script src="estoque.js?v=38"></script>
-<script src="kanban.js?v=38"></script>
+<script src="shared/defaults.js?v=39"></script>
+<script src="app.js?v=39"></script>
+<script src="ler-pedido.js?v=39"></script>
+<script src="reabrir.js?v=39"></script>
+<script src="varios.js?v=39"></script>
+<script src="estoque.js?v=39"></script>
+<script src="kanban.js?v=39"></script>
+<script src="natal.js?v=39"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

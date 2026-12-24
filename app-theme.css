@@ -404,3 +404,26 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-q-stock.is-ok { border-color: rgba(0, 168, 132, .4); background: rgba(0, 168, 132, .08); color: #34d399; }
 .m-q-stock b { display: block; font-size: 14px; } .m-q-stock small { display: block; margin-top: 2px; font-size: 12px; color: #aebac1; }
 .m-dock-sum .m-dock-w { color: #fcd34d; font-weight: 700; } .m-dock-sum .m-dock-w.is-falta { color: #fda4af; }
+
+/* 🎄 Mensagens de fim de ano */
+.m-tabbar.kgm-wa-tabs { grid-template-columns: repeat(4, 1fr); }
+.m-nt-styles { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-nt-chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--m-line); border-radius: 999px; background: var(--m-card); color: var(--m-text); font-size: 14px; font-weight: 700; }
+.m-nt-chip.on { background: var(--m-green); border-color: var(--m-green); color: #04241c; }
+.m-nt-card { display: grid; gap: 12px; } .m-nt-card > * { min-width: 0; }
+.m-nt-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .m-nt-three { display: flex; gap: 8px; } .m-nt-three > * { flex: 1; min-width: 0; padding: 0 4px; }
+#kgm-wa-root #kgm-pane-natal .kgm-input { box-sizing: border-box; width: 100%; font-size: 16px; }
+.m-nt-text { box-sizing: border-box; width: 100%; padding: 12px 14px; border: 0; border-radius: 14px 14px 4px 14px; background: #005c4b; color: #e9edef; font-size: 16px; line-height: 1.4; resize: vertical; }
+.m-nt-text:focus { outline: 2px solid var(--m-green); }
+.m-nt-acts { display: grid; gap: 10px; } .m-nt-acts[hidden], .m-nt-old[hidden], #kgm-pane-natal button[hidden] { display: none; }
+#kgm-pane-natal .kgm-btn-primary, #kgm-pane-natal .kgm-btn-secondary { min-height: 48px; font-size: 15px; }
+.m-nt-wa { display: flex; align-items: center; justify-content: center; padding: 0 12px; text-align: center; text-decoration: none; } #kgm-pane-natal a.m-nt-wa { color: #04241c; } .m-nt-wa.off { opacity: .45; }
+.m-nt-ask strong { font-size: 16px; } .m-nt-old { color: #fcd34d; font-size: 14px; font-weight: 700; }
+#kgm-wa-root .m-nt-paste { min-height: 84px; line-height: 1.4; }
+.m-nt-prog { height: 6px; border-radius: 6px; background: #111b21; overflow: hidden; } .m-nt-prog i { display: block; width: 0; height: 100%; background: var(--m-green); }
+.m-nt-list { display: grid; gap: 6px; } .m-nt-row { display: flex; border: 1px solid transparent; border-radius: 12px; background: #111b21; } .m-nt-row.cur { border-color: var(--m-green); }
+.m-nt-pick { flex: 1; min-width: 0; min-height: 52px; padding: 8px 12px; border: 0; background: none; color: var(--m-text); text-align: left; } .m-nt-pick b { display: block; overflow-wrap: anywhere; font-size: 15px; } .m-nt-pick small { color: var(--m-dim); font-size: 13px; } .m-nt-row.done b { color: var(--m-dim); }
+.m-nt-x { width: 48px; border: 0; background: none; color: var(--m-dim); font-size: 16px; }
+.m-nt-styles { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; } .m-nt-chip { flex: none; }
+.m-nt-text { field-sizing: content; min-height: 150px; }
+#kgm-wa-panel:has(#kgm-pane-natal.active) .kgm-pe-status-bar { display: none; } .m-nt-card { scroll-margin-top: 90px; }
