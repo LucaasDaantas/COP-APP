@@ -5,66 +5,67 @@ const A=window.COP_api, $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='copc_natal';
 
-/* Cada mensagem = saudação + abertura (a) + miolo (b) + fecho (c). Qualquer abertura combina com qualquer miolo e fecho do mesmo estilo.
-   Textos sem gênero: servem para homem, mulher ou empresa. */
+/* Cada mensagem = saudação + abertura (a) + agradecimento (b) + 2027 e apoio (d) + fecho (c). Dentro do estilo, qualquer parte combina com qualquer outra.
+   Todas agradecem a parceria e a dedicação, desejam um 2027 melhor e oferecem apoio (pedido do Lucas, 24/12/2026). Textos sem gênero. */
 const STYLES={
- parceria:{ nome:'🤝 Parceria', g:['oi','ola','hora','tudo'],
-  a:['Hoje a mensagem não é de orçamento nem de pedido.','Passei aqui só para deixar um abraço de fim de ano.','Antes de o ano acabar, eu queria falar com você.','Dei uma pausa na correria para te escrever.','O ano passou voando e eu não podia deixar de te mandar um recado.'],
-  b:['Sua confiança fez diferença no meu trabalho este ano. Agradeço muito por isso.','Foi muito bom atender você em 2026. Cada conversa valeu a pena.','Agradeço pela parceria do dia a dia e por contar comigo quando precisou.','Se o meu ano foi bom, você tem parte nisso. Agradeço de verdade.','Trabalhar com gente como você deixa tudo mais leve. Valeu pela parceria!'],
-  c:['Um Feliz Natal para você e sua família! 🎄','Que o seu Natal seja de paz, mesa farta e casa cheia. 🎅','Desejo a você e aos seus um Natal tranquilo e cheio de alegria. ✨','Aproveite o descanso com quem você ama. Feliz Natal! 🎁','Que não falte saúde nem motivo para sorrir neste Natal. Boas festas! 🌟'] },
- amiga:{ nome:'😊 Amiga', g:['oi','eai','tudo','hora'],
-  a:['Vim só te dar um abraço, mesmo que seja por aqui.','Hoje é dia de lembrar de quem a gente gosta de ter por perto.','Parei um minutinho para te desejar coisa boa.','Deixa o trabalho para depois, que hoje o assunto é outro.','Mensagem rápida, mas de coração.'],
-  b:['Tomara que a mesa esteja boa e a conversa melhor ainda.','Espero que você consiga descansar, rir bastante e esquecer o relógio.','Que a casa fique cheia de gente querida e o celular fique de lado.','Você merece uns dias de sossego depois de um ano tão corrido.','Que venha muita risada, comida boa e zero preocupação.'],
-  c:['Feliz Natal para você e toda a turma aí! 🎄','Um Natal daqueles bem gostosos para você e sua família. 🎅','Feliz Natal! E guarda um pedaço de rabanada para mim. 😄','Abraço grande e um ótimo Natal! 🎁','Tudo de bom para você e para os seus neste Natal! ❤️'] },
+ cliente:{ nome:'🤝 Parceria', g:['oi','ola','hora','tudo'],
+  a:['O ano está terminando e eu não podia deixar de te agradecer.','2026 foi um ano de muito trabalho, e você fez parte dele.','Antes de fechar o ano, quero te deixar uma mensagem.','Fim de ano é hora de reconhecer quem caminhou com a gente.','Mais um ano de trabalho chega ao fim, e lembrei de você.','Passei para agradecer pelo ano que tivemos.'],
+  b:['Agradeço pela parceria e pela dedicação que você coloca nos negócios.','Sua parceria foi muito importante, e é bonito ver a sua dedicação ao que faz.','Valeu pela confiança, pela parceria e pelo empenho em cada negócio que fizemos.','Agradeço pela parceria, por cada negócio e pela dedicação com que você trabalha.','É uma satisfação ter a sua parceria e acompanhar de perto a sua dedicação.','Meu agradecimento pela parceria neste ano e pelo seu esforço no dia a dia dos negócios.'],
+  d:['Que 2027 seja um ano ainda melhor, com novos desafios e boas conquistas. Conte sempre com o meu apoio!','Que venha 2027, com novos desafios e muitos negócios. Estarei aqui para apoiar você no que precisar.','Desejo um 2027 melhor em tudo. Nos novos desafios, você pode contar comigo.','2027 vai trazer desafios novos, e quero estar ao seu lado em cada um deles. Que seja um grande ano!','Que os desafios de 2027 virem bons resultados para você. O meu apoio continua garantido.','Tenho certeza de que 2027 pode ser ainda melhor. Para os novos desafios, meu apoio você já tem.'],
+  c:['Um Feliz Natal para você e sua família! 🎄','Feliz Natal e boas festas para você e toda a equipe! 🎅','Desejo a você e aos seus um Natal de paz e saúde. ✨','Aproveite o descanso com quem você ama. Feliz Natal! 🎁','Um ótimo Natal para você e todos aí! 🌟'] },
  formal:{ nome:'👔 Formal', g:['ola.','hora.','vai'],
-  a:['Escrevo para registrar meus votos de fim de ano.','Com a chegada do Natal, gostaria de deixar uma mensagem a você e à sua equipe.','Encerramos mais um ano de trabalho, e este é um bom momento para agradecer.','Neste fim de ano, faço questão de enviar meus cumprimentos.','Aproveito esta data para expressar meu reconhecimento.'],
-  b:['Agradeço a confiança depositada em meu atendimento ao longo de 2026.','Foi uma satisfação atender a sua empresa durante este ano.','A sua parceria é muito importante, e espero continuar à disposição.','Agradeço a atenção e o respeito presentes em cada contato.','Contar com clientes como você dá sentido ao meu trabalho.'],
-  c:['Desejo a você, à sua família e à sua equipe um Feliz Natal.','Receba meus votos de um Natal de paz, saúde e união.','Que o Natal traga serenidade e bons momentos ao lado de quem importa.','Um Natal feliz e um merecido descanso a todos.','Boas festas a você e a todos que caminham ao seu lado.'] },
- curta:{ nome:'⚡ Curta', junto:1, g:['oi','ola','hora','eai'],
-  a:['Passando rapidinho.','Só um recado de Natal.','Hoje é só para desejar coisa boa.','Um abraço daqui para você.','Lembrei de você hoje.'],
-  b:['Muita paz e saúde aí na sua casa.','Que seja um dia leve e feliz.','Bom descanso com a família.','Muita alegria para você e os seus.','Que a mesa seja farta e a noite, tranquila.'],
-  c:['Feliz Natal! 🎄','Um ótimo Natal! 🎅','Feliz Natal e boas festas! ✨','Tenha um lindo Natal! 🎁','Natal abençoado! 🌟'] },
+  a:['Encerramos mais um ano de trabalho, e este é um bom momento para agradecer.','Com a chegada do Natal, gostaria de deixar uma mensagem a você e à sua equipe.','Neste fim de ano, faço questão de enviar meus cumprimentos.','Ao concluir 2026, registro aqui o meu reconhecimento.','Aproveito esta data para expressar minha gratidão.'],
+  b:['Agradeço a parceria e a dedicação demonstradas em cada negócio.','A sua confiança e o seu compromisso com o trabalho fizeram diferença ao longo do ano.','Foi uma satisfação atender a sua empresa e contar com uma parceria tão séria.','Agradeço a confiança em meu atendimento e o empenho da sua equipe.','A nossa parceria é motivo de satisfação, assim como a sua dedicação aos negócios.'],
+  d:['Que 2027 seja um ano melhor, com novos desafios e bons resultados. Conte com o meu apoio.','Para os desafios de 2027, permaneço à disposição para apoiar a sua empresa.','Desejo que 2027 traga crescimento e novos projetos, e reafirmo o meu apoio em cada etapa.','Que os novos desafios de 2027 se transformem em conquistas. O meu apoio está garantido.','Espero seguir ao seu lado em 2027, contribuindo para um ano ainda melhor.'],
+  c:['Desejo a você, à sua família e à sua equipe um Feliz Natal.','Receba meus votos de um Natal de paz, saúde e união.','Um Natal feliz e um merecido descanso a todos.','Boas festas a você e a todos que caminham ao seu lado.','Feliz Natal e excelentes festas.'] },
+ curta:{ nome:'⚡ Curta', junto:1, g:['oi','ola','hora','tudo'],
+  a:['Passando para agradecer.','Uma mensagem rápida de fim de ano.','O ano está acabando e lembrei de você.','Só um recado de Natal.','Não podia fechar o ano sem falar com você.'],
+  b:['Valeu pela parceria e pela dedicação nos negócios!','Agradeço pela confiança e pelo empenho neste ano.','Foi muito bom ter a sua parceria em 2026.','Agradeço por cada negócio que fizemos.','Sua parceria e sua dedicação fizeram diferença.'],
+  d:['Que 2027 seja ainda melhor, e conte com o meu apoio.','Que venham os desafios de 2027: estou aqui para apoiar.','Nos novos desafios de 2027, pode contar comigo.','Desejo um 2027 melhor, com o meu apoio de sempre.','Em 2027, seguimos juntos nos novos desafios.'],
+  c:['Feliz Natal! 🎄','Um ótimo Natal! 🎅','Feliz Natal e boas festas! ✨','Tenha um lindo Natal! 🎁','Bom Natal para você e sua família! 🌟'] },
  fe:{ nome:'🙏 Com fé', g:['oi','ola','hora','tudo'],
-  a:['Hoje celebramos o nascimento de Jesus, e lembrei de você.','O Natal me faz parar e agradecer pelas pessoas que Deus coloca no caminho.','Queria te deixar uma palavra de fé neste Natal.','Mais um ano que Deus nos permitiu viver e trabalhar.','Neste tempo de Natal, coloquei você e sua família nas minhas orações.'],
-  b:['Que a paz do menino Jesus entre na sua casa e fique por lá o ano inteiro.','Que Deus abençoe seu lar, seu trabalho e cada pessoa que você ama.','Que não falte fé nos dias difíceis nem gratidão nos dias bons.','Que o amor de Deus renove suas forças e guie os seus passos.','Que Ele cuide da sua saúde e abra boas portas para você.'],
-  c:['Um santo e feliz Natal! 🙏','Feliz Natal, com a bênção de Deus! ✨','Um Natal abençoado para você e sua família. 🎄','Fique com Deus e tenha um lindo Natal. 🌟','Deus te abençoe. Feliz Natal! ❤️'] },
+  a:['O Natal me faz parar e agradecer pelas pessoas que Deus coloca no caminho.','Mais um ano que Deus nos permitiu viver e trabalhar.','Neste tempo de Natal, quero agradecer a Deus e a você.','Chegamos ao fim de mais um ano, com a graça de Deus.','Celebrar o nascimento de Jesus também é tempo de gratidão.'],
+  b:['Agradeço pela parceria e pela dedicação que você coloca nos negócios.','Sua confiança e seu esforço foram uma bênção neste ano de trabalho.','Valeu pela parceria e pela seriedade em cada negócio.','Agradeço pela confiança no meu trabalho e pelo seu empenho.','Ter a sua parceria em 2026 foi motivo de alegria.'],
+  d:['Que Deus prepare um 2027 ainda melhor. Nos novos desafios, conte com o meu apoio.','Que Ele abra boas portas em 2027 e dê força para os novos desafios. Estarei aqui para apoiar.','Que 2027 venha com saúde, trabalho e novos desafios vencidos. Pode contar comigo.','Que a mão de Deus guie os seus negócios em 2027. O meu apoio você já tem.','Que em 2027 não falte fé para os novos desafios, nem o meu apoio no que precisar.'],
+  c:['Um santo e feliz Natal! 🙏','Feliz Natal, com a bênção de Deus! ✨','Um Natal abençoado para você e sua família. 🎄','Fique com Deus e tenha um lindo Natal. 🌟','Deus abençoe você e os seus. Feliz Natal! 🙌'] },
  anonovo:{ nome:'🎆 Ano Novo', g:['oi','ola','hora','tudo'],
-  a:['2026 está indo embora, e eu quis te mandar um recado antes da virada.','Falta pouco para começar um ano novinho.','Fim de ano é hora de agradecer e de fazer planos.','Passei para te desejar uma ótima virada.','Mais um ano na conta, e que ano!'],
-  b:['Agradeço por ter feito parte do meu 2026.','Que os seus planos saiam do papel e deem muito certo.','Que venham bons negócios, boas notícias e tempo para a família.','Que você comece o ano com saúde, energia e vontade de crescer.','Pode continuar contando comigo no que precisar.'],
-  c:['Feliz 2027! 🎆','Um 2027 de muitas conquistas para você e sua família! 🥂','Que 2027 seja o seu melhor ano até aqui. ✨','Feliz Ano Novo para você e todos aí! 🎉','Nos falamos em 2027. Boa virada! 🙌'] }
+  a:['2026 está indo embora, e eu quis falar com você antes da virada.','Falta pouco para começar um ano novinho.','Fim de ano é hora de agradecer e de fazer planos.','Passei para te desejar uma ótima virada.','Mais um ano na conta, com muito trabalho.'],
+  b:['Agradeço pela parceria e pela dedicação nos negócios.','Valeu pela confiança e por cada negócio que fizemos.','Sua parceria e seu empenho fizeram diferença no meu ano.','Agradeço pela confiança no meu trabalho e pela seriedade de sempre.','Foi muito bom ter a sua parceria e ver a sua dedicação.'],
+  d:['Que 2027 seja um ano melhor, de novos desafios e boas conquistas. Conte com o meu apoio!','Que os planos para 2027 saiam do papel. Nos novos desafios, pode contar comigo.','Que venham os desafios de 2027: estarei aqui para apoiar você.','Desejo um 2027 de crescimento e bons negócios, com o meu apoio em cada desafio.','2027 pede novos desafios, e quero enfrentar cada um ao seu lado.'],
+  c:['Feliz Ano Novo! 🎆','Boa virada para você e sua família! 🥂','Um ótimo Ano Novo para você e toda a equipe! ✨','Feliz Ano Novo para você e todos aí! 🎉','Muita saúde e uma linda virada! 🙌'] }
 };
-const MIX=['parceria','amiga','formal','curta'];   // "Misturado" deixa fé e Ano Novo para quem escolher
+const PARTS=['a','b','d','c'];
 const pick=l=>l[Math.floor(Math.random()*l.length)];
 const daypart=()=>{ const h=new Date().getHours(); return h>=5&&h<12?'Bom dia':h>=12&&h<18?'Boa tarde':'Boa noite'; };
 function greet(k,n){ const d=daypart(), v=n?', '+n:''; return {oi:`Oi${v}!`, ola:`Olá${v}!`, hora:`${d}${v}!`, eai:`E aí${v}!`, tudo:n?`${n}, tudo bem?`:'Oi, tudo bem?', 'ola.':`Olá${v}.`, 'hora.':`${d}${v}.`, vai:n?`${n}, como vai?`:'Olá, como vai?'}[k]; }
 
 const blank=()=>({id:'',n:'',t:'',m:null,text:'',edit:false,ask:false});
-let S={style:'mix',sign:null,first:false,clients:[],used:{},log:[],cur:blank()};
-try{ const o=JSON.parse(localStorage.getItem(KEY)||'null'); if(o&&typeof o==='object') S={...S,...o,cur:{...blank(),...(o.cur||{})}}; }catch(e){}
+let S={v:2,style:'cliente',sign:null,first:false,clients:[],used:{},log:[],cur:blank()};
+try{ const o=JSON.parse(localStorage.getItem(KEY)||'null'); if(o&&typeof o==='object') S={...S,v:0,...o,cur:{...blank(),...(o.cur||{})}}; }catch(e){}
+if(S.v!==2||!STYLES[S.style]){ // textos novos (24/12): zera só a contagem de frases; clientes e enviados ficam
+  S.v=2; S.style='cliente'; S.used={}; S.log=[]; S.cur.m=null; if(!S.cur.ask&&!S.cur.edit) S.cur.text=''; }
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} };
 if(S.sign==null){ try{ S.sign=(JSON.parse(localStorage.getItem('copc_settings')||'{}').sellerName)||''; }catch(e){ S.sign=''; } }
 
 const shown=new Set();   // o que já apareceu no 🎲 desta vez, para não voltar logo
-const keyOf=m=>`${m.s}.${m.a}.${m.b}.${m.c}`;
+const keyOf=m=>[m.s,...PARTS.map(p=>m[p])].join('.');
 /* Escolhe a combinação ainda não enviada cujas frases foram menos usadas: as mensagens seguidas saem o mais diferentes possível. */
 function draw(){
-  const list=S.style==='mix'?MIX:[S.style], n={}, last=S.cur.m, sent=S.log[S.log.length-1];
-  S.log.forEach(k=>{ const [s,a,b,c]=k.split('.'); n[s]=(n[s]||0)+1; ['a'+a,'b'+b,'c'+c].forEach(p=>n[s+p]=(n[s+p]||0)+1); });
+  const s=S.style, T=STYLES[s], n={}, last=S.cur.m, near=[last&&keyOf(last),S.log[S.log.length-1]].filter(Boolean).map(k=>k.split('.')).filter(k=>k[0]===s);
+  S.log.forEach(k=>{ const p=k.split('.'); if(p[0]===s) PARTS.forEach((x,i)=>{ n[x+p[i+1]]=(n[x+p[i+1]]||0)+1; }); });
+  const all=PARTS.reduce((l,x)=>l.flatMap(k=>T[x].map((_,i)=>[...k,i])),[[]]);
   const cand=(skipUsed,skipShown)=>{ let best=[],min=1e9;
-    for(const s of list){ const T=STYLES[s]; T.a.forEach((_,a)=>T.b.forEach((_,b)=>T.c.forEach((_,c)=>{ const k=`${s}.${a}.${b}.${c}`;
-      if(skipUsed&&S.used[k]||skipShown&&shown.has(k)) return;
-      let v=(S.used[k]||0)*50+(n[s]||0)*.6+3*((n[s+'a'+a]||0)+(n[s+'b'+b]||0)+(n[s+'c'+c]||0));
-      for(const r of [last&&keyOf(last),sent]) if(r){ const p=r.split('.'); if(p[0]===s) v+=(list.length>1?4:0)+(+p[1]===a?6:0)+(+p[2]===b?6:0)+(+p[3]===c?6:0); }
-      if(v<min-1e-9){ min=v; best=[k]; } else if(v<min+1e-9) best.push(k); }))); }
+    for(const q of all){ const k=s+'.'+q.join('.'); if(skipUsed&&S.used[k]||skipShown&&shown.has(k)) continue;
+      let v=(S.used[k]||0)*500; PARTS.forEach((x,i)=>{ v+=3*(n[x+q[i]]||0); for(const p of near) if(+p[i+1]===q[i]) v+=60; });
+      if(v<min){ min=v; best=[q]; } else if(v===min) best.push(q); }
     return best; };
   let l=cand(true,true); if(!l.length){ shown.clear(); l=cand(true,false); } if(!l.length) l=cand(false,false);
-  const [s,a,b,c]=pick(l).split('.'), gs=STYLES[s].g.filter(g=>!last||g!==last.g);
-  shown.add(pickKey(s,a,b,c)); return {s,a:+a,b:+b,c:+c,g:pick(gs)};
+  const q=pick(l), m={s,g:pick(T.g.filter(g=>!last||g!==last.g))}; PARTS.forEach((x,i)=>{ m[x]=q[i]; });
+  shown.add(keyOf(m)); return m;
 }
-const pickKey=(s,a,b,c)=>`${s}.${a}.${b}.${c}`;
 const callName=n=>{ n=String(n||'').trim().replace(/\s+/g,' '); return S.first?n.split(' ')[0]:n; };
 function compose(m,n){ const T=STYLES[m.s], g=greet(m.g,callName(n)), sig=S.sign.trim();
-  const body=T.junto?`${g} ${T.a[m.a]} ${T.b[m.b]} ${T.c[m.c]}`:`${g} ${T.a[m.a]}\n\n${T.b[m.b]}\n\n${T.c[m.c]}`;
+  const body=T.junto?`${g} ${T.a[m.a]} ${T.b[m.b]} ${T.d[m.d]} ${T.c[m.c]}`:`${g} ${T.a[m.a]}\n\n${T.b[m.b]}\n\n${T.d[m.d]}\n\n${T.c[m.c]}`;
   return body+(sig?`\n\n${sig}`:''); }
 const fresh=()=>{ const c=S.cur; c.m=draw(); c.edit=false; c.text=compose(c.m,c.n); };
 const recompose=()=>{ const c=S.cur; if(c.m&&!c.edit) c.text=compose(c.m,c.n); };
@@ -107,7 +108,7 @@ function links(){ const c=S.cur, e=$('m-nt-wa'); e.href=`https://wa.me/${c.t}?te
   const old=S.clients.find(x=>x.at&&x.id!==c.id&&same(x,c)); $('m-nt-old').hidden=!old; if(old) $('m-nt-old').textContent=`⚠️ Este cliente já recebeu (${hm(old.at)})`; }
 function paint(){
   const c=S.cur, w=waiting(), done=S.clients.filter(x=>x.at);
-  $('m-nt-styles').innerHTML=[['mix','🎲 Misturado'],...Object.entries(STYLES).map(([k,v])=>[k,v.nome])].map(([k,l])=>`<button type="button" class="m-nt-chip${S.style===k?' on':''}" aria-pressed="${S.style===k}" data-nt-style="${k}">${l}</button>`).join('');
+  $('m-nt-styles').innerHTML=Object.entries(STYLES).map(([k,v])=>[k,v.nome]).map(([k,l])=>`<button type="button" class="m-nt-chip${S.style===k?' on':''}" aria-pressed="${S.style===k}" data-nt-style="${k}">${l}</button>`).join('');
   if(document.activeElement!==$('m-nt-name')) $('m-nt-name').value=c.n; if(document.activeElement!==$('m-nt-phone')) $('m-nt-phone').value=showPhone(c.t);
   $('m-nt-text').value=c.text; $('m-nt-sign').value=S.sign; $('m-nt-first').checked=S.first;
   $('m-nt-ask').hidden=!c.ask; $('m-nt-acts').hidden=c.ask; $('m-nt-ask-q').textContent=`Enviou para ${c.n||showPhone(c.t)||'o cliente'}?`;
