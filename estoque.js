@@ -63,6 +63,31 @@
     const w = stamp(); return { ok: true, old: w.old, msg: w.old ? `⚠️ Relatório de ${w.txt}. Confira no sistema antes de enviar.` : `Relatório de ${w.txt}` };
   }
 
+  /* 🧾 Orçamento: a quantidade pedida cabe no estoque? Só para quem monta a cotação; não entra na mensagem nem trava o envio.
+     ok: uma filial cobre sozinha · junta: só somando Recife e Olinda · falta: nem somando · duvida: não dá para afirmar */
+  const un = (n) => n.toLocaleString('pt-BR');
+  function check(cod, q) {
+    if (!has() || !cod) return null;
+    if (inDoubt(cod)) return { st: 'duvida', msg: 'Estoque em dúvida: o relatório traz este produto com outro código. Confira no sistema.' };
+    const r = qty('r', cod), o = qty('o', cod);
+    if (r === null && o === null) return { st: 'duvida', msg: 'Este produto não veio no relatório de estoque. Confira no sistema.' };
+    if (r >= q || o >= q) return { st: 'ok' };
+    if (r === null || o === null) return { st: 'duvida', msg: `${r === null ? 'Olinda' : 'Recife'} tem ${un(r === null ? o : r)} de ${un(q)}. ${r === null ? 'Recife' : 'Olinda'} não veio no relatório: confira no sistema.` };
+    const sum = r + o, each = `Recife ${un(r)} · Olinda ${un(o)}`;
+    if (sum >= q) return { st: 'junta', msg: `Nenhuma filial tem ${un(q)} sozinha. Só juntando: ${each}` };
+    return { st: 'falta', msg: sum ? `${q - sum === 1 ? 'Falta 1' : `Faltam ${un(q - sum)}`}: pedido ${un(q)}, estoque ${un(sum)} (${each})` : 'Sem estoque em Recife e Olinda' };
+  }
+  // items do Orçamento → aviso de cada linha e o resumo. O mesmo produto em duas linhas conta somado.
+  function quoteCheck(items) {
+    if (!has()) return null;
+    const tot = new Map(), n = new Map();
+    items.forEach((i) => { if (i.codigo) { tot.set(i.codigo, (tot.get(i.codigo) || 0) + (Number(i.qty) || 0)); n.set(i.codigo, (n.get(i.codigo) || 0) + 1); } });
+    if (!tot.size) return null;
+    const res = new Map([...tot].map(([c, q]) => [c, check(c, q)])), w = stamp(), count = (st) => [...res.values()].filter((x) => x.st === st).length;
+    return { lines: items.map((i) => { const x = i.codigo && res.get(i.codigo); if (!x || x.st === 'ok') return null; return n.get(i.codigo) > 1 && x.st !== 'duvida' ? { st: x.st, msg: `${x.msg}. Somei as ${n.get(i.codigo)} linhas deste produto.` } : x; }),
+      falta: count('falta'), junta: count('junta'), duvida: count('duvida'), when: w.txt, old: w.old };
+  }
+
   /* 📦 lista em Ajustes */
   function sets() {
     const all = A().getProducts().map((p) => ({ p, r: qty('r', p.codigo), o: qty('o', p.codigo) })).filter((x) => x.r !== null || x.o !== null);
@@ -104,11 +129,12 @@
       if (r && r.ok && key === A().cloudKey() && (r.banco || (!r.updated_at && has()))) {
         data = r.banco || {};
         try { localStorage.setItem(DATA, JSON.stringify(data)); localStorage.setItem(AT, r.updated_at || ''); } catch (_) {}
-        if ($('m-est')) draw(); else { const y = window.scrollY; A().search(); window.scrollTo(0, y); }
+        A().stock(); if ($('m-est')) draw(); else { const y = window.scrollY; A().search(); window.scrollTo(0, y); }
       }
     } catch (_) {} finally { busy = false; }
   }
   // dados da leitura antiga pelo B2B
   ['copc_estoque', 'copc_estoque_marca'].forEach((k) => localStorage.removeItem(k));
-  window.COP_estoque = { line, open, sync, forClient, sendInfo };
+  window.COP_estoque = { line, open, sync, forClient, sendInfo, quoteCheck };
+  A().stock(); // o Orçamento pode ter sido desenhado antes deste arquivo carregar
 })();
