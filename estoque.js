@@ -55,6 +55,8 @@
     return [...l.filter((x) => x[1] > 0).map(([n, q]) => `✅ Pronta entrega: ${n}${mode === 'qtd' ? ` ${q.toLocaleString('pt-BR')} un` : ''}`),
       ...l.filter((x) => !(x[1] > 0)).map(([n]) => `❌ ${n}: indisponível`)].join('\n');
   }
+  // situação de cada produto num envio com vários: 'ok', 'zero' (sem estoque onde foi conferido) ou 'nd' (em dúvida ou fora do relatório)
+  function state(cod) { const t = forClient(cod, 'sim'); return !t ? 'nd' : t.startsWith('✅') ? 'ok' : 'zero'; }
   // situação do produto, só para quem envia (o cliente não vê)
   function sendInfo(cod) {
     if (!has()) return { ok: false, msg: 'Ainda não chegou relatório de estoque. Vai só o preço.' };
@@ -110,5 +112,5 @@
   }
   // dados da leitura antiga pelo B2B
   ['copc_estoque', 'copc_estoque_marca'].forEach((k) => localStorage.removeItem(k));
-  window.COP_estoque = { line, open, sync, forClient, sendInfo };
+  window.COP_estoque = { line, open, sync, forClient, sendInfo, state, stamp: () => (has() ? stamp() : null) };
 })();
