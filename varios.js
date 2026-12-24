@@ -98,9 +98,17 @@
   function list() { return fotoFirst([...picked].map((c) => A().byCod(c)).filter((p) => p && (st.miss !== 'out' || val(p, st.tier) > 0))); }
   const fin = (v) => (st.adj ? D.calcAdjustedUnitPrice(v, st.adj, 0) : v);
   const pctTxt = (a) => `${a > 0 ? '+' : ''}${String(a).replace('.', ',')}%`;
+  /* 📦 estoque para o cliente: mesma escolha e mesmo texto do Enviar foto + preço */
+  const E = () => window.COP_estoque;
+  const estTxt = (p, mode) => (E() && mode && mode !== 'nao' ? E().forClient(p.codigo, mode) : '');
+  const estRows = (p) => estTxt(p, st.est).split('\n').filter(Boolean).map((t) => ({ ok: t.startsWith('✅'), t: t.replace(/^\S+\s/, '') }));
+  const estOn = (l) => l.some((p) => estTxt(p, st.est));
+  const EST_COR = (ok) => (ok ? '#00795f' : '#c0392b');
+  const fit = (g, t, w, fs, peso) => { g.font = `${peso} ${fs}px ${FONT}`; const m = g.measureText(t).width; if (m > w) g.font = `${peso} ${Math.floor(fs * w / m)}px ${FONT}`; };
+  let eCard = 0, eRow = 0; // altura a mais em cada cartão e em cada linha, para caber o estoque
   function textAll(l) {
     const t = st.title.trim(); const out = t ? [`*${t}*`] : [];
-    l.forEach((p) => { const k = tierOf(p); out.push(k ? A().oneText(p, k, st.adj, st.dePor && st.adj < 0) : `*${p.resumo}*${p.cat ? '' : `\nCód.: ${p.codigo}`}\n💰 Sob consulta`); });
+    l.forEach((p) => out.push([capOf(p), estTxt(p, st.est)].filter(Boolean).join('\n')));
     return out.join('\n\n');
   }
 
@@ -115,13 +123,14 @@
   }
   const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   function card(g, p, img, x, y, w, h, big) {
-    const pad = big ? 48 : 24; const fs = big ? 46 : 27; const ph = img || !big ? h - (big ? 430 : 262) : 24;
+    const pad = big ? 48 : 24; const fs = big ? 46 : 27; const ph = img || !big ? h - (big ? 430 : 262) - eCard : 24;
     g.fillStyle = '#fff'; g.strokeStyle = '#d5dde2'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 24); g.fill(); g.stroke();
     if (img) { const s = Math.min((w - pad * 2) / img.width, (ph - pad) / img.height); const iw = img.width * s, ih = img.height * s; g.drawImage(img, x + (w - iw) / 2, y + pad / 2 + (ph - ih) / 2, iw, ih); }
     g.textAlign = 'left'; let ty = y + ph + pad / 2 + fs;
     g.fillStyle = '#111b21'; g.font = `700 ${fs}px ${FONT}`;
     wrap(g, p.resumo, w - pad * 2, 3).forEach((l) => { g.fillText(l, x + pad, ty); ty += fs * 1.22; });
-    g.fillStyle = '#66757f'; g.font = `500 ${fs - 5}px ${FONT}`; if (!p.cat) g.fillText('Cód. ' + p.codigo, x + pad, ty);
+    g.fillStyle = '#66757f'; g.font = `500 ${fs - 5}px ${FONT}`; if (!p.cat) { g.fillText('Cód. ' + p.codigo, x + pad, ty); ty += fs * 1.3; }
+    if (eCard) estRows(p).forEach((e) => { fit(g, e.t, w - pad * 2, big ? 38 : 23, 700); g.fillStyle = EST_COR(e.ok); g.fillText(e.t, x + pad, ty); ty += big ? 50 : 31; });
     const by = y + h - pad; const k = tierOf(p); const pf = Math.round(fs * 1.5);
     if (!k) { g.fillStyle = '#66757f'; g.font = `700 ${fs + 3}px ${FONT}`; g.fillText('Sob consulta', x + pad, by); return; }
     if (k === 'ambos') { g.font = `800 ${fs + 2}px ${FONT}`; const r = []; if (p.psd > 0) r.push(['Revenda ', p.psd]); if (p.pscf > 0) r.push(['Consumidor ', p.pscf]);
@@ -130,8 +139,9 @@
     if (st.adj < 0 && st.dePor) { g.fillStyle = '#7b8a93'; g.font = `500 ${fs - 4}px ${FONT}`; const o = A().brl(v); const ox = x + pad + tw + 14; const ow = g.measureText(o).width; if (ox + ow <= x + w - 10) { g.fillText(o, ox, by); g.fillRect(ox, by - fs * 0.32, ow, 2.5); } }
   }
   // linha de tabela para quem não tem foto (um cartão vazio ficaria feio para o cliente)
-  function row(g, p, x, y, w, h) {
-    g.fillStyle = '#fff'; g.strokeStyle = '#d5dde2'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill(); g.stroke();
+  function row(g, p, x, y, w, h0) {
+    const h = h0 - eRow;
+    g.fillStyle = '#fff'; g.strokeStyle = '#d5dde2'; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, h0, 18); g.fill(); g.stroke();
     const k = tierOf(p); g.textAlign = 'right'; const rx = x + w - 24; let pw = 0;
     const lines = !k ? [['Sob consulta', 28]] : k === 'ambos' ? [p.psd > 0 ? ['Revenda ' + A().brl(fin(p.psd)), 27] : null, p.pscf > 0 ? ['Consumidor ' + A().brl(fin(p.pscf)), 27] : null].filter(Boolean) : [[A().brl(fin(val(p, k))), 38]];
     lines.forEach(([t, fs], n) => { g.fillStyle = k ? '#00795f' : '#66757f'; g.font = `800 ${fs}px ${FONT}`; pw = Math.max(pw, g.measureText(t).width); g.fillText(t, rx, y + h / 2 + (k && k !== 'ambos' && st.adj < 0 && st.dePor ? 24 : 12) + (lines.length > 1 ? (n ? 20 : -20) : 0)); });
@@ -139,6 +149,7 @@
     g.textAlign = 'left'; g.fillStyle = '#111b21'; g.font = `700 27px ${FONT}`;
     const L = wrap(g, p.resumo, w - pw - 80, 2); let ty = y + h / 2 + (p.cat ? 10 : -6) - (L.length - 1) * 16; L.forEach((l) => { g.fillText(l, x + 24, ty); ty += 32; });
     if (!p.cat) { g.fillStyle = '#66757f'; g.font = `500 22px ${FONT}`; g.fillText('Cód. ' + p.codigo, x + 24, ty); }
+    if (eRow) { const es = estRows(p); fit(g, es.map((e) => e.t).join('   '), w - 48, 22, 700); let ex = x + 24; es.forEach((e) => { g.fillStyle = EST_COR(e.ok); g.fillText(e.t, ex, y + h0 - 18); ex += g.measureText(e.t + '   ').width; }); }
   }
   /* 🧩 todos numa imagem só: escolhe o nº de colunas que deixa a imagem mais quadrada (o WhatsApp reduz o lado maior) */
   const WA_SIDE = 1600; // lado maior aproximado de uma foto comum depois de enviada no WhatsApp
@@ -148,7 +159,7 @@
     const head = title ? 108 : 24; let best = null;
     for (let c = 2; c <= 14; c++) {
       const w = 48 + c * 506 + (c - 1) * 20; const rc = Math.max(1, Math.floor(w / 760));
-      const h = head + Math.ceil(nf / c) * 580 + Math.ceil(ns / rc) * 132 + 10; const side = Math.max(w, h);
+      const h = head + Math.ceil(nf / c) * (580 + eCard) + Math.ceil(ns / rc) * (132 + eRow) + 10; const side = Math.max(w, h);
       if (!best || side < best.side) best = { c, w, rc, h, side, head };
     }
     return best;
@@ -163,15 +174,16 @@
     for (let i = 0; i < fs.length; i++) {
       const im = await loadImg(A().foto(fs[i].codigo)); if (my !== gen) return null;
       const r = Math.floor(i / L.c); const inRow = Math.min(L.c, fs.length - r * L.c); const x0 = (L.w - (inRow * 526 - 20)) / 2;
-      card(g, fs[i], im, x0 + (i % L.c) * 526, L.head + r * 580, 506, 560, false);
+      card(g, fs[i], im, x0 + (i % L.c) * 526, L.head + r * (580 + eCard), 506, 560 + eCard, false);
     }
-    const y0 = L.head + Math.ceil(fs.length / L.c) * 580; const rw = (L.w - 48 - (L.rc - 1) * 14) / L.rc;
-    ss.forEach((p, i) => row(g, p, 24 + (i % L.rc) * (rw + 14), y0 + Math.floor(i / L.rc) * 132, rw, 118));
+    const y0 = L.head + Math.ceil(fs.length / L.c) * (580 + eCard); const rw = (L.w - 48 - (L.rc - 1) * 14) / L.rc;
+    ss.forEach((p, i) => row(g, p, 24 + (i % L.rc) * (rw + 14), y0 + Math.floor(i / L.rc) * (132 + eRow), rw, 118 + eRow));
     const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9)); cv.width = cv.height = 0;
     if (my !== gen) return null; if (!blob) throw new Error('imagem');
     return [new File([blob], 'produtos.jpg', { type: 'image/jpeg' })];
   }
   async function makePages(all, my) {
+    const com = estOn(all); eCard = com ? (st.fmt === 'um' ? 100 : 62) : 0; eRow = com ? 34 : 0;
     small = false; if (st.fmt === 'uma') return makeOne(all, my);
     const foto = (p) => A().foto(p.codigo); const one = st.fmt === 'um'; const l = one ? all : all.filter(foto); const semFoto = one ? [] : all.filter((p) => !foto(p));
     const out = []; const title = st.title.trim(); const pages = [];
@@ -184,9 +196,9 @@
       const pg = pages[n]; const gs = pg.g || []; const rs = pg.r || []; const imgs = await Promise.all(gs.map((p) => loadImg(foto(p))));
       if (my !== gen) return null;
       const cv = document.createElement('canvas'); const g = cv.getContext('2d'); cv.width = 1080;
-      if (one) { const h = imgs[0] ? 1132 : 480; cv.height = h + 48; g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, 1080, cv.height); card(g, gs[0], imgs[0], 24, 24, 1032, h, true); }
+      if (one) { const h = (imgs[0] ? 1132 : 480) + eCard; cv.height = h + 48; g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, 1080, cv.height); card(g, gs[0], imgs[0], 24, 24, 1032, h, true); }
       else {
-        const rows = Math.ceil(gs.length / 2); const ch = 560; const rh = 118; const head = title || pages.length > 1 ? 108 : 24;
+        const rows = Math.ceil(gs.length / 2); const ch = 560 + eCard; const rh = 118 + eRow; const head = title || pages.length > 1 ? 108 : 24;
         cv.height = head + rows * (ch + 20) + rs.length * (rh + 14) + 10; g.fillStyle = '#f0f4f6'; g.fillRect(0, 0, 1080, cv.height);
         if (head > 24) { g.fillStyle = '#111b21'; g.font = `800 42px ${FONT}`; if (title) g.fillText(wrap(g, title, 860, 1)[0], 28, 70); if (pages.length > 1) { g.textAlign = 'right'; g.fillStyle = '#66757f'; g.font = `600 30px ${FONT}`; g.fillText(`${n + 1} de ${pages.length}`, 1052, 68); g.textAlign = 'left'; } }
         gs.forEach((p, k) => card(g, p, imgs[k], k % 2 === 0 && k === gs.length - 1 ? 287 : 24 + (k % 2) * 526, head + Math.floor(k / 2) * (ch + 20), 506, ch, false));
@@ -207,8 +219,9 @@
     const nf = {}; l0.forEach((p) => { if (p.familia && !p.cat) nf[p.familia] = (nf[p.familia] || 0) + 1; });
     const f = Object.keys(nf).sort((a, b) => nf[b] - nf[a])[0]; const same = f && nf[f] >= l0.length * 0.8;
     const old = st; // fechou e abriu de novo: mantém preço, % e formato já escolhidos
-    st = { tier: l0.some((p) => p.psd > 0) ? 'psd' : l0.some((p) => p.pscf > 0) ? 'pscf' : 'b2b', adj: 0, sign: -1, dePor: true, fmt: 'um', miss: 'ask', title: same ? f : '', lista: false, fam: same ? f : '' };
+    st = { tier: l0.some((p) => p.psd > 0) ? 'psd' : l0.some((p) => p.pscf > 0) ? 'pscf' : 'b2b', adj: 0, sign: -1, dePor: true, fmt: 'um', miss: 'ask', title: same ? f : '', lista: false, fam: same ? f : '', est: 'qtd' };
     if (old) { const tt = old.title !== old.fam ? old.title : st.title; const tr = l0.some((p) => val(p, old.tier) > 0) ? old.tier : st.tier; st = { ...old, tier: tr, title: tt, fam: st.fam }; }
+    try { st.est = JSON.parse(localStorage.getItem('copc_send_est')) || 'qtd'; } catch (_) {} // a mesma escolha do 📤 de um produto
     const m = document.createElement('div'); m.id = 'm-vr'; m.className = 'm-sg m-vr';
     m.innerHTML = `<div class="m-sg-head"><div class="m-sg-top"><b id="m-vr-h"></b><button type="button" class="m-lp-x" data-vx="1">✕ Fechar</button></div></div><div class="m-sg-body" id="m-vr-b"></div><div class="m-vr-foot" id="m-vr-f"></div>`;
     document.body.appendChild(m);
@@ -241,8 +254,18 @@
   }
   function endEdit() { ed = null; redraw(); $('m-vr-b').scrollTop = 0; draw(); build(); }
 
-  function close() { ed = null; semOut = []; gen++; freeThumbs(); $('m-vr')?.remove(); }
+  function close() { ed = null; semOut = []; estOut = []; gen++; freeThumbs(); $('m-vr')?.remove(); }
   function freeThumbs() { thumbs.forEach((u) => URL.revokeObjectURL(u)); thumbs = []; }
+  function estBox(l) {
+    const w = E() && E().stamp(); if (!w || (!l.length && !estOut.length)) return '';
+    const by = { ok: 0, zero: 0, nd: 0 }; l.forEach((p) => { by[E().state(p.codigo)]++; });
+    const seg = [['qtd', 'Com quantidade'], ['sim', 'Sem quantidade'], ['nao', 'Não mandar']];
+    return `<div class="m-vr-sec"><span>📦 Estoque para o cliente</span><div class="m-so-seg">${seg.map(([k, n]) => `<button type="button" data-vest="${k}" aria-pressed="${st.est === k}">${n}</button>`).join('')}</div>
+      <div class="kgm-hint-xs">${by.ok} com estoque${by.zero ? ` · ${by.zero} sem estoque` : ''}${by.nd ? ` · ${by.nd} em dúvida ou fora do relatório (${by.nd === 1 ? 'vai' : 'vão'} sem essa informação)` : ''}</div>
+      ${w.old && st.est !== 'nao' ? `<div class="m-so-old">⚠️ Relatório de ${esc(w.txt)}. Confira no sistema antes de enviar.</div>` : `<div class="kgm-hint-xs">Relatório de ${esc(w.txt)}</div>`}
+      ${by.zero && by.zero < l.length ? `<div class="m-vr-seg"><button type="button" data-vez="1">Tirar ${by.zero === 1 ? 'o que está' : `os ${by.zero}`} sem estoque</button></div>` : ''}${estOut.length ? `<div class="m-vr-warn">📦 ${estOut.length} sem estoque fora deste envio.<div class="m-vr-seg"><button type="button" data-vezb="1">↩ Colocar de volta</button></div></div>` : ''}</div>`;
+  }
+  let estOut = []; // tirados pelo botão "Tirar os sem estoque"
   function draw() {
     const l = list(); const allP = [...picked].map((c) => A().byCod(c)).filter(Boolean);
     const no = allP.filter((p) => !(val(p, st.tier) > 0)); const noB2b = no.filter((p) => val(p, 'b2b') > 0).length;
@@ -257,8 +280,9 @@
         <div class="m-so-pills">${PILLS.map((v) => `<button type="button" class="kgm-qi-adj-pill${st.adj === v ? ' active' : ''}" data-pct="${v}" data-vpct="${v}">${v > 0 ? '+' + v : v}%</button>`).join('')}</div>
         <div class="m-so-custom"><div class="kgm-qi-adj-mode"><button type="button" class="kgm-qi-adj-sign${st.sign < 0 ? ' active-minus' : ''}" data-vsign="-1">- Desc.</button><button type="button" class="kgm-qi-adj-sign${st.sign > 0 ? ' active-plus' : ''}" data-vsign="1">+ Acrésc.</button></div><input class="kgm-qi-adj-inp" id="m-vr-pct" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="${Math.abs(st.adj)}" aria-label="Percentual"><span class="kgm-hint-xs">%</span></div>
         ${st.adj < 0 ? `<label class="m-so-depor"><input type="checkbox" id="m-vr-depor" ${st.dePor ? 'checked' : ''}> Mostrar o preço antigo riscado</label>` : ''}${st.adj < 0 && st.tier === 'ppplus' ? '<div class="m-vr-warn">⚠️ Com desconto, o preço fica abaixo do piso PP+0,01 da regra.</div>' : ''}</div>
+      ${estBox(l)}
       <div class="m-vr-sec"><span>Como mandar</span><div class="m-vr-seg is-fmt">${FMT.map(([k, a, b]) => `<button type="button" data-vf="${k}" class="${st.fmt === k ? 'on' : ''}">${a}<small>${b}</small></button>`).join('')}</div>
-        ${st.fmt === 'fila' ? '<div class="kgm-hint-xs">Você escolhe o cliente no WhatsApp a cada produto, e o app já deixa o próximo pronto. O texto também fica copiado.</div>' : ''}${st.fmt === 'um' ? '<div class="kgm-hint-xs">Nome, código e preço vão escritos em cada foto.</div>' : ''}
+        ${st.fmt === 'fila' ? '<div class="kgm-hint-xs">Você escolhe o cliente no WhatsApp a cada produto, e o app já deixa o próximo pronto. O texto também fica copiado.</div>' : ''}${st.fmt === 'um' ? `<div class="kgm-hint-xs">Nome, código${estOn(l) ? ', preço e estoque' : ' e preço'} vão escritos em cada foto.</div>` : ''}
         ${st.fmt === 'um' || st.fmt === 'cat' || st.fmt === 'uma' ? `<label class="m-so-depor"><input type="checkbox" id="m-vr-lista" ${st.lista ? 'checked' : ''}> Mandar junto a lista em texto (nome, código e preço)</label>` : ''}
         ${st.fmt !== 'txt' && nSem() ? `<div class="m-vr-warn">📷 ${nSem() === l.length ? (l.length > 1 ? `Nenhum dos ${l.length} tem foto no app` : 'Este produto está sem foto no app') : `${nSem()} de ${l.length} sem foto`}: ${st.fmt === 'um' ? 'a imagem leva só nome, código e preço' : st.fmt === 'fila' ? 'vai só o texto' : 'entram em tabela, com nome, código e preço'}${nSem() < l.length ? ', por último' : ''}.${nSem() < l.length ? `<div class="m-vr-seg"><button type="button" data-vsf="1">Tirar ${nSem() === 1 ? 'o que está' : `os ${nSem()}`} sem foto</button></div>` : ''}</div>` : ''}${semOut.length ? `<div class="m-vr-warn">📷 ${semOut.length} sem foto fora deste envio.<div class="m-vr-seg"><button type="button" data-vsb="1">↩ Colocar de volta</button></div></div>` : ''}</div>
       <label class="m-vr-sec"><span>Título (opcional)</span><input class="kgm-input" id="m-vr-title" type="text" autocomplete="off" value="${esc(st.title)}" placeholder="Ex.: Fechaduras digitais"></label>
@@ -275,7 +299,7 @@
   // as imagens ficam prontas antes do toque em Enviar (o iPhone só abre o compartilhamento logo após o toque)
   async function build() {
     const my = ++gen; const l = list(); files = []; part = 0; freeThumbs(); const pv = $('m-vr-prev');
-    if (st.fmt === 'fila') { foot(); pv.innerHTML = l.length ? bubble(l[0]) + (l.length > 1 ? `<div class="kgm-hint-xs">E assim com os outros ${l.length - 1}, um de cada vez.</div>` : '') : ''; return; }
+    if (st.fmt === 'fila') { foot(); pv.innerHTML = l.length ? bubble(l[0], '', st.est) + (l.length > 1 ? `<div class="kgm-hint-xs">E assim com os outros ${l.length - 1}, um de cada vez.</div>` : '') : ''; return; }
     if (st.fmt !== 'txt' && l.length) {
       foot('wait'); pv.innerHTML = '<div class="kgm-hint-xs">⏳ Montando as imagens…</div>';
       try { const r = await makePages(l, my); if (!r || my !== gen) return; files = r; } catch (e) { if (my === gen) { foot('err'); pv.innerHTML = '<div class="kgm-hint-xs">Não consegui montar as imagens. Tente com menos produtos ou use 📝 Só texto.</div>'; } return; }
@@ -291,7 +315,8 @@
   let fila = null; // { items: [{ c: código, t: texto, s: enviado }], i, ok, at }
   const wa = (t) => esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
   const capOf = (p) => { const k = tierOf(p); return k ? A().oneText(p, k, st.adj, st.dePor && st.adj < 0) : `*${p.resumo}*${p.cat ? '' : `\nCód.: ${p.codigo}`}\n💰 Sob consulta`; };
-  const bubble = (p, t) => { const f = A().foto(p.codigo); return `<div class="m-vr-bub">${f ? `<img src="${f}" alt="">` : ''}<div>${wa(t || capOf(p))}</div></div>`; };
+  const estCap = (p, t, mode) => [t || capOf(p), p && estTxt(p, mode)].filter(Boolean).join('\n');
+  const bubble = (p, t, mode) => { const f = A().foto(p.codigo); return `<div class="m-vr-bub">${f ? `<img src="${f}" alt="">` : ''}<div>${wa(estCap(p, t, mode))}</div></div>`; };
   function saveFila() { try { if (fila) localStorage.setItem(QK, JSON.stringify(fila)); else localStorage.removeItem(QK); } catch (_) {} filaBar(); }
   function loadFila() { try { const f = JSON.parse(localStorage.getItem(QK)); if (f && Array.isArray(f.items) && f.i < f.items.length && Date.now() - f.at < 12 * 3600000) fila = f; else localStorage.removeItem(QK); } catch (_) {} filaBar(); }
   function filaBar() {
@@ -309,7 +334,7 @@
     if (!it) { $('m-vr-h').textContent = 'Envio concluído'; $('m-vr-b').innerHTML = `<div class="m-vr-done">✅<b>${fila.ok} de ${n} enviados</b>${fila.ok < n ? `<small>${n - fila.ok} pulados</small>` : ''}</div>`; $('m-vr-f').innerHTML = '<button type="button" class="m-dock-send" data-qdone="1">✔ Concluir</button>'; return; }
     const p = A().byCod(it.c); const nx = fila.items[fila.i + 1]; const np = nx && A().byCod(nx.c);
     $('m-vr-h').textContent = `Produto ${fila.i + 1} de ${n}`;
-    $('m-vr-b').innerHTML = `${p ? bubble(p, it.t) : `<div class="m-vr-bub"><div>${wa(it.t)}</div></div>`}${np ? `<div class="kgm-hint-xs">Próximo: ${esc(np.resumo)}</div>` : '<div class="kgm-hint-xs">É o último.</div>'}`;
+    $('m-vr-b').innerHTML = `${p ? bubble(p, it.t, fila.est) : `<div class="m-vr-bub"><div>${wa(it.t)}</div></div>`}${np ? `<div class="kgm-hint-xs">Próximo: ${esc(np.resumo)}</div>` : '<div class="kgm-hint-xs">É o último.</div>'}${p && estTxt(p, fila.est) && E().stamp().old ? `<div class="m-so-old">⚠️ Estoque do relatório de ${esc(E().stamp().txt)}. Confira no sistema antes de enviar.</div>` : ''}`;
     $('m-vr-f').innerHTML = `<button type="button" class="m-vr-orc" data-qback="1" ${fila.i ? '' : 'disabled'} aria-label="Anterior">‹</button><button type="button" class="m-vr-orc" data-qskip="1">Pular</button><button type="button" class="m-dock-send" data-qsend="1">📤 Enviar este</button>`;
   }
   async function filaClick(e) {
@@ -319,21 +344,24 @@
     if (d.qback) { fila.i--; if (fila.items[fila.i].s) { fila.items[fila.i].s = 0; fila.ok--; } saveFila(); drawFila(); return; }
     if (d.qskip) { fila.i++; saveFila(); drawFila(); return; }
     if (d.qsend) {
-      const it = fila.items[fila.i]; const f = A().foto(it.c); b.disabled = true;
-      const ok = await A().share({ files: f ? [A().toFile(f, `${it.c}.jpg`)] : [], text: it.t, preview: f ? [f] : [] });
+      const it = fila.items[fila.i]; const f = A().foto(it.c); const t = estCap(A().byCod(it.c), it.t, fila.est); b.disabled = true;
+      const ok = await A().share({ files: f ? [A().toFile(f, `${it.c}.jpg`)] : [], text: t, preview: f ? [f] : [] });
       if (ok === 'panel') { $('m-vr')?.remove(); return; }
       if (ok === 'sent') { it.s = 1; fila.ok++; fila.i++; saveFila(); }
       if ($('m-vr')) drawFila();
     }
   }
-  function startFila() { fila = { items: list().map((p) => ({ c: p.codigo, t: capOf(p) })), i: 0, ok: 0, at: Date.now() }; saveFila(); close(); leave(); openFila(); }
+  function startFila() { fila = { items: list().map((p) => ({ c: p.codigo, t: capOf(p) })), i: 0, ok: 0, at: Date.now(), est: st.est }; /* o estoque é lido na hora de cada envio */ saveFila(); close(); leave(); openFila(); }
 
   async function onClick(e) {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.vx) { if (ed && picked.size) endEdit(); else { close(); redraw(); } return; }
     if (d.vsf) { semOut = list().filter((p) => !A().foto(p.codigo)).map((p) => p.codigo); semOut.forEach((c) => picked.delete(c)); redraw(); draw(); build(); return; }
     if (d.vsb) { semOut.forEach((c) => picked.add(c)); semOut = []; redraw(); draw(); build(); return; }
-    if (d.vedit) { semOut = []; openEdit(); return; }
+    if (d.vest) { st.est = d.vest; try { localStorage.setItem('copc_send_est', JSON.stringify(st.est)); } catch (_) {} draw(); build(); return; }
+    if (d.vez) { const z = list().filter((p) => E().state(p.codigo) === 'zero').map((p) => p.codigo); estOut.push(...z); z.forEach((c) => picked.delete(c)); redraw(); draw(); build(); return; }
+    if (d.vezb) { estOut.forEach((c) => picked.add(c)); estOut = []; redraw(); draw(); build(); return; }
+    if (d.vedit) { semOut = []; estOut = []; openEdit(); return; }
     if (d.vedok) { endEdit(); return; }
     if (d.ved) { if (picked.has(d.ved)) picked.delete(d.ved); else { picked.add(d.ved); if (!ed.all.includes(d.ved)) ed.all.unshift(d.ved); } $('m-vr-el').innerHTML = edList(); edCount(); return; }
     if (d.vgo) {
