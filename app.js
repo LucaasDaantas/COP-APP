@@ -771,7 +771,8 @@ function oneText(p,tier,adj,dePor){ adj=D.clampItemAdjPct(adj||0); const L=[`*${
   else if(tier==='ppplus'){ L.push(`💰 ${fmt(ppPlusOf(p))}`); }
   else L.push(`💰 ${fmt(p[tier])}`);
   return L.join('\n'); }
-function sendOne(cod,tier,adj,dePor){ const p=byCod.get(cod); if(!p)return; const f=getFoto(cod); lastText=oneText(p,tier,adj,dePor);
+function estClient(cod,mode){ return window.COP_estoque?window.COP_estoque.forClient(cod,mode):''; } // 📦 linhas do estoque para o cliente
+function sendOne(cod,tier,adj,dePor,est){ const p=byCod.get(cod); if(!p)return; const f=getFoto(cod); lastText=[oneText(p,tier,adj,dePor),estClient(cod,est)].filter(Boolean).join('\n');
   if(!f) showToast('ℹ️ Sem foto salva para este código: vai só o texto. Toque em 📷 Foto para adicionar.');
   share({ files:f?[dataUrlToFile(f,`${cod}.jpg`)]:[], text:lastText, preview:f?[f]:[] }); }
 const SEND_PILLS=[-15,-10,-5,0,5,10];
@@ -798,9 +799,15 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
   const f=getFoto(cod); const m=document.createElement('div'); m.className='m-sheet m-so-sheet'+(isAdd?' is-add':'');
   const ruleSub = p.cat ? '🛒 Só no B2B' : (rule.hasRule ? `Cód. ${esc(p.codigo)} · Regra: ${esc(rule.ref)}` : `Cód. ${esc(p.codigo)} · reimporte o .xlsx p/ regra PP+0,01`);
   const lpCur=isAdd&&lp?lp:null;
-  let adj=0, sign=-1, dePor=!!ls.get('copc_send_depor',false), qty=lpCur?lpCur.qty:1; // sempre começa em 1: os produtos são vendidos por unidade
+  let adj=0, sign=-1, dePor=!!ls.get('copc_send_depor',false), est=ls.get('copc_send_est','qtd'), qty=lpCur?lpCur.qty:1; // sempre começa em 1: os produtos são vendidos por unidade
   const subTxt=v=>`${qty} × = ${brl(fin(v)*qty)}`;
   const fin=(v)=>adj?D.calcAdjustedUnitPrice(v,adj,0):v;
+  const estBox=()=>{ const i=window.COP_estoque&&window.COP_estoque.sendInfo(cod); if(isAdd||!i) return '';
+    if(!i.ok) return `<div class="m-so-adj m-so-est"><div class="m-so-adj-top"><span>📦 Estoque para o cliente</span></div><div class="kgm-hint-xs">${esc(i.msg)}</div></div>`;
+    const t=estClient(cod,est);
+    return `<div class="m-so-adj m-so-est"><div class="m-so-adj-top"><span>📦 Estoque para o cliente</span></div>
+      <div class="m-so-seg">${[['qtd','Com quantidade'],['sim','Sem quantidade'],['nao','Não mandar']].map(([k,n])=>`<button type="button" data-se="${k}" aria-pressed="${est===k}">${n}</button>`).join('')}</div>
+      ${t?`<div class="m-so-msg">${esc(t)}</div><div class="${i.old?'m-so-old':'kgm-hint-xs'}">${esc(i.msg)}</div>`:''}</div>`; };
   const draw=()=>{ const age=bd?b2bAgeDays(bd):0;
     m.innerHTML=`<div class="m-sheet-box"><div class="m-sheet-head">${f?`<img src="${f}" alt="">`:''}<div><strong>${esc(p.resumo)}</strong><div class="kgm-hint-xs">${ruleSub}${isAdd?'':` · ${f?'com foto':'sem foto (só texto)'}`}</div></div></div>
     ${isAdd?`<div class="m-so-title">➕ Adicionar ao orçamento${lpCur?` · item do cliente ${lpCur.pos||''}`:''}</div>
@@ -813,7 +820,8 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
         <input class="kgm-qi-adj-inp" id="m-so-inp" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="${Math.abs(adj)}" aria-label="Percentual"><span class="kgm-hint-xs">%</span></div>
       ${!isAdd&&adj<0?`<label class="m-so-depor"><input type="checkbox" id="m-so-depor" ${dePor?'checked':''}> Mostrar ao cliente "de R$ X por R$ Y"</label>`:''}
     </div>
-    ${isAdd?'<div class="kgm-hint-xs m-so-hint">Toque no preço para lançar:</div>':''}
+    ${estBox()}
+    ${isAdd?'<div class="kgm-hint-xs m-so-hint">Toque no preço para lançar:</div>':estBox()?'<div class="kgm-hint-xs m-so-hint">Toque no preço para enviar:</div>':''}
     ${base.map(([t,l,v,c])=>`<button type="button" class="m-sheet-opt ${c}" data-t="${t}">${t==='ambos'?`${l}${adj?` · ${pctLabel(adj)}`:''}`:`${l} · ${adj?`<s>${brl(v)}</s> `:''}${brl(fin(v))}${isAdd?`<small class="m-so-sub" data-sub="${v}" ${qty>1?'':'hidden'}>${subTxt(v)}</small>`:''}`}${t==='b2b'&&age>B2B_OLD_DAYS?` <small>⚠️ de ${esc(b2bWhen(bd))}</small>`:''}</button>`).join('')}
     <button type="button" class="m-sheet-cancel" data-t="x">Cancelar</button></div>`; };
   // atualiza a quantidade sem redesenhar a janela: no iPhone, redesenhar ao sair do campo fazia o toque no preço se perder
@@ -824,9 +832,10 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
   m.addEventListener('input',e=>{ if(e.target.id==='m-so-q'){ qty=Math.max(1,parseInt(e.target.value.replace(/\D/g,''),10)||1); showQty(false); } });
   m.addEventListener('click',e=>{ const sp=e.target.closest('[data-sp]'); if(sp){ adj=Number(sp.dataset.sp); if(adj) sign=adj<0?-1:1; draw(); return; }
     const ss=e.target.closest('[data-ss]'); if(ss){ sign=Number(ss.dataset.ss); adj=D.clampItemAdjPct(sign*Math.abs(adj)); draw(); return; }
+    const se=e.target.closest('[data-se]'); if(se){ est=se.dataset.se; ls.set('copc_send_est',est); draw(); return; }
     const sq=e.target.closest('[data-sq]'); if(sq){ const d=Number(sq.dataset.sq); qty=Math.max(1,qty+d); showQty(true); return; }
     const t=e.target.closest('[data-t]')?.dataset.t; if(e.target===m||t==='x'){ m.remove(); return; }
-    if(t&&!isAdd){ m.remove(); sendOne(cod,t,adj,dePor&&adj<0); return; }
+    if(t&&!isAdd){ m.remove(); sendOne(cod,t,adj,dePor&&adj<0,est); return; }
     if(t&&isAdd){ if(!addFromSheet(cod,t,qty,adj)) return; m.remove();
       const msg=`✅ ${qty}× ${p.resumo} (${tierName(t)}${adj?` ${pctLabel(adj)}`:''})`;
       if(lpCur){ const nx=window.COP_lerPedido.launched(lpCur.id,cod,t); showToast(msg+(nx?` · próximo: ${nx.pos} de ${nx.total}`:' · pedido concluído')); if(nx) startLp(nx); else { endLp(); openTab('quote'); } }

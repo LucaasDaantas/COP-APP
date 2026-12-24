@@ -38,10 +38,29 @@
   /* linha no cartão da Busca */
   function line(cod) {
     if (!has()) return '';
-    if (['r', 'o'].some((b) => data[b] && (data[b].doubt || []).includes(cod))) return '<div class="m-est is-nd">📦 Estoque em dúvida: o relatório traz este produto com outro código. Confira no sistema.</div>';
+    if (inDoubt(cod)) return '<div class="m-est is-nd">📦 Estoque em dúvida: o relatório traz este produto com outro código. Confira no sistema.</div>';
     if (qty('r', cod) === null && qty('o', cod) === null) return '<div class="m-est is-nd">📦 Este produto não veio no relatório de estoque</div>';
     const w = stamp();
     return `<div class="m-est${w.old ? ' is-old' : ''}"><div>${pills(cod)}<small>📦 Relatório ${w.old ? '⚠️ ' : ''}de ${w.txt}</small></div></div>`;
+  }
+
+  /* 📤 linhas para o cliente no Enviar foto + preço, no mesmo formato da extensão. mode: 'qtd' (com quantidade), 'sim' (só onde tem) ou 'nao'.
+     Produto em dúvida ou que não veio no relatório: nada, para não afirmar que falta. */
+  const inDoubt = (cod) => ['r', 'o'].some((b) => data[b] && (data[b].doubt || []).includes(cod));
+  function forClient(cod, mode) {
+    if (mode === 'nao' || !has() || inDoubt(cod)) return '';
+    const l = ['r', 'o'].map((b) => [NAMES[b], qty(b, cod)]).filter((x) => x[1] !== null);
+    if (!l.length) return '';
+    if (!l.some((x) => x[1] > 0)) return `❌ Sem estoque no momento (${l.map((x) => x[0]).join(' e ')})`;
+    return [...l.filter((x) => x[1] > 0).map(([n, q]) => `✅ Pronta entrega: ${n}${mode === 'qtd' ? ` ${q.toLocaleString('pt-BR')} un` : ''}`),
+      ...l.filter((x) => !(x[1] > 0)).map(([n]) => `❌ ${n}: indisponível`)].join('\n');
+  }
+  // situação do produto, só para quem envia (o cliente não vê)
+  function sendInfo(cod) {
+    if (!has()) return { ok: false, msg: 'Ainda não chegou relatório de estoque. Vai só o preço.' };
+    if (inDoubt(cod)) return { ok: false, msg: 'Estoque em dúvida: confira no sistema. O cliente não recebe nada sobre estoque.' };
+    if (qty('r', cod) === null && qty('o', cod) === null) return { ok: false, msg: 'Este produto não veio no relatório. O cliente não recebe nada sobre estoque.' };
+    const w = stamp(); return { ok: true, old: w.old, msg: w.old ? `⚠️ Relatório de ${w.txt}. Confira no sistema antes de enviar.` : `Relatório de ${w.txt}` };
   }
 
   /* 📦 lista em Ajustes */
@@ -91,5 +110,5 @@
   }
   // dados da leitura antiga pelo B2B
   ['copc_estoque', 'copc_estoque_marca'].forEach((k) => localStorage.removeItem(k));
-  window.COP_estoque = { line, open, sync };
+  window.COP_estoque = { line, open, sync, forClient, sendInfo };
 })();
