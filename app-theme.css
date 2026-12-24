@@ -386,3 +386,11 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-sent-row .m-kb-st { display: block; color: #7dd3fc; }
 .m-sent-row .m-kb-st.ok { color: #34d399; }
 .m-sent-row .m-kb-re { max-width: none; min-height: 44px; padding: 0; border: 0; background: none; color: #fbbf24; font-size: 13px; text-align: left; }
+
+/* 📦 estoque para o cliente, no 📤 Enviar foto + preço */
+.m-so-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.m-so-seg button { min-height: 44px; padding: 4px; border-radius: 12px; border: 1px solid #2a3942; background: #202c33; color: #cbd5e1; font-size: 13px; font-weight: 700; line-height: 1.2; }
+.m-so-seg button[aria-pressed="true"] { border-color: #00a884; background: rgba(0, 168, 132, .18); color: #34d399; }
+.m-so-msg { white-space: pre-line; padding: 8px 10px; border-radius: 10px; background: #005c4b; color: #e9edef; font-size: 14px; line-height: 1.4; }
+.m-so-old { font-size: 12.5px; font-weight: 700; color: #fbbf24; }
+.m-so-sheet .m-sheet-box { box-sizing: border-box; max-height: 94vh; max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; }
