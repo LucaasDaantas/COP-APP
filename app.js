@@ -73,7 +73,7 @@ function price(v){ if(v==null||v==='')return null; let n; if(typeof v==='number'
 
 async function importXlsx(file){
   const pg=$('m-prog'); pg.style.display='block'; const bar=pg.firstElementChild; const setP=r=>bar.style.width=Math.round(r*100)+'%';
-  $('kgm-pe-status-text').textContent='⏳ Lendo '+file.name+'...'; setP(.02);
+  $('kgm-pe-status-text').textContent='⏳ Lendo '+file.name+'...'; showToast('⏳ Lendo a tabela…'); setP(.02);
   try{
     const ents=await zipEntries(file); const wb=ents.get('xl/workbook.xml'), rels=ents.get('xl/_rels/workbook.xml.rels');
     if(!wb||!rels) throw new Error('Estrutura do .xlsx não encontrada.');
@@ -331,7 +331,7 @@ function startLp(row){ lp=row; openTab('b2bsearch'); $('kgm-b2b-query').value=ro
 function endLp(){ lp=null; renderLpBanner(); search(); }
 function search(){
   const q=norm($('kgm-b2b-query').value).trim(); const el=$('m-results');
-  if(!products.length){ el.innerHTML=`<div class="kgm-empty">Toque em <strong>📂 Importar Tabela Intelbras PE</strong> lá em cima e escolha a planilha .xlsx.<br><button type="button" class="kgm-link m-dd-ir" data-dados-ir>📲 Já usava o app em outro ícone? Trazer meus dados</button></div>`; return; }
+  if(!products.length){ el.innerHTML=`<div class="kgm-empty">Falta a Tabela PE. Escolha a planilha .xlsx (fica também em <strong>⚙️ Ajustes</strong>).<br><button type="button" class="kgm-btn-primary m-importar" data-importar>📂 Importar Tabela Intelbras PE</button><br><button type="button" class="kgm-link m-dd-ir" data-dados-ir>📲 Já usava o app em outro ícone? Trazer meus dados</button></div>`; return; }
   if(!q){ const v0=!lp&&window.COP_varios?window.COP_varios.render('',[]):null; el.innerHTML=v0&&v0.full?v0.html:(v0?v0.html:''); return; }
   const terms=q.split(/\s+/);
   // primeiro os itens da Tabela PE (com foto antes); depois os que só existem no B2B
@@ -895,6 +895,7 @@ if($('m-btn-app-update')) $('m-btn-app-update').onclick=fullAppUpdate;
 $('m-settings-back').onclick=()=>openTab('quote');
 $('m-set-save').onclick=()=>{ settings={...settings,sellerName:$('m-set-seller').value.trim(),companyName:$('m-set-company').value.trim(),defaultPayment:$('m-set-pay').value.trim(),defaultValidity:$('m-set-val').value.trim()}; ls.set('copc_settings',{sellerName:settings.sellerName,companyName:settings.companyName,defaultPayment:settings.defaultPayment,defaultValidity:settings.defaultValidity}); ls.set('copc_ai_key',$('m-set-aikey').value.trim()); showToast('💾 Configurações salvas'); openTab('quote'); };
 $('kgm-pe-status-bar').onclick=()=>$('m-file-xlsx').click();
+document.addEventListener('click',e=>{ if(e.target.closest('[data-importar]')) $('m-file-xlsx').click(); });
 $('m-photo-bar').onclick=()=>{ if(cloud&&cloud.dev) cloudPull(true); else $('m-file-fotos').click(); };
 $('m-file-fotos').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPhotosFile(f); });
 function quoteTier(){ return items.length&&items.every(i=>i.tier==='pscf') ? 'pscf' : 'psd'; }

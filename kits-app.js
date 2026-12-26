@@ -40,7 +40,7 @@
   window.COPKitsUI.start({
     phone: true, products, change,
     toast: (t) => api.toast(t),
-    noTable: '📦 Para montar kit, importe a Tabela Intelbras PE lá em cima.',
+    noTable: '📦 Para montar kit, importe a Tabela Intelbras PE em ⚙️ Ajustes.',
     items: async () => api.items().map((i) => ({ code: codeOf(i), name: i.name, price: i.lastPrice || i.manualPrice || 0, qty: i.qty })),
     barEl: () => document.getElementById('kt-bar'),
     loadKits: async () => read('copc_kits'),

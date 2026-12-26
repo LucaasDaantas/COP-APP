@@ -427,7 +427,7 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-nt-x { width: 48px; border: 0; background: none; color: var(--m-dim); font-size: 16px; }
 .m-nt-styles { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; } .m-nt-chip { flex: none; }
 .m-nt-text { field-sizing: content; min-height: 150px; }
-#kgm-wa-panel:has(#kgm-pane-natal.active) .kgm-pe-status-bar { display: none; } .m-nt-card { scroll-margin-top: 90px; }
+.m-nt-card { scroll-margin-top: 90px; }
 
 /* 📲 Levar meus dados (dados.js) */
 .m-dados { display: flex; flex-direction: column; gap: 8px; }
@@ -440,3 +440,11 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-dd-cod b { font: 700 26px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 3px; -webkit-user-select: all; user-select: all; }
 .m-dd-av { padding: 9px 11px; border-radius: 12px; background: rgba(251, 191, 36, .1); color: #fcd34d; font-size: 13px; line-height: 1.4; }
 .m-dd-ir { white-space: normal; line-height: 1.4; display: block; margin: 14px auto 0; min-height: 44px; }
+
+/* Topo menor: só o logo. A Tabela PE e as fotos ficam no primeiro cartão de ⚙️ Ajustes */
+.kgm-wa-topbar { padding: calc(6px + var(--m-safe-top)) 16px 6px; }
+.kgm-wa-logo.m-logo-img { width: 40px !important; height: 40px !important; }
+.m-tabela { display: grid; gap: 8px; }
+.m-tabela .kgm-pe-status-bar { min-height: 48px; margin: 0; padding: 8px 14px; border-radius: 14px; }
+.m-tabela .kgm-pe-status-text { white-space: normal; text-align: left; line-height: 1.35; }
+.m-importar { margin: 12px 0 4px; }

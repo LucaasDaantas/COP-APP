@@ -322,7 +322,7 @@
   }
 
   function open() {
-    if (!API().getProducts().length) { toast('Importe a Tabela PE primeiro (📂 Importar lá em cima).', true); return; }
+    if (!API().getProducts().length) { toast('Importe a Tabela PE primeiro (📂 Importar em ⚙️ Ajustes).', true); return; }
     pageY = window.scrollY;
     $('m-lp').hidden = false;
     document.body.classList.add('m-lp-open');

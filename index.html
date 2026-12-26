@@ -10,18 +10,18 @@
 <meta name="apple-mobile-web-app-title" content="Vendaliado">
 <meta name="theme-color" content="#111b21">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=46">
-<link rel="icon" href="icons/icon-192.png?v=46">
-<link rel="stylesheet" href="styles/whatsapp.css?v=46">
-<link rel="stylesheet" href="mobile.css?v=46">
-<link rel="stylesheet" href="app-theme.css?v=46">
-<link rel="stylesheet" href="styles/kits.css?v=46">
-<link rel="stylesheet" href="kits-app.css?v=46">
-<link rel="stylesheet" href="shared/aparencia.css?v=46" data-ap-fixo>
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=47">
+<link rel="icon" href="icons/icon-192.png?v=47">
+<link rel="stylesheet" href="styles/whatsapp.css?v=47">
+<link rel="stylesheet" href="mobile.css?v=47">
+<link rel="stylesheet" href="app-theme.css?v=47">
+<link rel="stylesheet" href="styles/kits.css?v=47">
+<link rel="stylesheet" href="kits-app.css?v=47">
+<link rel="stylesheet" href="shared/aparencia.css?v=47" data-ap-fixo>
 </head>
 <body>
 <div id="m-splash" class="m-splash" role="img" aria-label="Vendaliado. Da conversa ao pedido!"><canvas></canvas></div>
-<script src="abertura.js?v=46"></script>
+<script src="abertura.js?v=47"></script>
 <div id="kgm-wa-root">
   <aside id="kgm-wa-panel">
     <div class="kgm-wa-topbar">
@@ -35,15 +35,6 @@
           <button id="m-btn-settings" class="kgm-wa-icon-btn" title="Configurações">⚙️</button>
         </div>
       </div>
-      <button type="button" id="kgm-pe-status-bar" class="kgm-pe-status-bar" title="Importar Tabela Intelbras PE (.xlsx)">
-        <span id="kgm-pe-status-text" class="kgm-pe-status-text">📂 Importar Tabela Intelbras PE (.xlsx)</span>
-        <span class="m-pe-status-act">Importar</span>
-      </button>
-      <button type="button" id="m-photo-bar" class="kgm-pe-status-bar" title="Importar o arquivo de fotos gerado no Dashboard (📱 Fotos p/ celular)">
-        <span id="m-photo-text" class="kgm-pe-status-text">📷 Nenhuma foto importada</span>
-        <span class="m-pe-status-act">Importar fotos</span>
-      </button>
-      <div class="m-prog" id="m-prog"><i></i></div>
       <input type="file" id="m-file-xlsx" accept=".xlsx" hidden>
       <input type="file" id="m-file-photo" accept="image/*" hidden>
       <input type="file" id="m-file-fotos" accept=".json,application/json" hidden>
@@ -233,6 +224,18 @@
         <strong class="kgm-sec-label">⚙️ Configurações</strong>
         <button id="m-settings-back" class="kgm-link">← Voltar</button>
       </div>
+      <div class="kgm-card m-tabela" id="m-tabela">
+        <strong>📊 Tabela PE e fotos</strong>
+        <button type="button" id="kgm-pe-status-bar" class="kgm-pe-status-bar" title="Importar Tabela Intelbras PE (.xlsx)">
+          <span id="kgm-pe-status-text" class="kgm-pe-status-text">📂 Importar Tabela Intelbras PE (.xlsx)</span>
+          <span class="m-pe-status-act">Importar</span>
+        </button>
+        <button type="button" id="m-photo-bar" class="kgm-pe-status-bar" title="Importar o arquivo de fotos gerado no Dashboard (📱 Fotos p/ celular)">
+          <span id="m-photo-text" class="kgm-pe-status-text">📷 Nenhuma foto importada</span>
+          <span class="m-pe-status-act">Importar fotos</span>
+        </button>
+        <div class="m-prog" id="m-prog"><i></i></div>
+      </div>
       <div class="kgm-card m-cloud-card" id="m-cloud">
         <strong>☁️ Ligar ao computador</strong>
         <div id="m-cloud-off">
@@ -325,20 +328,20 @@
     <div id="m-lp-foot" class="m-lp-foot" hidden><button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add">➕ Adicionar ao Orç.</button></div>
   </div>
 </div>
-<script src="shared/defaults.js?v=46"></script>
-<script src="shared/aparencia-cores.js?v=46"></script>
-<script src="aparencia.js?v=46"></script>
-<script src="app.js?v=46"></script>
-<script src="ler-pedido.js?v=46"></script>
-<script src="reabrir.js?v=46"></script>
-<script src="varios.js?v=46"></script>
-<script src="estoque.js?v=46"></script>
-<script src="kanban.js?v=46"></script>
-<script src="natal.js?v=46"></script>
-<script src="shared/kits.js?v=46"></script>
-<script src="shared/kits-ui.js?v=46"></script>
-<script src="kits-app.js?v=46"></script>
-<script src="dados.js?v=46"></script>
+<script src="shared/defaults.js?v=47"></script>
+<script src="shared/aparencia-cores.js?v=47"></script>
+<script src="aparencia.js?v=47"></script>
+<script src="app.js?v=47"></script>
+<script src="ler-pedido.js?v=47"></script>
+<script src="reabrir.js?v=47"></script>
+<script src="varios.js?v=47"></script>
+<script src="estoque.js?v=47"></script>
+<script src="kanban.js?v=47"></script>
+<script src="natal.js?v=47"></script>
+<script src="shared/kits.js?v=47"></script>
+<script src="shared/kits-ui.js?v=47"></script>
+<script src="kits-app.js?v=47"></script>
+<script src="dados.js?v=47"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
