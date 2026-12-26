@@ -61,7 +61,7 @@ input[type=checkbox], input[type=radio] { accent-color: ${a} !important; }
     pintaBarra();
   }
 
-  document.querySelector('#m-pane-settings .kgm-row-between').after(V.cartao({
+  document.querySelector('#m-tabela').after(V.cartao({
     opcoes: OPCOES, escolha,
     nota: 'Vale para este celular. Troca na hora e fica salvo. A imagem e a mensagem do cliente não mudam.',
     aoTrocar: (nova) => { escolha = nova; guarda(); aplica(); }
