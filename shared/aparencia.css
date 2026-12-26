@@ -1,0 +1,38 @@
+/* 🎨 Aparência em ⚙️ Ajustes (shared/aparencia-cores.js), na extensão e no aplicativo. Cores próprias, iguais em todas as opções. */
+#ap-card { flex: none; padding: 0; overflow: hidden; margin-bottom: 10px; }
+#ap-card button { font: inherit; cursor: pointer; background: none; color: #f1f5f9; text-align: left; box-sizing: border-box; }
+#ap-card button:focus-visible { outline: 3px solid #fde047; outline-offset: -3px; }
+.ap-abre { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0 14px; border: 0; font-weight: 700 !important; font-size: 16px !important; }
+.ap-abre span { margin-left: auto; font-weight: 500; color: #b6c2cd; }
+.ap-abre i { font-style: normal; transition: transform .15s; }
+.ap-abre[aria-expanded=true] i { transform: rotate(90deg); }
+#ap-lista { display: grid; gap: 10px; padding: 2px 14px 12px; }
+#ap-lista[hidden], .ap-mescla[hidden] { display: none; }
+.ap-ops { display: grid; gap: 8px; }
+.ap-op { display: flex; align-items: center; gap: 12px; padding: 8px; border: 2px solid rgba(255, 255, 255, .14); border-radius: 10px; font-weight: 700 !important; font-size: 15px !important; line-height: 1.25 !important; }
+.ap-op small { display: block; margin-top: 1px; font-weight: 500; font-size: 13px; color: #b6c2cd; }
+.ap-op > i { margin-left: auto; padding-right: 4px; font-style: normal; font-size: 17px; visibility: hidden; }
+.ap-op[aria-checked=true], .ap-cor[aria-checked=true] { border-color: #f1f5f9; }
+.ap-op[aria-checked=true] > i { visibility: visible; }
+.ap-mini { position: relative; flex: none; width: 64px; height: 34px; border-radius: 6px; }
+.ap-mini u { position: absolute; left: 6px; top: 7px; width: 52%; height: 6px; border-radius: 3px; }
+.ap-mini u + u { top: auto; bottom: 7px; width: 30%; }
+.ap-mescla { display: grid; gap: 10px; }
+.ap-duas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.ap-duas em { grid-column: 1 / -1; font-style: normal; font-weight: 700; font-size: 14px; color: #f1f5f9; }
+.ap-cor { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; padding: 0; border: 2px solid transparent; border-radius: 9px; font-size: 11.5px !important; }
+.ap-cor b { width: 24px; height: 24px; border-radius: 50%; }
+#ap-card p { margin: 0; font-size: 13px; line-height: 1.4; color: #b6c2cd; }
+
+/* Na extensão: painel estreito, medidas menores e duas opções por linha */
+#kgm-pane-settings .ap-abre { min-height: 44px; padding: 0 11px; font-size: 13px !important; }
+#kgm-pane-settings #ap-lista { padding: 2px 11px 11px; }
+#kgm-pane-settings .ap-ops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#kgm-pane-settings .ap-op { display: block; font-size: 12.5px !important; }
+#kgm-pane-settings .ap-op > i { display: none; }
+#kgm-pane-settings .ap-op small, #kgm-pane-settings #ap-card p { font-size: 11px; }
+#kgm-pane-settings .ap-mini { display: block; width: auto; margin-bottom: 7px; }
+#kgm-pane-settings .ap-op[data-op=mescla] { grid-column: 1 / -1; display: flex; gap: 10px; }
+#kgm-pane-settings .ap-op[data-op=mescla] .ap-mini { width: 84px; margin: 0; }
+#kgm-pane-settings .ap-duas em { font-size: 12px; }
+#kgm-pane-settings .ap-cor { min-height: 52px; font-size: 10.5px !important; }
