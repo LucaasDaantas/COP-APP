@@ -9,8 +9,9 @@ html, body { background: var(--m-bg); }
 #kgm-wa-panel { background: var(--m-bg); padding-bottom: var(--m-tabbar-h); }
 
 /* Cabeçalho: marca + duas pílulas de status */
-.kgm-wa-topbar { background: rgba(17, 27, 33, .88); -webkit-backdrop-filter: saturate(160%) blur(18px); backdrop-filter: saturate(160%) blur(18px);
-  border-bottom: 1px solid rgba(42, 57, 66, .7); padding: calc(10px + env(safe-area-inset-top)) 16px 10px; gap: 9px; }
+/* Cor cheia e sem backdrop-filter: é dela que o iOS tira a cor da barra de status, sem borrar o topo */
+.kgm-wa-topbar { background: #111b21;
+  border-bottom: 1px solid rgba(42, 57, 66, .7); padding: calc(10px + var(--m-safe-top)) 16px 10px; gap: 9px; }
 .kgm-wa-logo { width: 34px; height: 34px; border-radius: 10px; font-size: 18px; box-shadow: 0 4px 14px rgba(0, 168, 132, .35); }
 .kgm-wa-title { font-size: 20px; font-weight: 800; letter-spacing: -.3px; color: var(--m-text); }
 .kgm-wa-title .kgm-v-tag { font-size: 11px; vertical-align: 3px; }
@@ -169,7 +170,7 @@ html, body { background: var(--m-bg); }
 /* 📥 Reabrir proposta */
 .m-rp-open-btn { width: 100%; margin-top: 8px; border-radius: var(--m-r); min-height: 50px; background: rgba(0, 168, 132, .1); border: 1px solid rgba(0, 168, 132, .35); color: #6ee7b7; font: inherit; font-size: 15px; font-weight: 800; }
 .m-rp-open-btn small { font-weight: 600; color: var(--m-dim); }
-.m-rp-sheet .m-sheet-box { background: #1b262d; border-radius: 22px 22px 0 0; max-height: 92vh; overflow: auto; gap: 10px; animation: mLaUp2 .25s cubic-bezier(.16,1,.3,1); }
+.m-rp-sheet .m-sheet-box { background: #1b262d; border-radius: 22px 22px 0 0; max-height: min(92dvh, 100dvh - var(--m-safe-top)); overflow: auto; gap: 10px; animation: mLaUp2 .25s cubic-bezier(.16,1,.3,1); }
 @keyframes mLaUp2 { from { transform: translateY(40%); opacity: .4; } to { transform: none; opacity: 1; } }
 .m-rp-sheet .m-la-grab { width: 40px; height: 5px; border-radius: 9px; background: #3b4a54; margin: -4px auto 2px; }
 .m-rp-title { display: flex; justify-content: space-between; align-items: center; font-size: 17px; color: var(--m-text); }
@@ -213,7 +214,7 @@ html, body { background: var(--m-bg); }
 
 /* 💡 Sugestões de foto */
 .m-sg { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; position: fixed; inset: 0; z-index: 2147483647; background: #0b141a; color: #e9edef; display: flex; flex-direction: column; }
-.m-sg-head { padding: calc(env(safe-area-inset-top) + 12px) 14px 10px; border-bottom: 1px solid #2a3942; display: grid; gap: 10px; background: #111b21; }
+.m-sg-head { padding: calc(var(--m-safe-top) + 12px) 14px 10px; border-bottom: 1px solid #2a3942; display: grid; gap: 10px; background: #111b21; }
 .m-sg-top { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
 .m-sg-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .m-sg-tabs button { border: 1px solid #2a3942; background: #202c33; color: #cbd5e1; border-radius: 12px; min-height: 42px; padding: 4px; font-size: 12.5px; font-weight: 700; }
@@ -239,7 +240,7 @@ html, body { background: var(--m-bg); }
 /* 🔍 Ler pedido: tela cheia, com ✕ Fechar sempre no topo e ➕ Adicionar sempre embaixo; só a lista rola */
 .m-lp { background: #111b21; align-items: stretch; }
 .m-lp-box { max-height: none; height: 100%; overflow: hidden; padding: 0; gap: 0; border-top: 0; border-radius: 0; max-width: 640px; margin: 0 auto; }
-.m-lp-head { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 12px 8px 16px; border-bottom: 1px solid #2a3942; color: #e9edef; font-size: 17px; }
+.m-lp-head { flex: none; padding: calc(var(--m-safe-top) + 8px) 12px 8px 16px; border-bottom: 1px solid #2a3942; color: #e9edef; font-size: 17px; }
 .m-lp-x { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #2a3942; background: #202c33; color: #e9edef; font-size: 15px; font-weight: 700; flex: none; }
 .m-lp-toast { position: static; flex: none; margin: 8px 12px 0; }
 .m-lp-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px calc(20px + env(safe-area-inset-bottom)); }
@@ -393,7 +394,7 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-so-seg button[aria-pressed="true"] { border-color: #00a884; background: rgba(0, 168, 132, .18); color: #34d399; }
 .m-so-msg { white-space: pre-line; padding: 8px 10px; border-radius: 10px; background: #005c4b; color: #e9edef; font-size: 14px; line-height: 1.4; }
 .m-so-old { font-size: 12.5px; font-weight: 700; color: #fbbf24; }
-.m-so-sheet .m-sheet-box { box-sizing: border-box; max-height: 94vh; max-height: 94dvh; overflow-y: auto; overscroll-behavior: contain; }
+.m-so-sheet .m-sheet-box { box-sizing: border-box; max-height: min(94dvh, 100dvh - var(--m-safe-top)); overflow-y: auto; overscroll-behavior: contain; }
 
 /* 📦 aviso de estoque no Orçamento (só para quem monta a cotação) */
 .m-qw, .m-q-stock { padding: 9px 11px; border-radius: 11px; font-size: 13px; line-height: 1.4; border: 1px solid #3b4a54; color: #aebac1; }

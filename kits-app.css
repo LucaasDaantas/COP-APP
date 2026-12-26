@@ -8,3 +8,8 @@
 .kt-s-i b { font-size: 13.5px; }
 .kt-s-i small { font-size: 13px; }
 .kt-offer { min-height: 46px; border-radius: 12px; }
+/* O título da janela fica abaixo do borrão do iOS (veja --m-safe-top no mobile.css) */
+@media (max-width: 700px) {
+  .kt-back .kt-box { height: min(96dvh, 100dvh - var(--m-safe-top) + 16px); }
+  .kt-of .kt-box { height: auto; max-height: min(94dvh, 100dvh - var(--m-safe-top) + 16px); }
+}
