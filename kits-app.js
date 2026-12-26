@@ -1,5 +1,5 @@
-/* 📦 Montar kit no 🧾 Orçamento do celular. As contas (shared/kits.js) e a tela (shared/kits-ui.js) são as mesmas da extensão.
-   Os kits do vendedor ficam só neste celular (copc_kits). */
+/* 📦 Montar kit e 🧩 Vai junto no 🧾 Orçamento do celular. As contas (shared/kits.js) e a tela (shared/kits-ui.js) são as mesmas da extensão.
+   Os kits do vendedor ficam só neste celular (copc_kits), assim como as sugestões que ele não quer mais (copc_kits_never). */
 (() => {
   'use strict';
   const api = window.COP_api, K = window.COPKits;
@@ -32,8 +32,10 @@
     api.setItems(q.filter((i) => i.qty > 0));
   }
 
-  let onQuote = () => {};
-  new MutationObserver(() => onQuote()).observe(document.getElementById('kgm-quote-list'), { childList: true });
+  let onQuote = () => {}, onData = () => {}, last = '';
+  // Tabela nova, catálogo novo ou troca entre PSD e PSCF: os preços das sugestões mudam
+  const stamp = () => `${api.currentTier()}|${api.getProducts().length}`;
+  new MutationObserver(() => { const now = stamp(); if (now !== last) { last = now; onData(); } onQuote(); }).observe(document.getElementById('kgm-quote-list'), { childList: true });
 
   window.COPKitsUI.start({
     phone: true, products, change,
@@ -43,6 +45,15 @@
     barEl: () => document.getElementById('kt-bar'),
     loadKits: async () => read('copc_kits'),
     saveKits: async (l) => write('copc_kits', l),
-    onQuote: (f) => { onQuote = f; }
+    onQuote: (f) => { onQuote = f; },
+    loadNever: async () => read('copc_kits_never'),
+    saveNever: async (l) => write('copc_kits_never', l),
+    onData: (f) => { onData = f; last = stamp(); },
+    clientPrice: async () => (p) => p.p, // já vem em PSD ou PSCF, conforme o orçamento
+    offerLabel: '📋 Copiar mensagem',
+    offerTo: async () => '',
+    offer: async (text) => {
+      try { await navigator.clipboard.writeText(text); api.toast('📋 Mensagem copiada. Cole na conversa do cliente.'); } catch (e) { api.toast('Não consegui copiar. Segure o texto e toque em Copiar.', true); throw e; }
+    }
   });
 })();

@@ -1,4 +1,4 @@
-/* COP-Vendas · 📦 Montar kit (também usado pelo aplicativo) */
+/* COP-Vendas · 📦 Montar kit e 🧩 Vai junto (também usado pelo aplicativo) */
 .kt-open { display: block; width: 100%; box-sizing: border-box; min-height: 38px; margin: 0; border-radius: 8px; border: 1px solid rgba(0, 168, 132, .6); background: rgba(0, 168, 132, .16); color: #7ff0d2; font: 700 13px/1.2 "Segoe UI", -apple-system, sans-serif; cursor: pointer; }
 .kt-open small { font-weight: 500; color: #a9bcc5; font-size: 11.5px; }
 .kt-back { position: fixed; inset: 0; z-index: 2147483647; background: rgba(5, 12, 16, .72); display: flex; align-items: center; justify-content: center; padding: 16px; font: 14px/1.4 "Segoe UI", -apple-system, Roboto, sans-serif; color: #e9edef; }
@@ -84,6 +84,24 @@
 .kt-host:empty { display: none; }
 .kt-done { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(0, 168, 132, .18); border-radius: 9px; padding: 5px 10px; } .kt-done button { background: none; border: 0; color: #7dd3fc; font-weight: 700; min-height: 32px; }
 
+/* Faixa 🧩 Vai junto e janela 💬 Oferecer ao cliente */
+.kt-host .kt-warn { margin: 0; }
+.kt-strip { background: #17242b; border-radius: 10px; padding: 8px 10px 4px; }
+.kt-strip-h { display: flex; justify-content: space-between; align-items: center; } .kt-strip-h button { background: none; border: 0; color: #34d399; font-weight: 700; min-height: 30px; padding: 0 2px; }
+.kt-s { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px 26px; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid #22313a; }
+.kt-s-i b { color: #7ff0d2; font-size: 12.5px; } .kt-s-i span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .kt-s-i small { display: block; color: #a9bcc5; font-size: 12px; }
+.kt-s-p { font-weight: 700; white-space: nowrap; }
+.kt-plus { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #00a884; color: #04241c !important; font-size: 19px !important; font-weight: 800 !important; line-height: 1; padding: 0; }
+.kt-s .kt-x { min-width: 26px; padding: 0; }
+.kt-hid { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; color: #a9bcc5; font-size: 12.5px; }
+.kt-strip-h small { font-weight: 500; color: #a9bcc5; margin-left: 4px; }
+.kt-offer { display: block; width: 100%; min-height: 38px; margin: 6px 0 4px; border-radius: 8px; border: 1px solid #3b4a54; background: #202c33; font-weight: 600 !important; }
+.kt-of .kt-box { height: auto; max-height: 94vh; width: 520px; }
+.kt-of-l { padding: 6px 16px; } .kt-of-l label { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid #22313a; font-weight: 600; cursor: pointer; } .kt-of-l input { width: 20px; height: 20px; margin: 0; accent-color: #00a884; } .kt-of-l small { display: block; font-weight: 500; color: #a9bcc5; font-size: 12.5px; }
+.kt-of-t { padding: 10px 16px 14px; } .kt-of-t label { display: block; font-size: 13px; color: #a9bcc5; margin-bottom: 5px; } .kt-of-t textarea { width: 100%; background: #2a3942; border: 1px solid #3b4a54; border-radius: 10px; color: #fff; font: 14px/1.45 "Segoe UI", -apple-system, sans-serif; padding: 10px; resize: vertical; }
+.kt-of .kt-go { flex: 1; }
+.kt-of-t p { margin: 0 0 8px; font-size: 13.5px; }
+
 /* Celular: a janela ocupa a tela e os botões crescem */
 @media (max-width: 700px) {
   .kt-back { padding: 0; align-items: flex-end; }
@@ -96,4 +114,6 @@
   .kt-foot { flex-wrap: wrap; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); } .kt-foot .kt-sum { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: center; } .kt-foot > button { flex: 1; min-height: 48px; } .kt-foot > .kt-go { flex: 1.7; }
   .kt-name { flex-wrap: wrap; } .kt-name input { flex: 1 1 100%; } .kt-name button { flex: 1; min-height: 46px; }
   .kt-open { min-height: 46px; }
+  .kt-plus { width: 38px; height: 38px; } .kt-s { grid-template-columns: minmax(0, 1fr) auto 38px 30px; } .kt-s .kt-x { min-height: 40px; }
 }
+@media (max-width: 700px) { .kt-of-t textarea { font-size: 16px; } }
