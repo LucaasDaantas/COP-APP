@@ -1,7 +1,7 @@
 {
   "name": "Vendaliado",
   "short_name": "Vendaliado",
-  "description": "Cotação com fotos pelo celular (Vendaliado — Copiloto de Vendas)",
+  "description": "Cotação com fotos pelo celular (Vendaliado, seu aliado em cada venda)",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
