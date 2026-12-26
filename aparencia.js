@@ -16,7 +16,7 @@
 @supports (height: 100lvh) { :root { --ap-alto: 100lvh; } }
 html { background: ${V.PRETO} !important; }
 body { background: transparent !important; }
-body::before { content: ""; position: fixed; z-index: -1; top: var(--m-top, 96px); left: 0; right: 0; height: calc(var(--ap-alto) - var(--m-top, 96px)); background: ${deg}; pointer-events: none; }
+body::before { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: var(--ap-alto); background: ${deg} 0 var(--m-top, 96px) / 100% calc(100% - var(--m-top, 96px)) no-repeat ${doAlto()}; pointer-events: none; }
 #kgm-wa-panel { background: transparent !important; border-top: 0 !important; }
 #kgm-wa-panel .kgm-wa-topbar { background: ${doAlto()} !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; }
 #kgm-wa-panel .m-tabbar { background: rgba(11, 13, 16, .95) !important; }
@@ -42,6 +42,11 @@ input[type=checkbox], input[type=radio] { accent-color: ${a} !important; }
 `;
 
   // ---------- Aplicar ----------
+  // A barra de status só muda de cor depois da abertura, que é escura
+  let naAbertura = !!window.VDAbertura;
+  const pintaBarra = () => { if (barra && !naAbertura) barra.content = escolha.op === 'classico' ? corBarra : doAlto(); };
+  if (window.VDAbertura) window.VDAbertura.aoFim(() => { naAbertura = false; pintaBarra(); });
+  window.VDFundo = () => escolha.op === 'classico' ? '' : V.fundo(escolha); // a abertura termina nesta cor
   const estilo = document.createElement('style'); estilo.id = 'ap-cores';
   document.head.append(estilo);
   const barra = document.querySelector('meta[name=theme-color]'), corBarra = barra && barra.content;
@@ -53,7 +58,7 @@ input[type=checkbox], input[type=radio] { accent-color: ${a} !important; }
       catch (e) { return; } // sem os estilos à mão, o app abre no Clássico
     }
     estilo.textContent = escolha.op === 'classico' ? '' : V.recolore(originais, escolha) + (escolha.op === 'mescla' ? ajustesMescla(escolha.duas) : ajustesPadrao()) + fundo();
-    if (barra) barra.content = escolha.op === 'classico' ? corBarra : doAlto();
+    pintaBarra();
   }
 
   document.querySelector('#m-pane-settings .kgm-row-between').after(V.cartao({
