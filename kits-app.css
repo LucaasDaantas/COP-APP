@@ -1,0 +1,5 @@
+/* 📦 Montar kit no aplicativo: botão do 🧾 Orçamento e aviso com Desfazer (a janela usa styles/kits.css) */
+.kt-app-open { border-color: rgba(0, 168, 132, .6) !important; background: rgba(0, 168, 132, .18) !important; color: #7ff0d2 !important; }
+.kt-app-open small { color: #a9bcc5 !important; }
+.kt-host { font-size: 14px; margin: 10px 0; }
+.kt-host:empty { margin: 0; }
