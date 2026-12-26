@@ -16,8 +16,6 @@ html, body { background: var(--m-bg); }
 .kgm-wa-title { font-size: 20px; font-weight: 800; letter-spacing: -.3px; color: var(--m-text); }
 .kgm-wa-title .kgm-v-tag { font-size: 11px; vertical-align: 3px; }
 #m-btn-settings { display: none; }
-.kgm-pe-status-bar { min-height: 38px; border-radius: 999px; padding: 6px 14px; background: var(--m-card); border-color: transparent; font-size: 12.5px; color: #cbd5e1; }
-.kgm-pe-status-bar + .kgm-pe-status-bar { margin-top: -2px; }
 .m-pe-status-act { font-size: 12.5px; }
 
 /* Barra de abas embaixo, estilo iPhone */
@@ -445,8 +443,29 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .kgm-wa-topbar { padding: calc(6px + var(--m-safe-top)) 16px 6px; }
 .kgm-wa-logo.m-logo-img { width: 40px !important; height: 40px !important; }
 .m-tabela { display: grid; gap: 8px; }
-.m-tabela .kgm-pe-status-bar { min-height: 48px; margin: 0; padding: 8px 14px; border-radius: 14px; }
-.m-tabela .kgm-pe-status-text { white-space: normal; text-align: left; line-height: 1.35; }
+.m-rel-l { padding: 10px 14px; border-radius: 14px; background: #111b21; font-size: 14px; line-height: 1.35; }
+.m-rel-l b, .m-rel-l small { display: block; }
+.m-rel-l small { margin-top: 2px; font-size: 13px; color: #aebac1; }
+.m-rel-rot { font-style: normal; font-weight: 600; font-size: 13px; color: #7dd3fc; margin-left: 4px; }
+.m-rel-fotos { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; border: 0; color: inherit; font-family: inherit; text-align: left; }
+.m-rel-como { font-size: 13px; line-height: 1.45; color: #aebac1; }
+.m-rel-como summary { min-height: 40px; display: flex; align-items: center; color: #38bdf8; font-weight: 700; }
+.m-rel-como div { margin-bottom: 8px; }
+#m-rel-msg:empty { display: none; }
+/* 📦 conferência do estoque antes de gravar */
+.m-rel .m-sg-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; font-size: 14px; }
+.m-rel input[type=datetime-local] { box-sizing: border-box; width: 100%; min-width: 0; -webkit-appearance: none; appearance: none; }
+.m-rel-nome { overflow-wrap: anywhere; }
+.m-rel-ok { padding: 9px 11px; border-radius: 12px; background: rgba(52, 211, 153, .1); color: #6ee7b7; font-size: 13px; line-height: 1.4; }
+.m-rel-ns { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.m-rel-ns div { padding: 10px 12px; border-radius: 14px; background: #111b21; }
+.m-rel-ns b { display: block; font-size: 24px; }
+.m-rel-ns span { font-size: 13px; color: #aebac1; }
+.m-rel-fora summary { min-height: 40px; display: flex; align-items: center; color: #aebac1; }
+.m-rel-fora div { font-size: 13px; color: #aebac1; padding: 3px 0; }
+.m-rel-foot { padding: 10px 14px calc(env(safe-area-inset-bottom) + 12px); border-top: 1px solid #2a3942; background: #111b21; }
+.m-rel-foot button { width: 100%; min-height: 50px; }
+.m-rel-foot button:disabled { opacity: .45; }
 .m-importar { margin: 12px 0 4px; }
 /* 🟠 sinal na ⚙️ e aviso no cartão quando a tabela ou o estoque estiverem antigos ("warn" no nome: a Aparência mantém o laranja) */
 .m-tabbar .kgm-wa-tab.m-sinal-warn::after { content: ""; position: absolute; top: 5px; left: calc(50% + 8px); width: 11px; height: 11px; border-radius: 50%; background: #fb923c; box-shadow: 0 0 0 2px #111b21; }

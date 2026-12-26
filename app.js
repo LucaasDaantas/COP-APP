@@ -42,17 +42,17 @@ const entryText = async (f,e) => new Response(await entryStream(f,e)).text();
 function sharedStrings(x){ const out=[]; let p=0; while(true){ const s=x.indexOf('<si',p); if(s<0)break; const te=x.indexOf('>',s); if(x[te-1]==='/'){out.push('');p=te+1;continue;} const e=x.indexOf('</si>',te); if(e<0)break; const b=x.slice(te+1,e); let acc='',q=0;
   while(true){ const ts=b.indexOf('<t',q); if(ts<0)break; const nc=b[ts+2]; if(nc!=='>'&&nc!==' '&&nc!=='/'){q=ts+2;continue;} const tE=b.indexOf('>',ts); if(b[tE-1]==='/'){q=tE+1;continue;} const tc=b.indexOf('</t>',tE); if(tc<0)break; acc+=b.slice(tE+1,tc); q=tc+4; }
   out.push(decodeXml(acc)); p=e+5; } return out; }
-function rowCells(x,ss){ const cells=new Map(); let p=0,last=0; while(true){ const cs=x.indexOf('<c ',p); if(cs<0)break; const ce=x.indexOf('>',cs); const open=x.slice(cs,ce); const rM=/\br="([A-Za-z]+)\d+"/.exec(open);
+function rowCells(x,ss,num){ const cells=new Map(); let p=0,last=0; while(true){ const cs=x.indexOf('<c ',p); if(cs<0)break; const ce=x.indexOf('>',cs); const open=x.slice(cs,ce); const rM=/\br="([A-Za-z]+)\d+"/.exec(open);
   if(x[ce-1]==='/'){ last=rM?colIdx(rM[1]):last+1; p=ce+1; continue; }
   const end=x.indexOf('</c>',ce); if(end<0)break; const ci=rM?colIdx(rM[1]):last+1; last=ci; const tM=/\bt="([^"]+)"/.exec(open); const ty=tM?tM[1]:''; const inner=x.slice(ce+1,end); let v='';
   if(ty==='inlineStr'){ let q=0; while(true){ const ts=inner.indexOf('<t',q); if(ts<0)break; const te=inner.indexOf('>',ts); if(inner[te-1]==='/'){q=te+1;continue;} const tc=inner.indexOf('</t>',te); if(tc<0)break; v+=inner.slice(te+1,tc); q=tc+4; } v=decodeXml(v); }
-  else { const vs=inner.indexOf('<v>'); if(vs>=0){ const ve=inner.indexOf('</v>',vs); const raw=inner.slice(vs+3,ve); v= ty==='s' ? (ss[parseInt(raw,10)]||'') : (ty==='str'?decodeXml(raw):raw); } }
+  else { const vs=inner.indexOf('<v>'); if(vs>=0){ const ve=inner.indexOf('</v>',vs); const raw=inner.slice(vs+3,ve); v= ty==='s' ? (ss[parseInt(raw,10)]||'') : (ty==='str'?decodeXml(raw):num&&!ty&&raw!==''&&Number.isFinite(+raw)?+raw:raw); } }
   if(v!=='') cells.set(ci,v); p=end+4; } return cells; }
-async function streamRows(file,en,ss,onRow,onProg){
+async function streamRows(file,en,ss,onRow,onProg,num){
   const rd=(await entryStream(file,en)).getReader(); const dec=new TextDecoder(); let buf='',read=0,seen=0; const total=Math.max(en.uncompSize||1,1);
   while(true){ const {value,done}=await rd.read(); if(value){read+=value.byteLength; buf+=dec.decode(value,{stream:true});} else if(done) buf+=dec.decode();
     let cur=0; while(true){ const rs=buf.indexOf('<row ',cur); if(rs<0){ buf=done?'':buf.slice(Math.max(cur,buf.length-16)); break; } const te=buf.indexOf('>',rs); if(te<0){buf=buf.slice(rs);break;} if(buf[te-1]==='/'){cur=te+1;continue;}
-      const re=buf.indexOf('</row>',te); if(re<0){buf=buf.slice(rs);break;} const rn=parseInt((/\br="(\d+)"/.exec(buf.slice(rs,te))||[0,0])[1],10); const cells=rowCells(buf.slice(te+1,re),ss); cur=re+6; seen++;
+      const re=buf.indexOf('</row>',te); if(re<0){buf=buf.slice(rs);break;} const rn=parseInt((/\br="(\d+)"/.exec(buf.slice(rs,te))||[0,0])[1],10); const cells=rowCells(buf.slice(te+1,re),ss,num); cur=re+6; seen++;
       if(cells.size) onRow(rn,cells); if(seen%2500===0){ onProg&&onProg(read/total); await yieldUI(); } }
     if(done)break; }
 }
@@ -71,15 +71,19 @@ function hcol(hm,key){ let c=hm.get(nh(key)); if(c)return c; for(const a of (ALI
 function price(v){ if(v==null||v==='')return null; let n; if(typeof v==='number') n=v; else { let t=String(v).replace(/R\$|%|\s/g,''); if(t.includes(','))t=t.replace(/\./g,'').replace(',','.'); n=Number(t);} return Number.isFinite(n)&&n>0?Math.round(n*100)/100:null; }
 
 
+async function openBook(file){
+  const ents=await zipEntries(file); const wb=ents.get('xl/workbook.xml'), rels=ents.get('xl/_rels/workbook.xml.rels');
+  if(!wb||!rels) throw new Error('Estrutura do .xlsx não encontrada.');
+  const [wbX,relX]=await Promise.all([entryText(file,wb),entryText(file,rels)]);
+  const rel=new Map(); for(const m of relX.matchAll(/<Relationship\b[^>]*>/g)){ const id=/\bId="([^"]+)"/.exec(m[0]), tg=/\bTarget="([^"]+)"/.exec(m[0]); if(id&&tg){ let t=tg[1].replace(/^\/+/,''); if(!t.startsWith('xl/'))t='xl/'+t; rel.set(id[1],t);} }
+  const sheets=[]; for(const m of wbX.matchAll(/<sheet\b[^>]*>/g)){ const n=/\bname="([^"]+)"/.exec(m[0]), r=/\br:id="([^"]+)"/.exec(m[0]); if(n&&r) sheets.push({name:decodeXml(n[1]),path:rel.get(r[1])||''}); }
+  return {ents,sheets};
+}
 async function importXlsx(file){
   const pg=$('m-prog'); pg.style.display='block'; const bar=pg.firstElementChild; const setP=r=>bar.style.width=Math.round(r*100)+'%';
-  $('kgm-pe-status-text').textContent='⏳ Lendo '+file.name+'...'; showToast('⏳ Lendo a tabela…'); setP(.02);
+  setP(.02);
   try{
-    const ents=await zipEntries(file); const wb=ents.get('xl/workbook.xml'), rels=ents.get('xl/_rels/workbook.xml.rels');
-    if(!wb||!rels) throw new Error('Estrutura do .xlsx não encontrada.');
-    const [wbX,relX]=await Promise.all([entryText(file,wb),entryText(file,rels)]);
-    const rel=new Map(); for(const m of relX.matchAll(/<Relationship\b[^>]*>/g)){ const id=/\bId="([^"]+)"/.exec(m[0]), tg=/\bTarget="([^"]+)"/.exec(m[0]); if(id&&tg){ let t=tg[1].replace(/^\/+/,''); if(!t.startsWith('xl/'))t='xl/'+t; rel.set(id[1],t);} }
-    const sheets=[]; for(const m of wbX.matchAll(/<sheet\b[^>]*>/g)){ const n=/\bname="([^"]+)"/.exec(m[0]), r=/\br:id="([^"]+)"/.exec(m[0]); if(n&&r) sheets.push({name:decodeXml(n[1]),path:rel.get(r[1])||''}); }
+    const {ents,sheets}=await openBook(file);
     const find=n=>sheets.find(s=>norm(s.name)===norm(n));
     const tab=find('Tabela'); if(!tab||!ents.has(tab.path)) throw new Error('Aba "Tabela" não encontrada nesta planilha.');
     let ss=[]; const se=ents.get('xl/sharedStrings.xml'); if(se) ss=sharedStrings(await entryText(file,se)); setP(.12);
@@ -92,16 +96,21 @@ async function importXlsx(file){
       if(clean(g('uf destino')).toUpperCase()!=='PE') return;
       const codigo=normCod(clean(g('codigo produto'))); if(!codigo) return;
       const resumo=clean(g('produto/resumo')), desc=clean(g('descricao do produto'));
-      const rec={codigo,resumo:resumo||desc,descricao:desc||resumo,familia:clean(g('familia')),pp:price(g('pp')),psd:price(g('psd')),pscf:price(g('pscf')),qm:clean(g('qtd. multipla')),precoRef:normPrecoRef(g('preco referencia'))};
+      const rec={codigo,resumo:resumo||desc,descricao:desc||resumo,familia:clean(g('familia')),pp:price(g('pp')),psd:price(g('psd')),pscf:price(g('pscf')),qm:clean(g('qtd. multipla')),ean:clean(g('ean')).replace(/\D/g,''),precoRef:normPrecoRef(g('preco referencia'))};
       const prev=map.get(codigo); const sc=r=>(r.pp?1:0)+(r.psd?1:0)+(r.pscf?1:0); if(!prev||sc(rec)>=sc(prev)) map.set(codigo,rec);
     }, r=>setP(.15+r*.8));
     if(!hm) throw new Error('Cabeçalho da aba "Tabela" não reconhecido.');
+    // códigos trocados: o relatório de estoque às vezes ainda usa o código antigo
+    const trocas=[], tr=find('Troca de Codigo')||find('Troca de Código');
+    if(tr&&ents.has(tr.path)){ let tm=null,th=0; await streamRows(file,ents.get(tr.path),ss,(rn,cells)=>{
+      if(!tm){ const m=new Map(); for(const [ci,v] of cells.entries()){ const k=nh(v); if(k&&!m.has(k)) m.set(k,ci); } if(hcol(m,'codigo produto')&&hcol(m,'codigo antigo')){tm=m;th=rn;} return; }
+      if(rn<=th) return; const g=k=>normCod(clean(cells.get(hcol(tm,k))||'')), novo=g('codigo produto'), antigo=g('codigo antigo');
+      if(novo&&antigo&&novo!==antigo) trocas.push([novo,antigo]); }); }
     const list=[...map.values()]; if(!list.length) throw new Error('Nenhum produto com UF Destino = PE.');
-    const m={mes,n:list.length,quando:new Date().toLocaleDateString('pt-BR'),demo:false};
+    const m={mes,n:list.length,quando:new Date().toLocaleDateString('pt-BR'),demo:false,trocas};
     await idbPut('kv','pe',list); await idbPut('kv','meta',m);
     setData(list,m); setP(1); showToast('✅ '+list.length.toLocaleString('pt-BR')+' produtos PE carregados');
-  }catch(err){ $('kgm-pe-status-text').textContent='📂 Importar Tabela Intelbras PE (.xlsx)'; showToast('❌ '+err.message,true); }
-  setTimeout(()=>pg.style.display='none',800);
+  } finally{ setTimeout(()=>pg.style.display='none',800); }
 }
 
 /* ---------- estado ---------- */
@@ -311,10 +320,11 @@ function catProducts(){ const linked=new Set(); b2b.forEach(d=>{ if(d&&d.i) link
     out.push({ codigo:cod, resumo:c.n, descricao:c.m||'', familia:c.d||'', pp:0, psd:0, pscf:0, qm:'', cat:true, marca:c.m||'', dept:c.d||'', novo:!!c.novo, _s:norm(c.n+' '+(c.m||'')+' '+(c.d||'')) }); });
   return out; }
 function rebuildProducts(){ buildAutoLinks(); products=catProducts().concat(peList); byCod=new Map(products.map(p=>[p.codigo,p])); }
+function paintTable(){ $('kgm-pe-status-text').innerHTML = `<b>📊 Tabela PE</b><small>${meta ? esc((meta.mes?meta.mes+' · ':'')+meta.n.toLocaleString('pt-BR')+' itens') : 'ainda não importada · planilha .xlsx da Intelbras'}</small>`; }
 function setData(list,m){
   peList=list.map(p=>({...p,_s:norm(p.codigo+' '+p.resumo+' '+p.descricao+' '+p.familia)})); meta=m;
   rebuildProducts();
-  $('kgm-pe-status-text').textContent = '📊 Tabela PE'+(m.mes?' · '+m.mes:'')+' · '+m.n.toLocaleString('pt-BR')+' itens';
+  paintTable();
   search(); renderQuote(); paintOld();
 }
 /* ---------- 🟠 sinal na ⚙️: tabela de mês anterior ou estoque com 2 dias ou mais ---------- */
@@ -323,9 +333,9 @@ const MESES=['janeiro','fevereiro','marco','abril','maio','junho','julho','agost
 function tableMonth(m){ const re=/(\d{1,2})\/(\d{1,2})\/(\d{4})/, d=re.exec(m.mes||'')||re.exec(m.quando||''); if(!d) return null;
   const dm=+d[2]-1, nm=MESES.findIndex(x=>norm(m.mes||'').includes(x)), mm=nm<0?dm:nm;
   const y=+d[3]+(mm-dm<-6?1:mm-dm>6?-1:0); return y*12+mm; }
-function paintOld(){ const av=[], n=new Date(), tm=meta?tableMonth(meta):null;
+function paintOld(){ if(window.COP_relatorios) window.COP_relatorios.paint(); const av=[], n=new Date(), tm=meta?tableMonth(meta):null;
   if(tm!==null&&tm<n.getFullYear()*12+n.getMonth()) av.push(`⚠️ A Tabela PE é de ${MESES[tm%12].replace('marco','março')}. Importe a deste mês.`);
-  const e=window.COP_estoque?window.COP_estoque.oldest():''; if(e) av.push(`⚠️ ${e}. Importe um relatório novo no computador.`);
+  const e=window.COP_estoque?window.COP_estoque.oldest():''; if(e) av.push(`⚠️ ${e}. Importe um relatório novo.`);
   const el=$('m-velho'); el.hidden=!av.length; el.innerHTML=av.map(t=>`<div>${esc(t)}</div>`).join('');
   const b=document.querySelector('.kgm-wa-tab[data-tab="settings"]'); b.classList.toggle('m-sinal-warn',!!av.length); if(av.length) b.setAttribute('aria-label','Ajustes, com aviso'); else b.removeAttribute('aria-label'); }
 
@@ -478,12 +488,12 @@ $('m-file-photo').addEventListener('change', async e=>{ const f=e.target.files[0
 
 /* ---------- arquivo de fotos do Dashboard (📱 Fotos p/ celular) ---------- */
 let manualPhotos = new Set(ls.get('copc_manual_photos', []));
-function renderPhotoBar(){ const n=fotos.size; let t = n ? `📷 ${n.toLocaleString('pt-BR')} foto${n===1?'':'s'}` : '📷 Nenhuma foto importada';
+function renderPhotoBar(){ const n=fotos.size; let t = n ? `${n.toLocaleString('pt-BR')} foto${n===1?'':'s'}` : 'nenhuma foto ainda';
   if(cat.size) t+=` · 🛒 ${cat.size.toLocaleString('pt-BR')} no catálogo`;
   if(b2b.size||autoLink.size) t+=` · 🔗 ${(b2b.size+autoLink.size).toLocaleString('pt-BR')} ligados ao B2B`;
   if(cloud&&cloud.dev&&cloud.at) t+=` · ☁️ ${cloudWhen(cloud.at)}`;
   if(typeof cloudErr!=='undefined'&&cloudErr&&cloud&&cloud.dev) t='⚠️ Nuvem com erro (veja ⚙️ Ajustes) · '+t;
-  $('m-photo-text').textContent = t; }
+  $('m-photo-text').innerHTML = `<b>📷 Fotos e preços do B2B</b><small>${esc(t)}</small>`; }
 async function importPhotosFile(file){
   try{
     const data=JSON.parse(await file.text());
@@ -905,10 +915,7 @@ if($('m-btn-refresh-app')) $('m-btn-refresh-app').onclick=fullAppUpdate;
 if($('m-btn-app-update')) $('m-btn-app-update').onclick=fullAppUpdate;
 $('m-settings-back').onclick=()=>openTab('quote');
 $('m-set-save').onclick=()=>{ settings={...settings,sellerName:$('m-set-seller').value.trim(),companyName:$('m-set-company').value.trim(),defaultPayment:$('m-set-pay').value.trim(),defaultValidity:$('m-set-val').value.trim()}; ls.set('copc_settings',{sellerName:settings.sellerName,companyName:settings.companyName,defaultPayment:settings.defaultPayment,defaultValidity:settings.defaultValidity}); ls.set('copc_ai_key',$('m-set-aikey').value.trim()); showToast('💾 Configurações salvas'); openTab('quote'); };
-$('kgm-pe-status-bar').onclick=()=>$('m-file-xlsx').click();
-document.addEventListener('click',e=>{ if(e.target.closest('[data-importar]')) $('m-file-xlsx').click(); });
-$('m-photo-bar').onclick=()=>{ if(cloud&&cloud.dev) cloudPull(true); else $('m-file-fotos').click(); };
-$('m-file-fotos').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPhotosFile(f); });
+$('m-photo-bar').onclick=()=>{ if(cloud&&cloud.dev) cloudPull(true); else $('m-file-rel').click(); };
 function quoteTier(){ return items.length&&items.every(i=>i.tier==='pscf') ? 'pscf' : 'psd'; }
 function addLine(cod,qty,forceTier){ const p=byCod.get(cod); if(!p)return; let tier=forceTier||(p.cat?'b2b':quoteTier()); if(!forceTier&&!(p[tier]>0)) tier = p.psd>0?'psd':(p.pscf>0?'pscf':tier);
   const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=qty; else items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:cod,name:p.resumo,qty,tier,manualPrice:0});
@@ -918,9 +925,9 @@ function openSettingsPane(){ $('m-btn-settings').click(); }
 function addRaw(it){ items.push({id:'m'+Date.now()+Math.random().toString(36).slice(2,6),codigo:it.codigo||'',name:it.name,qty:Math.max(1,it.qty|0),tier:it.tier||'psd',manualPrice:it.manualPrice>0?it.manualPrice:0}); }
 function reopenQuote(list, client, fresh){ if(fresh){ items=[]; delete quote.sentId; quote.company=''; quote.requester=''; } list.forEach(addRaw); if(client&&(client.company||client.requester)){ quote.company=client.company||''; quote.requester=client.requester||''; } fillQuoteFields(); renderQuote(); search(); openTab('quote'); }
 function tierPrices(cod){ const p=byCod.get(cod); if(!p) return null; const r=priceRuleOf(p); const d=b2bOf(cod); const o={}; if(r.canPPPlus) o.ppplus=r.ppPlus; else if(r.canPP) o.pp=p.pp; if(p.psd>0) o.psd=p.psd; if(p.pscf>0) o.pscf=p.pscf; if(d) o.b2b=d.p; return {name:p.resumo, prices:o}; }
-window.COP_api = { items:()=>items, setItems:l=>{ items=l; renderQuote(); search(); }, catOf:id=>cat.get(id), b2bOf, priceRuleOf, oneText, share, toFile:dataUrlToFile, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, tierName, startLp, endLp, currentTier:quoteTier, stock:paintStock, brl, toast:showToast, openTab, openSettings:openSettingsPane, cloudKey:()=>(cloud&&cloud.dev)||'', cloudRpc };
+window.COP_api = { items:()=>items, setItems:l=>{ items=l; renderQuote(); search(); }, catOf:id=>cat.get(id), b2bOf, priceRuleOf, oneText, share, toFile:dataUrlToFile, addFromSheet, search, refresh:()=>{ renderQuote(); search(); }, getProducts:()=>products, foto:getFoto, byCod:c=>byCod.get(c), addLine, addManual, reopenQuote, tierPrices, tierName, startLp, endLp, currentTier:quoteTier, stock:paintStock, brl, toast:showToast, openTab, openSettings:openSettingsPane, cloudKey:()=>(cloud&&cloud.dev)||'', cloudRpc,
+  importXlsx, importPhotos:importPhotosFile, openBook, entryText, sharedStrings, streamRows, table:()=>({list:peList,meta}), catNames:()=>Object.fromEntries([...cat].map(([id,c])=>[id,c.n])) };
 window.COP_importPhotosFile = importPhotosFile; // usado pela prévia para receber o arquivo do Dashboard
-$('m-file-xlsx').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importXlsx(f); });
 $('kgm-b2b-query').addEventListener('input',()=>{ if(window.COP_varios) window.COP_varios.newQuery(); search(); });
 fillQuoteFields();
 $('kgm-q-payment').placeholder=settings.defaultPayment||'';
@@ -992,7 +999,7 @@ const ro=new ResizeObserver(()=>document.documentElement.style.setProperty('--m-
   rebuildProducts();
   renderPhotoBar();
   const list=await idbGet('kv','pe'), m=await idbGet('kv','meta');
-  if(list&&list.length&&m) setData(list,m); else { renderQuote(); search(); }
+  if(list&&list.length&&m) setData(list,m); else { paintTable(); renderQuote(); search(); }
   renderCloud();
 
   // Nada de baixar nem perguntar durante a abertura, para ela não engasgar

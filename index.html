@@ -10,18 +10,18 @@
 <meta name="apple-mobile-web-app-title" content="Vendaliado">
 <meta name="theme-color" content="#111b21">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=48">
-<link rel="icon" href="icons/icon-192.png?v=48">
-<link rel="stylesheet" href="styles/whatsapp.css?v=48">
-<link rel="stylesheet" href="mobile.css?v=48">
-<link rel="stylesheet" href="app-theme.css?v=48">
-<link rel="stylesheet" href="styles/kits.css?v=48">
-<link rel="stylesheet" href="kits-app.css?v=48">
-<link rel="stylesheet" href="shared/aparencia.css?v=48" data-ap-fixo>
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=49">
+<link rel="icon" href="icons/icon-192.png?v=49">
+<link rel="stylesheet" href="styles/whatsapp.css?v=49">
+<link rel="stylesheet" href="mobile.css?v=49">
+<link rel="stylesheet" href="app-theme.css?v=49">
+<link rel="stylesheet" href="styles/kits.css?v=49">
+<link rel="stylesheet" href="kits-app.css?v=49">
+<link rel="stylesheet" href="shared/aparencia.css?v=49" data-ap-fixo>
 </head>
 <body>
 <div id="m-splash" class="m-splash" role="img" aria-label="Vendaliado. Da conversa ao pedido!"><canvas></canvas></div>
-<script src="abertura.js?v=48"></script>
+<script src="abertura.js?v=49"></script>
 <div id="kgm-wa-root">
   <aside id="kgm-wa-panel">
     <div class="kgm-wa-topbar">
@@ -35,9 +35,8 @@
           <button id="m-btn-settings" class="kgm-wa-icon-btn" title="Configurações">⚙️</button>
         </div>
       </div>
-      <input type="file" id="m-file-xlsx" accept=".xlsx" hidden>
+      <input type="file" id="m-file-rel" multiple accept=".xlsx,.xls,.pdf,.csv,.txt,.json,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain,application/json" hidden>
       <input type="file" id="m-file-photo" accept="image/*" hidden>
-      <input type="file" id="m-file-fotos" accept=".json,application/json" hidden>
     </div>
 
     <nav class="kgm-wa-tabs m-tabbar">
@@ -225,17 +224,23 @@
         <button id="m-settings-back" class="kgm-link">← Voltar</button>
       </div>
       <div class="kgm-card m-tabela" id="m-tabela">
-        <strong>📊 Tabela PE e fotos</strong>
+        <strong>📂 Importar relatórios</strong>
         <div id="m-velho" class="m-velho-warn" hidden></div>
-        <button type="button" id="kgm-pe-status-bar" class="kgm-pe-status-bar" title="Importar Tabela Intelbras PE (.xlsx)">
-          <span id="kgm-pe-status-text" class="kgm-pe-status-text">📂 Importar Tabela Intelbras PE (.xlsx)</span>
-          <span class="m-pe-status-act">Importar</span>
-        </button>
-        <button type="button" id="m-photo-bar" class="kgm-pe-status-bar" title="Importar o arquivo de fotos gerado no Dashboard (📱 Fotos p/ celular)">
-          <span id="m-photo-text" class="kgm-pe-status-text">📷 Nenhuma foto importada</span>
+        <button type="button" id="m-rel-add" class="kgm-btn-primary">➕ Adicionar relatório</button>
+        <div id="m-rel-msg" class="kgm-hint-xs" role="status"></div>
+        <div class="m-prog" id="m-prog"><i></i></div>
+        <div id="m-rel-err" class="m-cloud-err" role="alert" hidden></div>
+        <div class="m-rel-l" id="kgm-pe-status-text"></div>
+        <div class="m-rel-l" id="m-rel-est"></div>
+        <button type="button" id="m-photo-bar" class="m-rel-l m-rel-fotos">
+          <span id="m-photo-text"></span>
           <span class="m-pe-status-act">Importar fotos</span>
         </button>
-        <div class="m-prog" id="m-prog"><i></i></div>
+        <details class="m-rel-como"><summary>Como trazer o arquivo para o celular</summary>
+          <div><b>Tabela PE:</b> a planilha .xlsx da Intelbras.</div>
+          <div><b>Estoque:</b> no WinThor, rotina 286 - Consultar Produtos. Filial: Todas. Estoque: maior que 0. Análise de estoque disp.: Venda. O resto em Todos. Salve em PDF.</div>
+          <div>Mande o arquivo para você por e-mail ou WhatsApp, abra no iPhone e toque em Compartilhar → Salvar em Arquivos. Depois volte aqui e toque em ➕ Adicionar relatório.</div>
+        </details>
       </div>
       <div class="kgm-card m-cloud-card" id="m-cloud">
         <strong>☁️ Ligar ao computador</strong>
@@ -264,7 +269,7 @@
       </div>
       <div class="kgm-card">
         <strong>📦 Banco de estoque</strong>
-        <div class="kgm-hint-xs">Recife e Olinda, de todos os produtos do relatório importado no Dashboard.</div>
+        <div class="kgm-hint-xs">Recife e Olinda, de todos os produtos do último relatório.</div>
         <button id="m-est-open" class="kgm-btn-primary">📦 Ver o estoque</button>
       </div>
       <div class="kgm-card">
@@ -329,20 +334,23 @@
     <div id="m-lp-foot" class="m-lp-foot" hidden><button type="button" id="m-lp-add" class="kgm-btn-primary m-lp-add">➕ Adicionar ao Orç.</button></div>
   </div>
 </div>
-<script src="shared/defaults.js?v=48"></script>
-<script src="shared/aparencia-cores.js?v=48"></script>
-<script src="aparencia.js?v=48"></script>
-<script src="app.js?v=48"></script>
-<script src="ler-pedido.js?v=48"></script>
-<script src="reabrir.js?v=48"></script>
-<script src="varios.js?v=48"></script>
-<script src="estoque.js?v=48"></script>
-<script src="kanban.js?v=48"></script>
-<script src="natal.js?v=48"></script>
-<script src="shared/kits.js?v=48"></script>
-<script src="shared/kits-ui.js?v=48"></script>
-<script src="kits-app.js?v=48"></script>
-<script src="dados.js?v=48"></script>
+<script src="shared/defaults.js?v=49"></script>
+<script src="shared/aparencia-cores.js?v=49"></script>
+<script src="aparencia.js?v=49"></script>
+<script src="app.js?v=49"></script>
+<script src="ler-pedido.js?v=49"></script>
+<script src="reabrir.js?v=49"></script>
+<script src="varios.js?v=49"></script>
+<script src="estoque.js?v=49"></script>
+<script src="shared/estoque-relatorio.js?v=49"></script>
+<script src="shared/estoque-pdf.js?v=49"></script>
+<script src="relatorios.js?v=49"></script>
+<script src="kanban.js?v=49"></script>
+<script src="natal.js?v=49"></script>
+<script src="shared/kits.js?v=49"></script>
+<script src="shared/kits-ui.js?v=49"></script>
+<script src="kits-app.js?v=49"></script>
+<script src="dados.js?v=49"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

@@ -21,7 +21,6 @@ html, body { margin: 0; background: #111b21; }
 .kgm-qty-btn { min-width: 40px; min-height: 40px; font-size: 18px; }
 .kgm-qty-val { width: 48px !important; }
 .kgm-price-inline { width: 110px !important; }
-.kgm-pe-status-bar { font-size: 13px; min-height: 40px; }
 .m-pe-status-act { color: #38bdf8; font-weight: 700; flex: none; }
 .m-tag { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
 .m-prog { height: 4px; border-radius: 4px; background: #2a3942; overflow: hidden; display: none; }
