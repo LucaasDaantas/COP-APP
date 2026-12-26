@@ -1,4 +1,4 @@
-/* COP-Vendas · Tela do 📦 Montar kit, igual na extensão e no aplicativo.
+/* COP-Vendas · Tela do 📦 Montar kit e da faixa 🧩 Vai junto, igual na extensão e no aplicativo.
    COPKitsUI.start(host): host lê e grava a cotação, traz os produtos (Tabela PE) e guarda os kits do vendedor. */
 (() => {
   'use strict';
@@ -12,6 +12,7 @@
   function start(host) {
     let P = {}, ALL = [];
     let quote = [], kits = [], tab = 'cam', view = 'home', S = {}, box = null, find = null, naming = '', lastAdd = null;
+    let gone = new Set(), never = new Set(), lastGone = null, more = false; // Vai junto: escondidos nesta cotação e para sempre
 
     const fresh = (type) => ({ type, inp: K.TYPES[type] ? K.defaults(type) : {}, picks: {}, off: {}, qty: {}, extras: [], id: '', name: '' });
     const cur = () => S[tab] || (S[tab] = fresh(tab));
@@ -37,15 +38,39 @@
       return true;
     }
 
-    /* ---------- aviso com Desfazer, logo abaixo dos produtos ---------- */
+    /* ---------- embaixo dos produtos: aviso com Desfazer e faixa Vai junto ---------- */
     const sig = (l) => l.map((x) => `${x.code || x.name}:${x.qty}`).sort().join('|');
-    function bar() {
+    async function strip() {
       const el = host.barEl(); if (!el) return;
-      el.innerHTML = lastAdd ? `<div class="kt-done"><span>✅ ${esc(lastAdd.text)}</span><button type="button" data-kt="undo">Desfazer</button></div>` : '';
+      quote = await host.items();
+      const t = K.together(quote, P), all = t.list.filter((r) => !never.has(r.role)), list = all.filter((r) => !gone.has(r.role));
+      const hidden = t.list.length - list.length, show = more ? list : list.slice(0, 3);
+      el.innerHTML = `${lastAdd ? `<div class="kt-done"><span>✅ ${esc(lastAdd.text)}</span><button type="button" data-kt="undo">Desfazer</button></div>` : ''}
+        ${t.warns.map((w) => `<div class="kt-warn">⚠️ ${esc(w)}</div>`).join('')}
+        ${list.length ? `<div class="kt-strip"><div class="kt-strip-h"><b>🧩 Vai junto <small>só você vê</small></b><button type="button" data-kt="addall">Colocar ${list.length === 1 ? 'este' : `os ${list.length}`}</button></div>
+          ${show.map((r) => { const p = P[r.code]; return `<div class="kt-s"><div class="kt-s-i"><b>${r.qty}× ${esc(r.label)}</b><span>${esc(p.n)}</span><small>${r.ok ? '' : '⚠️ '}${esc(r.why)}</small></div><div class="kt-s-p">${brl(p.p)}</div><button type="button" class="kt-plus" data-kt="add1" data-r="${r.role}" aria-label="Colocar ${esc(r.label)} no orçamento">+</button><button type="button" class="kt-x" data-kt="hide" data-r="${r.role}" aria-label="Não quero ${esc(r.label)}">✕</button></div>`; }).join('')}
+          ${list.length > 3 ? `<button type="button" class="kt-link" data-kt="more">${more ? 'Mostrar menos' : `Mostrar mais ${list.length - 3}`}</button>` : ''}<button type="button" class="kt-offer" data-kt="offer">💬 Oferecer ao cliente</button></div>` : ''}
+        ${hidden ? `<div class="kt-hid">${lastGone ? `<span>${esc(lastGone.label)} escondido.</span><button type="button" class="kt-link" data-kt="never">Nunca mais sugerir</button>` : `<span>${hidden} ${hidden === 1 ? 'sugestão escondida' : 'sugestões escondidas'}</span>`}<button type="button" class="kt-link" data-kt="back">Mostrar de novo</button></div>` : ''}`;
+      el._list = list;
     }
-    async function put(list, text) { await host.change(list, 1); lastAdd = { list, text, sig: sig(await host.items()) }; bar(); }
-    async function undo() { if (!lastAdd) return; const l = lastAdd.list; lastAdd = null; bar(); await host.change(l, -1); host.toast('↩ Desfeito'); }
+    async function put(list, text) { await host.change(list, 1); lastAdd = { list, text, sig: sig(await host.items()) }; await strip(); }
+    async function undo() { if (!lastAdd) return; const l = lastAdd.list; lastAdd = null; await host.change(l, -1); await strip(); host.toast('↩ Desfeito'); }
     const asItem = (r) => ({ code: r.code, name: r.name || P[r.code].n, price: r.price != null ? r.price : P[r.code].p, qty: r.qty });
+
+    /* ---------- oferecer ao cliente: escreve a mensagem, nunca envia ---------- */
+    async function offer(list) {
+      // Preço da mensagem = o que o cliente vai ver na cotação (com o acréscimo ou a tabela em uso)
+      const price = await host.clientPrice(), val = (r) => price(P[r.code]) * r.qty, to = await host.offerTo();
+      const m = document.createElement('div'); m.className = 'kt-back kt-of';
+      m.innerHTML = `<div class="kt-box" role="dialog" aria-modal="true" aria-label="Oferecer ao cliente" tabindex="-1"><div class="kt-head"><strong>💬 Oferecer ao cliente</strong><button type="button" class="kt-close" data-x>✕ Fechar</button></div><div class="kt-body"><div class="kt-of-l">${list.map((r, n) => `<label><input type="checkbox" data-n="${n}" checked><span>${r.qty}× ${esc(r.label)}<small>${esc(P[r.code].n)}</small></span><b>${brl(val(r))}</b></label>`).join('')}</div><div class="kt-of-t">${to ? `<p>Vai para a conversa de <b>${esc(to)}</b>.</p>` : ''}<label for="kt-msg">Mensagem, pode mudar o texto</label><textarea id="kt-msg" rows="10"></textarea></div></div><div class="kt-foot"><button type="button" class="kt-go" data-w>${host.offerLabel}</button></div></div>`;
+      const ta = m.querySelector('textarea'), go = m.querySelector('[data-w]');
+      const text = () => { const l = list.filter((_, n) => m.querySelector(`[data-n="${n}"]`).checked); go.disabled = !l.length;
+        ta.value = !l.length ? '' : `Para completar o seu pedido, sugiro também:\n\n${l.map((r) => `• ${r.qty}x ${r.label} (${P[r.code].n}): ${brl(val(r))}`).join('\n')}\n\nTotal desses itens: ${brl(l.reduce((a, r) => a + val(r), 0))}\n\nQuer que eu inclua na sua cotação?`; };
+      m.addEventListener('change', (e) => { if (e.target.dataset.n) text(); });
+      m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') m.remove(); });
+      m.addEventListener('click', async (e) => { if (e.target.closest('[data-x]')) m.remove(); else if (e.target === go && ta.value.trim()) { await host.offer(ta.value); m.remove(); } });
+      document.body.append(m); text(); m.querySelector('.kt-box').focus({ preventScroll: true });
+    }
 
     /* ---------- janela Montar kit: 1 o que o cliente quer, 2 perguntas, 3 padrão, 4 conferir ---------- */
     async function open() {
@@ -196,10 +221,28 @@
 
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-kt-open]')) { open(); return; }
-      const el = host.barEl(); if (el && el.contains(e.target) && e.target.closest('[data-kt="undo"]')) undo();
+      const el = host.barEl(), b = el && el.contains(e.target) && e.target.closest('[data-kt]'); if (!b) return;
+      const r = (el._list || []).find((x) => x.role === b.dataset.r);
+      switch (b.dataset.kt) {
+        case 'undo': undo(); break;
+        case 'add1': lastGone = null; put([asItem(r)], `${r.qty}× ${r.label} no orçamento`); break;
+        case 'addall': lastGone = null; put(el._list.map(asItem), `${el._list.length} ${el._list.length === 1 ? 'produto' : 'produtos'} no orçamento`); break;
+        case 'offer': offer(el._list); break;
+        case 'hide': gone.add(r.role); lastGone = r; strip(); break;
+        case 'never': never.add(lastGone.role); host.saveNever([...never]); host.toast(`${lastGone.label} não será mais sugerido`); lastGone = null; strip(); break;
+        case 'back': gone.clear(); never.clear(); host.saveNever([]); lastGone = null; strip(); break;
+        case 'more': more = !more; strip(); break;
+      }
     });
-    // A cotação mudou por outro caminho (item tirado, outra cotação aberta): o Desfazer já não vale
-    host.onQuote(async () => { if (lastAdd && sig(await host.items()) !== lastAdd.sig) { lastAdd = null; bar(); } });
+    host.onQuote(async () => {
+      const now = await host.items(); if (!now.length) { gone.clear(); lastGone = null; }
+      // A cotação mudou por outro caminho (item tirado, outra cotação aberta): o Desfazer já não vale
+      if (lastAdd && sig(now) !== lastAdd.sig) lastAdd = null;
+      strip();
+    });
+    // Tabela nova, backup importado ou painel que acabou de aparecer
+    const reload = async () => { never = new Set(await host.loadNever()); await load(); await strip(); };
+    host.onData(reload); reload();
   }
   window.COPKitsUI = { start };
 })();

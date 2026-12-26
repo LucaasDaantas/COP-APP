@@ -1,4 +1,4 @@
-/* COP-Vendas · Regras do 📦 Montar kit.
+/* COP-Vendas · Regras do 📦 Montar kit e do 🧩 Vai junto.
    Só contas, sem tela: o mesmo arquivo serve para a extensão e para o aplicativo.
    ok: 1 = conta tirada do manual, da ficha técnica ou da Tabela; ok: 0 = proposta nossa, o vendedor confere. */
 (function (root) {
@@ -484,6 +484,44 @@
     }
   }
 
+  // Papéis que já estão na cotação (para não sugerir de novo)
+  const HAVE = {
+    grav: (p) => p.f === 'DVR' || p.f === 'NVR',
+    hd: (p) => p.f === 'HD' || /WD\d{2,3}PU|DISCO R[IÍ]G|^HD \d+ ?TB/i.test(p.n) || HAS_HD.test(p.n),
+    fonte: (p) => /^FONTE|\bEFM? \d{4}/i.test(p.n), bnc: (p) => /\bBNC\b/i.test(p.n), p4: (p) => /\bP4\b/i.test(p.n),
+    cabo: (p) => /^CABO|COAXIAL|\bUTP\b/i.test(p.n), balun: (p) => /BALUN|^VB \d/i.test(p.n), switch: (p) => /SWITCH|^S\d{4}/i.test(p.n), rj45: (p) => /RJ-?45/i.test(p.n),
+    bat: (p) => p.f === 'Baterias' || /BATERIA 12/i.test(p.n), sir: (p) => /\bSIR(ENE)? |^XSS/i.test(p.n + ' '), placaadv: (p) => /ADVERT/i.test(p.n),
+    xas: (p) => /\bXAS/i.test(p.n), ivp: (p) => /\bIVP/i.test(p.n), ctl: (p) => /\bXAC/i.test(p.n), placa: (p) => /\bRM C[MP]/i.test(p.n), fone: (p) => /TDMI|INTERFONE/i.test(p.n), tag: (p) => /\bTH \d{4}/i.test(p.n)
+  };
+
+  /* Vai junto: só sugere o que falta e só para produtos que as regras acima conhecem. list = [{code, name, qty}] */
+  function together(list, P) {
+    const its = list.map((x) => ({ p: P[x.code] || { k: x.code, n: x.name || '', f: '' }, q: Number(x.qty) || 1 }));
+    const have = (r) => its.some((x) => HAVE[r] && HAVE[r](x.p));
+    const out = [], warns = [];
+    const push = (r) => { if (!have(r.role) && !out.some((o) => o.role === r.role)) out.push(r); };
+    const mk = (role, label, code, qty, why, ok) => P[code] && push({ role, label, code, qty, why, ok });
+    const cams = (fam) => its.filter((x) => x.p.f === fam && /VHD|VHL|VIP/i.test(x.p.n));
+    for (const [fam, tec] of [['Cameras Analogicas', 'ana'], ['Cameras IP', 'ip']]) {
+      const c = cams(fam); if (!c.length) continue;
+      const n = c.reduce((s, x) => s + x.q, 0), g = its.find((x) => HAVE.grav(x.p));
+      const k = build('cam', { n, tec, cabo: have('balun') ? 'utp' : 'coax' }, { cam: c[0].p.k, ...(g ? { grav: g.p.k } : {}) }, P);
+      k.rows.filter((r) => !['cam', 'camd', 'caixa'].includes(r.role)).forEach((r) => push({ ...r, why: r.role === 'cabo' ? 'Conta com 25 m por câmera. Ajuste a quantidade' : r.why }));
+      if (g && g.p.ch && g.p.ch * g.q < n) warns.push(`O gravador da cotação tem ${g.p.ch * g.q} canais e são ${n} câmeras.`);
+    }
+    if (its.some((x) => HAVE.grav(x.p) && !HAS_HD.test(x.p.n))) mk('hd', 'HD', '4600075', 1, 'O gravador vem sem HD. O tamanho depende de quantos dias quer gravar', 0);
+    for (const { p, q } of its) {
+      if (p.f === 'Cercas Eletricas' && /^ELC|ELC \d/i.test(p.n)) { mk('bat', 'Bateria', '4821000', q, 'A central vem sem bateria. 12 V 7 Ah', /6012/.test(p.n) ? 1 : 0); mk('sir', 'Sirene', '4543544', q, '1 por central', 0); mk('placaadv', 'Placa de advertência', 'b4031', 4, 'Uma a cada 10 metros de muro. Ajuste a quantidade', 0); }
+      if (p.k === '4543512' || p.k === '4543516') { const b = p.k === '4543516';
+        mk('xas', 'Sensor de abertura', b ? '4541032' : '4540040', 1, '1 por porta ou janela', 1); mk('ivp', 'Sensor de presença', b ? '4541034' : '4541073', 1, '1 por ambiente', b ? 1 : 0); mk('ctl', 'Controle remoto', b ? '4543513' : '4540005', 1, 'Para ligar e desligar', 1); mk('sir', 'Sirene', b ? '4543514' : '4543544', q, '1 por central', b ? 1 : 0); if (!b) mk('bat', 'Bateria', '4821000', q, '12 V 7 Ah, para funcionar sem energia', 0); }
+      const pl8 = { 4503003: '4503300', 4503001: '4503300', 4500037: '4920439', 4920433: '4920439', 4920519: '4920464', 4503204: '4920464' }[p.k];
+      if (pl8) { mk('placa', 'Placa de ramais', pl8, 1, 'A central vem sem placa. Ajuste a quantidade', 1); mk('fone', 'Interfone', '4502101', 1, '1 por apartamento. Ajuste a quantidade', 1); }
+      const col = /^Collective (\d+)i$/.exec(p.n);
+      if (col) { const n = Number(col[1]) * q; mk('fone', 'Interfone', '4502101', n, '1 por apartamento', 1); mk('fonte', 'Fonte 12 V 1 A', '4301240', q, 'O porteiro não vem com fonte', 0); mk('tag', 'Chaveiro de acesso', '4684015', n, '1 por apartamento', 0); }
+    }
+    return { list: out, warns };
+  }
+
   /* Produtos que as contas usam e não estão na Tabela PE, pelo código do B2B: nome e preço de dez/2026.
      Se o catálogo do B2B já tiver o produto, valem o nome e o preço dele. */
   const SITE = [
@@ -533,5 +571,5 @@
     return out;
   }
 
-  root.COPKits = { TYPES, PADS, defaults, clean, asked, optsOf, answers, catalog, build };
+  root.COPKits = { TYPES, PADS, defaults, clean, asked, optsOf, answers, catalog, build, together };
 })(typeof window !== 'undefined' ? window : globalThis);

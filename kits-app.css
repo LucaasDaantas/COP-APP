@@ -1,5 +1,10 @@
-/* 📦 Montar kit no aplicativo: botão do 🧾 Orçamento e aviso com Desfazer (a janela usa styles/kits.css) */
+/* 📦 Montar kit e 🧩 Vai junto no aplicativo: botão do 🧾 Orçamento, sugestões e aviso com Desfazer (a janela usa styles/kits.css) */
 .kt-app-open { border-color: rgba(0, 168, 132, .6) !important; background: rgba(0, 168, 132, .18) !important; color: #7ff0d2 !important; }
 .kt-app-open small { color: #a9bcc5 !important; }
 .kt-host { font-size: 14px; margin: 10px 0; }
 .kt-host:empty { margin: 0; }
+.kt-strip { border-radius: 16px; padding: 12px 12px 8px; }
+.kt-strip-h { font-size: 15px; }
+.kt-s-i b { font-size: 13.5px; }
+.kt-s-i small { font-size: 13px; }
+.kt-offer { min-height: 46px; border-radius: 12px; }
