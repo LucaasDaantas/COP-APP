@@ -448,3 +448,7 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-tabela .kgm-pe-status-bar { min-height: 48px; margin: 0; padding: 8px 14px; border-radius: 14px; }
 .m-tabela .kgm-pe-status-text { white-space: normal; text-align: left; line-height: 1.35; }
 .m-importar { margin: 12px 0 4px; }
+/* 🟠 sinal na ⚙️ e aviso no cartão quando a tabela ou o estoque estiverem antigos ("warn" no nome: a Aparência mantém o laranja) */
+.m-tabbar .kgm-wa-tab.m-sinal-warn::after { content: ""; position: absolute; top: 5px; left: calc(50% + 8px); width: 11px; height: 11px; border-radius: 50%; background: #fb923c; box-shadow: 0 0 0 2px #111b21; }
+.m-velho-warn { display: grid; gap: 4px; color: #fdba74; font-size: 14px; line-height: 1.35; }
+.m-velho-warn[hidden] { display: none; }

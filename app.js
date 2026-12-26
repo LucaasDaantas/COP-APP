@@ -315,8 +315,19 @@ function setData(list,m){
   peList=list.map(p=>({...p,_s:norm(p.codigo+' '+p.resumo+' '+p.descricao+' '+p.familia)})); meta=m;
   rebuildProducts();
   $('kgm-pe-status-text').textContent = '📊 Tabela PE'+(m.mes?' · '+m.mes:'')+' · '+m.n.toLocaleString('pt-BR')+' itens';
-  search(); renderQuote();
+  search(); renderQuote(); paintOld();
 }
+/* ---------- 🟠 sinal na ⚙️: tabela de mês anterior ou estoque com 2 dias ou mais ---------- */
+const MESES=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+// mês da tabela em nº (ano*12+mês). O nome do mês manda; a data serve para o ano (ou para o mês, se não houver nome)
+function tableMonth(m){ const re=/(\d{1,2})\/(\d{1,2})\/(\d{4})/, d=re.exec(m.mes||'')||re.exec(m.quando||''); if(!d) return null;
+  const dm=+d[2]-1, nm=MESES.findIndex(x=>norm(m.mes||'').includes(x)), mm=nm<0?dm:nm;
+  const y=+d[3]+(mm-dm<-6?1:mm-dm>6?-1:0); return y*12+mm; }
+function paintOld(){ const av=[], n=new Date(), tm=meta?tableMonth(meta):null;
+  if(tm!==null&&tm<n.getFullYear()*12+n.getMonth()) av.push(`⚠️ A Tabela PE é de ${MESES[tm%12].replace('marco','março')}. Importe a deste mês.`);
+  const e=window.COP_estoque?window.COP_estoque.oldest():''; if(e) av.push(`⚠️ ${e}. Importe um relatório novo no computador.`);
+  const el=$('m-velho'); el.hidden=!av.length; el.innerHTML=av.map(t=>`<div>${esc(t)}</div>`).join('');
+  const b=document.querySelector('.kgm-wa-tab[data-tab="settings"]'); b.classList.toggle('m-sinal-warn',!!av.length); if(av.length) b.setAttribute('aria-label','Ajustes, com aviso'); else b.removeAttribute('aria-label'); }
 
 /* ---------- busca (mesmo cartão da Tabela PE da extensão) ---------- */
 function photoBtn(cod){ const f=getFoto(cod); return `<button type="button" class="m-photo${f?' has':''}" data-photo="${esc(cod)}" title="Escolher foto da galeria">${f?`<img src="${f}" alt="">`:'📷<br>Foto'}</button>`; }
@@ -436,7 +447,7 @@ renderTierSeg();
   totals(); save();
 }
 // 📦 aviso de estoque nos itens, no resumo e ao lado do Enviar (só na tela: não entra na mensagem). Atualiza sem redesenhar, para não perder o que está sendo digitado
-function paintStock(){ const c=window.COP_estoque?window.COP_estoque.quoteCheck(items):null;
+function paintStock(){ paintOld(); const c=window.COP_estoque?window.COP_estoque.quoteCheck(items):null;
   items.forEach((_,i)=>{ const el=$('m-w'+i); if(!el) return; const x=c&&c.lines[i]; el.hidden=!x; el.className='m-qw'+(x?' is-'+x.st:''); el.textContent=x?`${{falta:'❌',junta:'⚠️',duvida:'📦'}[x.st]} ${x.msg}`:''; });
   const box=$('m-q-stock'), dk=$('m-dock-w'); const pl=(n,a,b)=>`${n} ${n===1?a:b}`;
   const p=c?[c.falta&&pl(c.falta,'produto com falta','produtos com falta'),c.junta&&pl(c.junta,'só juntando as filiais','só juntando as filiais'),c.duvida&&pl(c.duvida,'para conferir','para conferir')].filter(Boolean):[];

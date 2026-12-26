@@ -135,8 +135,15 @@
       }
     } catch (_) {} finally { busy = false; }
   }
+  // relatório com 2 dias ou mais (dias do calendário), para o sinal na ⚙️: a filial mais antiga primeiro
+  function oldest() {
+    const l = ['r', 'o'].filter((b) => data[b] && Number.isFinite(Date.parse(data[b].at || ''))).map((b) => ({ b, t: Date.parse(data[b].at) }))
+      .map((x) => ({ ...x, n: Math.round((day(Date.now()) - day(x.t)) / 86400000) })).sort((a, b) => b.n - a.n);
+    if (!l.length || l[0].n < 2) return '';
+    return `Estoque${l.length > 1 && l[1].n === l[0].n ? '' : ` de ${NAMES[l[0].b]}`} de ${when(data[l[0].b].at).txt}`;
+  }
   // dados da leitura antiga pelo B2B
   ['copc_estoque', 'copc_estoque_marca'].forEach((k) => localStorage.removeItem(k));
-  window.COP_estoque = { line, open, sync, forClient, sendInfo, quoteCheck, state, stamp: () => (has() ? stamp() : null) };
+  window.COP_estoque = { line, open, sync, forClient, sendInfo, quoteCheck, state, oldest, stamp: () => (has() ? stamp() : null) };
   A().stock(); // o Orçamento pode ter sido desenhado antes deste arquivo carregar
 })();
