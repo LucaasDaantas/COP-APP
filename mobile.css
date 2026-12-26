@@ -183,82 +183,12 @@ body.m-lp-open { overflow: hidden; }
 .m-sheet-opt.is-pp { border-color: rgba(250, 204, 21, .48); background: rgba(250, 204, 21, .1); color: #fef08a; }
 .kgm-pay-chip { min-height: 36px; padding: 6px 11px; font-size: 13px; }
 
-/* ⚡ Tela de abertura animada (splash screen) */
-.m-splash {
-  position: fixed; inset: 0; z-index: 2147483647;
-  background: radial-gradient(circle at 50% 38%, #10323a 0%, #0b141a 62%, #070d11 100%);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: calc(28px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
-  cursor: pointer; user-select: none; -webkit-user-select: none;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  transition: opacity .45s cubic-bezier(.4, 0, .2, 1), transform .45s cubic-bezier(.4, 0, .2, 1);
-}
-.m-splash.hide { opacity: 0; transform: scale(1.05); pointer-events: none; }
-.m-splash-glow {
-  position: absolute; width: 260px; height: 260px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 168, 132, .34) 0%, rgba(56, 189, 248, .12) 45%, transparent 72%);
-  filter: blur(18px); animation: mSpGlow 2.4s ease-in-out infinite;
-}
-.m-splash-emblem { position: relative; width: 92px; height: 92px; display: grid; place-items: center; margin-bottom: 22px; }
-.m-splash-ring {
-  position: absolute; inset: -10px; border-radius: 28px;
-  border: 1.5px solid rgba(0, 168, 132, .45);
-  animation: mSpRing 1.5s cubic-bezier(.2, .8, .2, 1) forwards;
-}
-.m-splash-ring.r2 { inset: -22px; border-radius: 34px; border-color: rgba(56, 189, 248, .25); animation-delay: .18s; }
-.m-splash-icon {
-  position: relative; width: 84px; height: 84px; border-radius: 24px;
-  background: linear-gradient(145deg, #00c49a 0%, #00a884 55%, #047857 100%);
-  box-shadow: 0 14px 36px rgba(0, 168, 132, .45), inset 0 1px 1px rgba(255, 255, 255, .35);
-  display: grid; place-items: center; font-size: 42px;
-  animation: mSpPop .65s cubic-bezier(.16, 1, .3, 1) forwards;
-}
-.m-splash-title {
-  position: relative; font-size: 28px; font-weight: 800; letter-spacing: -.4px; color: #f8fafc;
-  display: flex; align-items: center; gap: 8px;
-  opacity: 0; transform: translateY(12px); animation: mSpUp .55s .2s cubic-bezier(.16, 1, .3, 1) forwards;
-}
-.m-splash-badge {
-  font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 99px;
-  background: rgba(56, 189, 248, .18); border: 1px solid rgba(56, 189, 248, .4); color: #7dd3fc;
-}
-.m-splash-sub {
-  position: relative; margin-top: 6px; font-size: 13px; font-weight: 600; color: #94a3b8; letter-spacing: .3px; text-align: center;
-  opacity: 0; transform: translateY(10px); animation: mSpUp .55s .34s cubic-bezier(.16, 1, .3, 1) forwards;
-}
-.m-splash-bar-wrap {
-  position: relative; width: 190px; height: 5px; border-radius: 99px;
-  background: rgba(255, 255, 255, .09); overflow: hidden; margin-top: 28px;
-  opacity: 0; animation: mSpFade .4s .42s ease forwards;
-}
-.m-splash-bar {
-  height: 100%; width: 0%; border-radius: 99px;
-  background: linear-gradient(90deg, #00a884, #38bdf8, #34d399);
-  animation: mSpLoad 2.4s .42s cubic-bezier(.4, 0, .2, 1) forwards;
-}
-.m-splash-status {
-  position: relative; margin-top: 10px; font-size: 11.5px; color: #64748b; font-weight: 600;
-  opacity: 0; animation: mSpFade .4s .48s ease forwards;
-}
-.m-splash-foot {
-  position: absolute; bottom: calc(22px + env(safe-area-inset-bottom));
-  font-size: 11px; color: #475569; letter-spacing: 1.4px; font-weight: 700; text-transform: uppercase;
-  opacity: 0; animation: mSpFade .5s .52s ease forwards;
-}
-@keyframes mSpPop { 0% { opacity: 0; transform: scale(.55) rotate(-8deg); } 70% { opacity: 1; transform: scale(1.06) rotate(2deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
-@keyframes mSpRing { 0% { opacity: 0; transform: scale(.7); } 50% { opacity: .9; } 100% { opacity: .35; transform: scale(1.06); } }
-@keyframes mSpUp { to { opacity: 1; transform: translateY(0); } }
-@keyframes mSpFade { to { opacity: 1; } }
-@keyframes mSpLoad { 0% { width: 0%; } 55% { width: 72%; } 100% { width: 100%; } }
-@keyframes mSpGlow { 0%, 100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.12); opacity: 1; } }
-/* abertura com o ícone novo (C) */
-.m-splash-icon { background: #0b141a; overflow: hidden; box-shadow: 0 14px 36px rgba(0, 168, 132, .35), 0 0 0 1px rgba(56, 189, 248, .18); }
-.m-splash-icon img { width: 100%; height: 100%; display: block; }
+/* Abertura: desenhada pelo abertura.js */
+.m-splash { position: fixed; inset: 0; z-index: 2147483647; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+.m-splash canvas { display: block; width: 100%; height: 100%; }
+.m-splash.hide { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 /* versão beta */
-.m-splash-beta { font-size: 10.5px; font-weight: 900; letter-spacing: 1.2px; padding: 3px 8px; border-radius: 99px; background: rgba(250, 204, 21, .16); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; }
 .m-beta { display: inline-block; vertical-align: middle; font-size: 9.5px; font-weight: 900; letter-spacing: .6px; padding: 2px 7px; border-radius: 99px; background: rgba(250, 204, 21, .16); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; }
-.m-splash-foot { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .m-splash-foot .m-splash-beta { font-size: 9.5px; padding: 2px 7px; letter-spacing: 1px; }
-.m-splash-v { text-transform: none; }
 /* topo: ícone novo + "vendaliado v1.0" + selo BETA, sem nada cortado */
 .kgm-wa-logo.m-logo-img { background: none !important; box-shadow: none !important; overflow: hidden; padding: 0; flex: 0 0 auto; }
 .kgm-wa-logo.m-logo-img img { width: 100%; height: 100%; display: block; }
@@ -271,16 +201,8 @@ body.m-lp-open { overflow: hidden; }
 .kgm-wa-logo.m-logo-img { width: 46px !important; height: 46px !important; border-radius: 12px !important; }
 .kgm-wa-brand { gap: 10px; }
 @media (max-width: 360px) { .kgm-wa-logo.m-logo-img { width: 40px !important; height: 40px !important; border-radius: 10px !important; } }
-/* marca Vendaliado: símbolo sem fundo no topo, nome desenhado e abertura em azul e laranja */
+/* marca Vendaliado: símbolo sem fundo no topo e nome desenhado */
 .m-nome { display: block; height: 23px; width: auto; flex: 0 0 auto; }
 .kgm-wa-title .m-nome { position: relative; top: 2px; }
-.m-splash-title .m-nome { height: 32px; }
-.m-splash-emblem { margin-bottom: 38px; }
 .kgm-wa-logo.m-logo-img { border-radius: 0 !important; overflow: visible; }
-.m-splash { background: radial-gradient(circle at 50% 38%, #0c2a3d 0%, #0b141a 62%, #070d11 100%); }
-.m-splash-glow { background: radial-gradient(circle, rgba(2, 132, 199, .36) 0%, rgba(251, 146, 60, .12) 48%, transparent 72%); }
-.m-splash-ring { border-color: rgba(2, 132, 199, .6); }
-.m-splash-ring.r2 { border-color: rgba(251, 146, 60, .4); }
-.m-splash-icon { background: #fff; box-shadow: 0 14px 36px rgba(2, 132, 199, .35); }
-.m-splash-bar { background: linear-gradient(90deg, #0284c7, #38bdf8, #fb923c); }
 @media (max-width: 360px) { .kgm-wa-title .m-nome { height: 18px; } }
