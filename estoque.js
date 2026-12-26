@@ -1,5 +1,6 @@
 /* Vendaliado no celular: 📦 estoque de Recife e Olinda, do banco de dados.
    O banco é preenchido pelo relatório de estoque importado no Dashboard. O app só mostra, sempre com a data do relatório.
+   Relatório importado no próprio celular (relatorios.js) fica com cel: true e vale até o computador mandar um mais novo.
    { r: { at, items: { código da Tabela PE ou B2B-id: quantidade } }, o: { … } } — cada filial tem a data do seu relatório.
    complete: o relatório traz tudo o que tem estoque; doubt: códigos parecidos, sem certeza. */
 (function () {
@@ -102,7 +103,7 @@
     $('m-est-b').innerHTML = has()
       ? `<div class="kgm-hint-xs">Relatório de ${stamp().txt}. O número vale para essa hora.</div><div class="m-est-l">${l.slice(0, max).map((x) => { const f = A().foto(x.p.codigo);
         return `<div class="m-est-r">${f ? `<img src="${f}" alt="" loading="lazy">` : '<span class="m-lp-nof">sem foto</span>'}<div class="m-est-i"><b>${esc(x.p.resumo)}</b><small>${x.p.cat ? 'Só no B2B' : `Cód. ${esc(x.p.codigo)}`}</small>${pills(x.p.codigo)}</div></div>`; }).join('') || '<div class="kgm-empty">Nenhum produto aqui.</div>'}</div>${l.length > max ? `<button type="button" class="kgm-btn-secondary" data-more="1">Mostrar mais (${(l.length - max).toLocaleString('pt-BR')})</button>` : ''}`
-      : '<div class="kgm-empty">Ainda não chegou nenhum relatório. No computador: Dashboard → 📱 Celular → 📦 Banco de estoque.</div>';
+      : '<div class="kgm-empty">Ainda não chegou nenhum relatório. Importe em ⚙️ Ajustes → 📂 Importar relatórios, ou no Dashboard do computador.</div>';
   }
   function open() {
     $('m-est')?.remove(); tab = 'ok'; query = ''; max = PAGE;
@@ -129,12 +130,20 @@
       const r = await A().cloudRpc('cop_estoque_get', { p_dev: key, p_since: has() ? localStorage.getItem(AT) : null }, 30000);
       // updated_at vazio: o computador ligado hoje não tem relatório; não mostra o de outro
       if (r && r.ok && key === A().cloudKey() && (r.banco || (!r.updated_at && has()))) {
-        data = r.banco || {};
+        const mine = data; data = { ...(r.banco || {}) };
+        ['r', 'o'].forEach((b) => { if (mine[b] && mine[b].cel && !(data[b] && Date.parse(data[b].at) >= Date.parse(mine[b].at))) data[b] = mine[b]; });
         try { localStorage.setItem(DATA, JSON.stringify(data)); localStorage.setItem(AT, r.updated_at || ''); } catch (_) {}
         A().stock(); if ($('m-est')) draw(); else { const y = window.scrollY; A().search(); window.scrollTo(0, y); }
       }
     } catch (_) {} finally { busy = false; }
   }
+  // 📂 relatório importado neste celular: só entra a filial que veio
+  function put(bank) {
+    const next = { ...data }; Object.entries(bank).forEach(([b, d]) => { next[b] = { ...d, cel: true }; });
+    try { localStorage.setItem(DATA, JSON.stringify(next)); } catch (_) { return false; }
+    data = next; A().stock(); A().search(); return true;
+  }
+  const reports = () => ['r', 'o'].filter((b) => data[b]).map((b) => ({ b, name: NAMES[b], at: data[b].at, when: when(data[b].at).txt, cel: !!data[b].cel }));
   // relatório com 2 dias ou mais (dias do calendário), para o sinal na ⚙️: a filial mais antiga primeiro
   function oldest() {
     const l = ['r', 'o'].filter((b) => data[b] && Number.isFinite(Date.parse(data[b].at || ''))).map((b) => ({ b, t: Date.parse(data[b].at) }))
@@ -144,6 +153,6 @@
   }
   // dados da leitura antiga pelo B2B
   ['copc_estoque', 'copc_estoque_marca'].forEach((k) => localStorage.removeItem(k));
-  window.COP_estoque = { line, open, sync, forClient, sendInfo, quoteCheck, state, oldest, stamp: () => (has() ? stamp() : null) };
+  window.COP_estoque = { line, open, sync, put, reports, forClient, sendInfo, quoteCheck, state, oldest, stamp: () => (has() ? stamp() : null) };
   A().stock(); // o Orçamento pode ter sido desenhado antes deste arquivo carregar
 })();
