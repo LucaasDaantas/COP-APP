@@ -4,7 +4,7 @@
    São dois relógios: "t" (o que entra) e "z" (o que sai). Sem toque eles andam juntos. No toque, a saída começa na hora enquanto a entrada
    continua de onde estava: por isso não há pulo, em qualquer momento. */
 (() => {
-function criaAbertura(tela, nome, fundoApp, pe = () => 0) {
+function criaAbertura(tela, nome, fundoApp) {
   const c = tela.getContext('2d'), AZUL = '#0284c7', LARANJA = '#fb923c', TAU = Math.PI * 2;
   let W = 0, H = 0, K = 1, X = 0, Y = 0, R = 0;
   const lim = (x) => x < 0 ? 0 : x > 1 ? 1 : x, faixa = (t, a, b) => lim((t - a) / (b - a)), mix = (a, b, p) => a + (b - a) * p;
@@ -141,13 +141,14 @@ function criaAbertura(tela, nome, fundoApp, pe = () => 0) {
     const entra = (a) => sai(faixa(t, a, a + .8)), puxa = (d) => Math.pow(faixa(z, 2.02 + d, 2.56 + d), 2.6);
     const texto = (y, a, abaixo, de, foge, fn) => { const e = entra(a), p = puxa(.04); if (e <= 0 || p >= 1 || corte < a + .06) return; const s = mix(.86, 1, e) * mix(1, .16, p);
       c.save(); c.globalAlpha = lim(e * 1.25) * Math.pow(1 - p, foge); c.translate(X, mix(mix(y - de * K, y, e), Y + abaixo * .16 * K, p)); c.scale(s, s); fn(e); c.restore(); };
-    const yN = Y + 138 * K;
-    texto(yN, .9, 0, 60, 1.1, (e) => { const l = 214 * K, z = l / 5081.5; c.scale(z, z); c.translate(-11 - 5081.5 / 2, 377); const meio = 11 + 5081.5 / 2, larg = 3900 * e; // a cor se revela do meio para as pontas, com a borda macia
+    const yN = Y + 138 * K, FONTE = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif', SELO = 94 * K; // SELO: largura de v1.0 + BETA depois do nome
+    const selo = (e) => { const x = (214 - 94) / 2 * K, a = faixa(e, .7, 1); if (a <= 0) return; c.save(); c.globalAlpha *= a; c.translate(x, 0); // o conjunto nome + selo fica centralizado
+      c.font = `700 ${14 * K}px ${FONTE}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#94a3b8'; c.fillText('v1.0', 9 * K, 15.6 * K, 29 * K);
+      const q = new Path2D(), px = 45 * K, py = -5.5 * K, l = 49 * K, h = 20 * K; q.roundRect ? q.roundRect(px, py, l, h, h / 2) : q.rect(px, py, l, h); c.fillStyle = 'rgba(250,204,21,.16)'; c.fill(q); c.strokeStyle = 'rgba(250,204,21,.45)'; c.lineWidth = 1; c.stroke(q);
+      c.fillStyle = '#fde047'; c.font = `900 ${11 * K}px ${FONTE}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BETA', px + l / 2, py + h / 2 + .5 * K); c.restore(); };
+    texto(yN, .9, 0, 60, 1.1, (e) => { selo(e); const l = 214 * K, z = l / 5081.5; c.translate(-SELO / 2, 0); c.scale(z, z); c.translate(-11 - 5081.5 / 2, 377); const meio = 11 + 5081.5 / 2, larg = 3900 * e; // a cor se revela do meio para as pontas, com a borda macia
       nome.forEach(([cor, p]) => { if (e >= .97) c.fillStyle = cor; else { const g = c.createLinearGradient(meio - larg, 0, meio + larg, 0), sem = cor === '#fff' ? 'rgba(255,255,255,0)' : cor + '00'; [[0, sem], [.32, cor], [.68, cor], [1, sem]].forEach(([q, k]) => g.addColorStop(q, k)); c.fillStyle = g; } c.fill(p); }); });
     texto(yN + 34 * K, 1.12, 34, 12, 1.8, () => { c.fillStyle = '#b3c3cf'; c.font = `600 ${14.5 * K}px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Da conversa ao pedido!', 0, 0); });
-    const eV = suave(faixa(t, 1, 1.5)) * (1 - suave(faixa(z, 2.0, 2.4)));
-    if (eV > 0) { const y = H - 34 - pe(); c.save(); c.globalAlpha = eV; c.textBaseline = 'middle'; c.font = '700 11px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'; c.textAlign = 'right'; c.fillStyle = '#6f8290'; c.fillText('v1.0', X - 10, y);
-      c.beginPath(); const q = new Path2D(); q.roundRect ? q.roundRect(X, y - 9, 44, 18, 9) : q.rect(X, y - 9, 44, 18); c.fillStyle = 'rgba(250,204,21,.16)'; c.fill(q); c.strokeStyle = 'rgba(250,204,21,.45)'; c.lineWidth = 1; c.stroke(q); c.fillStyle = '#fde047'; c.font = '900 9.5px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif'; c.textAlign = 'center'; c.fillText('BETA', X + 22, y + .5); c.restore(); }
 
     // o V: assenta, recebe o impacto, comprime e a câmera passa pelo meio dele
     const aperto = b > 0 ? .2 * Math.exp(-5.5 * b) * Math.sin(Math.min(b * 13, Math.PI)) : 0, antes = .06 * recolhe(0);
@@ -216,9 +217,7 @@ function criaAbertura(tela, nome, fundoApp, pe = () => 0) {
   }
 
   try {
-    const pe = document.createElement('i'); pe.style.cssText = 'position:absolute;visibility:hidden;height:env(safe-area-inset-bottom,0px)'; tela.append(pe);
-    const area = pe.offsetHeight; pe.remove();
-    abertura = criaAbertura(tela.querySelector('canvas'), NOME.map(([cor, d]) => [cor, new Path2D(d)]), fundoApp, () => area);
+    abertura = criaAbertura(tela.querySelector('canvas'), NOME.map(([cor, d]) => [cor, new Path2D(d)]), fundoApp);
     abertura.mede(); addEventListener('resize', mede);
     setTimeout(() => window.VDAbertura.pronto(), 6000); // garantia para nunca travar
     setTimeout(fim, 12000);
