@@ -428,3 +428,15 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-nt-styles { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; } .m-nt-chip { flex: none; }
 .m-nt-text { field-sizing: content; min-height: 150px; }
 #kgm-wa-panel:has(#kgm-pane-natal.active) .kgm-pe-status-bar { display: none; } .m-nt-card { scroll-margin-top: 90px; }
+
+/* 📲 Levar meus dados (dados.js) */
+.m-dados { display: flex; flex-direction: column; gap: 8px; }
+.m-dados [data-dados] { display: grid; gap: 10px; }
+.m-dados .kgm-btn-primary, .m-dados .kgm-btn-secondary { min-height: 46px; }
+.m-dados .kgm-link { min-height: 40px; justify-self: center; }
+.m-dd-l { margin: 0; padding: 10px 12px; list-style: none; display: grid; gap: 6px; border-radius: 12px; background: #111b21; font-size: 14px; }
+.m-dd-cod { display: grid; justify-items: center; gap: 2px; padding: 10px; border: 1px solid #38bdf8; border-radius: 12px; }
+.m-dd-cod small { font-size: 12.5px; color: #aebac1; }
+.m-dd-cod b { font: 700 26px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 3px; -webkit-user-select: all; user-select: all; }
+.m-dd-av { padding: 9px 11px; border-radius: 12px; background: rgba(251, 191, 36, .1); color: #fcd34d; font-size: 13px; line-height: 1.4; }
+.m-dd-ir { white-space: normal; line-height: 1.4; display: block; margin: 14px auto 0; min-height: 44px; }
