@@ -1,4 +1,4 @@
-/* COP Cotação: ☑️ vários produtos da Busca de uma vez.
+/* Vendaliado no celular: ☑️ vários produtos da Busca de uma vez.
    Marca os produtos (ou a família inteira), escolhe preço e % uma vez só e manda tudo junto:
    uma foto por produto com as informações, uma por vez com legenda, catálogo ou só texto. Também lança todos no Orçamento. */
 (function () {

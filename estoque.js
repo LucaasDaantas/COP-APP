@@ -1,4 +1,4 @@
-/* COP Cotação: 📦 estoque de Recife e Olinda, do banco de dados.
+/* Vendaliado no celular: 📦 estoque de Recife e Olinda, do banco de dados.
    O banco é preenchido pelo relatório de estoque importado no Dashboard. O app só mostra, sempre com a data do relatório.
    { r: { at, items: { código da Tabela PE ou B2B-id: quantidade } }, o: { … } } — cada filial tem a data do seu relatório.
    complete: o relatório traz tudo o que tem estoque; doubt: códigos parecidos, sem certeza. */

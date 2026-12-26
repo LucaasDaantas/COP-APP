@@ -1,4 +1,4 @@
-/* COP Cotação (celular) — usa o shared/defaults.js da extensão (mesma mensagem e mesma imagem de cotação) */
+/* Vendaliado no celular — usa o shared/defaults.js da extensão (mesma mensagem e mesma imagem de cotação) */
 {
 const D = window.KGMCopilotoDefaults;
 const $ = id => document.getElementById(id);
@@ -476,7 +476,7 @@ function renderPhotoBar(){ const n=fotos.size; let t = n ? `📷 ${n.toLocaleStr
 async function importPhotosFile(file){
   try{
     const data=JSON.parse(await file.text());
-    if(!data||data.tipo!=='cop-fotos'||!data.fotos||typeof data.fotos!=='object') throw new Error('Este não é o arquivo de fotos do COP (COP-fotos).');
+    if(!data||data.tipo!=='cop-fotos'||!data.fotos||typeof data.fotos!=='object') throw new Error('Este não é o arquivo de fotos do Vendaliado (COP-fotos).');
     let n=0, kept=0, np=0;
     if(data.dados&&typeof data.dados==='object'){
       const nb=new Map(b2b);

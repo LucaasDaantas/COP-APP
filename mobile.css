@@ -1,4 +1,4 @@
-/* COP Cotação (celular): usa o mesmo whatsapp.css da extensão e só ajusta para tela cheia e toque */
+/* Vendaliado no celular (celular): usa o mesmo whatsapp.css da extensão e só ajusta para tela cheia e toque */
 html, body { margin: 0; background: #111b21; }
 #kgm-wa-root { --kgm-panel-w: 100vw; font-size: 15px; }
 #kgm-wa-panel {
@@ -256,7 +256,7 @@ body.m-lp-open { overflow: hidden; }
 .m-beta { display: inline-block; vertical-align: middle; font-size: 9.5px; font-weight: 900; letter-spacing: .6px; padding: 2px 7px; border-radius: 99px; background: rgba(250, 204, 21, .16); border: 1px solid rgba(250, 204, 21, .45); color: #fde047; }
 .m-splash-foot { display: flex; align-items: center; gap: 8px; white-space: nowrap; } .m-splash-foot .m-splash-beta { font-size: 9.5px; padding: 2px 7px; letter-spacing: 1px; }
 .m-splash-v { text-transform: none; }
-/* topo: ícone novo + "COP-Vendas v1.0" + selo BETA, sem nada cortado */
+/* topo: ícone novo + "vendaliado v1.0" + selo BETA, sem nada cortado */
 .kgm-wa-logo.m-logo-img { background: none !important; box-shadow: none !important; overflow: hidden; padding: 0; flex: 0 0 auto; }
 .kgm-wa-logo.m-logo-img img { width: 100%; height: 100%; display: block; }
 .kgm-wa-brand { min-width: 0; flex: 1 1 auto; }
@@ -268,3 +268,16 @@ body.m-lp-open { overflow: hidden; }
 .kgm-wa-logo.m-logo-img { width: 46px !important; height: 46px !important; border-radius: 12px !important; }
 .kgm-wa-brand { gap: 10px; }
 @media (max-width: 360px) { .kgm-wa-logo.m-logo-img { width: 40px !important; height: 40px !important; border-radius: 10px !important; } }
+/* marca Vendaliado: símbolo sem fundo no topo, nome desenhado e abertura em azul e laranja */
+.m-nome { display: block; height: 23px; width: auto; flex: 0 0 auto; }
+.kgm-wa-title .m-nome { position: relative; top: 2px; }
+.m-splash-title .m-nome { height: 32px; }
+.m-splash-emblem { margin-bottom: 38px; }
+.kgm-wa-logo.m-logo-img { border-radius: 0 !important; overflow: visible; }
+.m-splash { background: radial-gradient(circle at 50% 38%, #0c2a3d 0%, #0b141a 62%, #070d11 100%); }
+.m-splash-glow { background: radial-gradient(circle, rgba(2, 132, 199, .36) 0%, rgba(251, 146, 60, .12) 48%, transparent 72%); }
+.m-splash-ring { border-color: rgba(2, 132, 199, .6); }
+.m-splash-ring.r2 { border-color: rgba(251, 146, 60, .4); }
+.m-splash-icon { background: #fff; box-shadow: 0 14px 36px rgba(2, 132, 199, .35); }
+.m-splash-bar { background: linear-gradient(90deg, #0284c7, #38bdf8, #fb923c); }
+@media (max-width: 360px) { .kgm-wa-title .m-nome { height: 18px; } }
