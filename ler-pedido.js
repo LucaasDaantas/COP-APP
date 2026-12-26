@@ -1,4 +1,4 @@
-/* COP Cotação — 🔍 Ler pedido do cliente (igual ao "🔍 Ler chat" da extensão)
+/* Vendaliado no celular — 🔍 Ler pedido do cliente (igual ao "🔍 Ler chat" da extensão)
    1) Mensagem colada  2) Texto copiado de foto/print (Texto ao Vivo do iPhone)  3) Foto lida pela IA (Gemini, chave só no celular)
    A) várias opções quando o item bate com mais de um produto  B) lembra a escolha para a próxima vez */
 (function () {

@@ -1,7 +1,7 @@
 {
-  "name": "COP Cotação",
-  "short_name": "COP Cotação",
-  "description": "Cotação com fotos pelo celular (COP-Vendas)",
+  "name": "Vendaliado",
+  "short_name": "Vendaliado",
+  "description": "Cotação com fotos pelo celular (Vendaliado — Copiloto de Vendas)",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,6 +1,6 @@
-# COP Cotação (celular)
+# Vendaliado (celular)
 
-Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotação com fotos e enviar pelo WhatsApp.
+App de celular do **Vendaliado — Copiloto de Vendas** (antes, COP Cotação) para montar cotação com fotos e enviar pelo WhatsApp.
 
 - Mesmo visual, mesma mensagem e mesma imagem de cotação da extensão (usa `styles/whatsapp.css` e `shared/defaults.js` da extensão).
 - **📂 Importar Tabela Intelbras PE (.xlsx):** a mesma planilha do Dashboard. Fica guardada só no celular.
@@ -11,9 +11,9 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 - **🏢 Empresa e 👤 Solicitante** (topo do 🧾 Orçamento), opcionais: saem no cabeçalho da imagem e no texto da cotação, e a mensagem cumprimenta pelo nome do solicitante. Se faltar algum na hora de enviar, o app pergunta e deixa preencher ali mesmo ou enviar sem; campo vazio não aparece. Reabrir uma proposta preenche os dois.
 - **Cotação enviada sai do Orçamento**: depois de compartilhar, empresa, solicitante, produtos, descontos, frete e pagamento são apagados e a próxima cotação começa em branco. A enviada fica em **🕘 Cotações enviadas** (últimas 40, só no celular), com ↩️ Reabrir, 🗑️ excluir (pede confirmação) e aviso se algum preço mudou. Reaberta, editada e enviada de novo, ela atualiza a mesma guardada; se o cliente for trocado, fica guardada como nova. A cotação é guardada **antes** de abrir o compartilhamento, então não se perde se o iPhone fechar o app. Quando o iPhone não confirma o envio (cancelado, texto copiado ou app fechado no meio), o app pergunta se foi enviada: "Já enviei" limpa o Orçamento, "Ainda não" mantém tudo como estava. Sem resposta, ela fica na lista como ⏳ Envio não confirmado. 🗑️ Limpar orçamento também apaga a empresa e o solicitante, com Desfazer.
 - **% em cada produto do Orç.** (igual à extensão): botão **%** ao lado do preço com −20% a +30%, **- Desc. / + Acrésc.** com valor digitado e **↺ Preço inicial**. O total, a mensagem e a imagem saem com o preço ajustado. O **Desc. (%)** de baixo continua valendo para o pedido todo.
-- **Topo do app**: ícone C + "COP-Vendas v1.0" + selo BETA (a etiqueta 📱 Cotação saiu do topo para caber em qualquer iPhone).
-- **Abertura**: ícone C, selo BETA e "COP-Vendas — Copiloto de Vendas" no rodapé; dura uns 3 s (um toque pula).
-- **Ícone** (opção C, 22/12): anel verde e azul com o ⚡ e "COP" (`icons/icon.svg` é a fonte; os PNG 180/192/512 saem dele). A tela de abertura usa o mesmo ícone. No iPhone o ícone da Tela de Início só troca ao adicionar o app de novo.
+- **Topo do app**: símbolo (`icons/simbolo.svg`) + nome desenhado (`icons/nome.svg`) + v1.0 + selo BETA.
+- **Abertura**: ícone e nome do Vendaliado, em azul e laranja, selo BETA e "Vendaliado — Copiloto de Vendas" no rodapé; dura uns 3 s (um toque pula).
+- **Ícone**: duas pessoas formando um V, azul `#0284c7` e laranja `#f97316`, em fundo branco (`icons/icon.svg` é a fonte; os PNG 180/192/512 saem dele). No iPhone, o nome e o ícone da Tela de Início só trocam ao adicionar o app de novo. **O ícone novo abre vazio**, porque cada ícone guarda os próprios dados: não apague o antigo antes de ligar o novo ao computador e importar a Tabela PE. Cotações enviadas, orçamento aberto e lista de Mensagens não passam de um para o outro.
 - **🔍 Ler pedido ou proposta** abre em tela cheia: ✕ Fechar sempre no topo, ➕ Adicionar sempre embaixo e só a lista rola. Depois de ler, a parte de colar fica recolhida em 📋 Ler outra mensagem ou foto. Cada item mostra as opções com foto, nome e preço para tocar (3 primeiras + Ver mais), 🔎 busca ali mesmo e 🔄 Trocar depois de escolhido.
 - **☑️ Selecionar vários** (🔍 Busca, `varios.js`): marca vários produtos, todos do resultado ou a família inteira da Tabela PE, escolhida no botão 📂 Famílias (lista com busca e quantidade, funciona também sem digitar nada); um preço (PP+0,01 nos que a regra libera, PSD, PSCF, os dois ou B2B) e um % para todos; manda foto por foto (nome, código e preço escritos em cada uma), uma por vez com o texto na legenda, tudo em 1 imagem só (com aviso quando a letra fica pequena), catálogo (6 por imagem) ou só texto; ou lança todos no Orçamento. ➕ Adicionar ou tirar muda só aquele envio. Quem tem foto vem primeiro; os sem foto vão por último, com um botão para tirar todos do envio.
 - **🎨 Preço por cor**, em todas as telas: PP+0,01 amarelo, PSD verde, PSCF vermelho, B2B azul. O PP+0,01 pode ser escolhido no 📤 e no ➕ de um produto, no envio de vários, no 🧾 Orçamento (todos os itens ou um só, tocando na etiqueta do preço) e no Ler pedido; só aparece quando a regra da Tabela PE libera.
@@ -36,6 +36,6 @@ Página de celular do **COP-Vendas — Copiloto de Vendas** para montar cotaçã
 ## Instalar no iPhone
 1. Abra o endereço do GitHub Pages no **Safari**.
 2. Toque em **Compartilhar** → **Adicionar à Tela de Início**.
-3. Abra pelo ícone ⚡ e importe a Tabela PE e as fotos.
+3. Abra pelo ícone do Vendaliado e importe a Tabela PE e as fotos.
 
 Ao atualizar `shared/defaults.js` ou `styles/whatsapp.css` na extensão, copie os dois arquivos para cá.

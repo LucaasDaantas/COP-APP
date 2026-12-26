@@ -1,4 +1,4 @@
-/* COP Cotação — 📥 Reabrir proposta enviada: lê a imagem (IA) ou o texto copiado dela (Texto ao Vivo do iPhone)
+/* Vendaliado no celular — 📥 Reabrir proposta enviada: lê a imagem (IA) ou o texto copiado dela (Texto ao Vivo do iPhone)
    e monta o orçamento de novo, mostrando o preço da proposta e o preço de hoje para conferir. */
 (() => {
   const $ = (id) => document.getElementById(id);
