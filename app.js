@@ -352,7 +352,7 @@ function startLp(row){ lp=row; openTab('b2bsearch'); $('kgm-b2b-query').value=ro
 function endLp(){ lp=null; renderLpBanner(); search(); }
 function search(){
   const q=norm($('kgm-b2b-query').value).trim(); const el=$('m-results');
-  if(!products.length){ el.innerHTML=`<div class="kgm-empty">Falta a Tabela PE. Escolha a planilha .xlsx (fica também em <strong>⚙️ Ajustes</strong>).<br><button type="button" class="kgm-btn-primary m-importar" data-importar>📂 Importar Tabela Intelbras PE</button><br><button type="button" class="kgm-link m-dd-ir" data-dados-ir>📲 Já usava o app em outro ícone? Trazer meus dados</button></div>`; return; }
+  if(!products.length){ el.innerHTML=`<div class="kgm-empty">Falta a sua tabela de preços. Escolha a planilha .xlsx (fica também em <strong>⚙️ Ajustes</strong>).<br><button type="button" class="kgm-btn-primary m-importar" data-importar>📂 Importar minha tabela</button><br><button type="button" class="kgm-link m-dd-ir" data-dados-ir>📲 Já usava o app em outro ícone? Trazer meus dados</button></div>`; return; }
   if(!q){ const v0=!lp&&window.COP_varios?window.COP_varios.render('',[]):null; el.innerHTML=v0&&v0.full?v0.html:(v0?v0.html:''); return; }
   const terms=q.split(/\s+/);
   // primeiro os itens da Tabela PE (com foto antes); depois os que só existem no B2B
