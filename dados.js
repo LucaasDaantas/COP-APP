@@ -39,7 +39,7 @@
       env && `🕘 ${plural(env, 'cotação enviada', 'cotações enviadas')}`,
       itens && `🧾 Orçamento aberto com ${plural(itens, 'produto', 'produtos')}`,
       pe && `📊 Tabela PE com ${plural(pe, 'item', 'itens')}`,
-      cli && `🎄 ${plural(cli, 'cliente', 'clientes')} em Mensagens`,
+      cli && `👥 ${plural(cli, 'cliente', 'clientes')} da lista de fim de ano`,
       kits && `⭐ ${plural(kits, 'kit salvo', 'kits salvos')}`,
       fotos && `📷 ${nuvem ? plural(fotos, 'foto colocada à mão', 'fotos colocadas à mão') : plural(fotos, 'foto', 'fotos')}`,
       nuvem && '☁️ Ligação com o computador (as fotos do B2B baixam de novo)',

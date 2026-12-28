@@ -28,13 +28,13 @@ body::before { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right
   const ajustesPadrao = () => `:root { --m-green: #0277b4 !important; }
 #kgm-wa-panel .m-tabbar .kgm-wa-tab.active, .m-qc .kgm-qty-btn { color: #38bdf8 !important; }
 .m-tabbar .kgm-mini-pill { color: #1c1004 !important; }
-.kgm-pe-mini-btn.is-accent, .m-nt-chip.on, .kgm-btn-primary, .kgm-btn-sm-primary { color: #fff !important; }
+.kgm-pe-mini-btn.is-accent, .kgm-btn-primary, .kgm-btn-sm-primary { color: #fff !important; }
 :is(${ENVIAR}):not(#x) { background: ${V.LARANJA} !important; color: #1c1004 !important; border-color: ${V.LARANJA} !important; box-shadow: none !important; }
 `;
   // Mesclada: cor 1 lisa nos botões e destaques, cor 2 só nos detalhes. Sem degradê entre as duas.
   const ajustesMescla = ([a, b]) => `:root { --m-green: ${a} !important; }
 .m-ver, .kgm-mini-pill { color: #e9edef; }
-:is(${ENVIAR}, .m-add-sheet, .kgm-btn-primary, .kgm-btn-sm-primary, .m-nt-chip.on, .kgm-pe-mini-btn.is-accent):not(#x) { background: ${a} !important; color: ${V.TINTA} !important; border-color: ${a} !important; box-shadow: none !important; text-shadow: none !important; }
+:is(${ENVIAR}, .m-add-sheet, .kgm-btn-primary, .kgm-btn-sm-primary, .kgm-pe-mini-btn.is-accent):not(#x) { background: ${a} !important; color: ${V.TINTA} !important; border-color: ${a} !important; box-shadow: none !important; text-shadow: none !important; }
 #kgm-wa-panel .m-tabbar .kgm-wa-tab .kgm-mini-pill { background: ${b} !important; color: ${V.TINTA} !important; }
 #kgm-wa-panel .m-tabbar .kgm-wa-tab.active, .m-qc .kgm-qty-btn { color: ${a} !important; }
 input[type=checkbox], input[type=radio] { accent-color: ${a} !important; }
