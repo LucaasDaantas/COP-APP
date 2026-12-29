@@ -435,7 +435,7 @@ function renderQuote(){
         <button type="button" class="kgm-mini-icon kgm-qi-del" data-del="${idx}" title="Remover">✕</button></div>
       ${tierOpen===it.id?tierChips(it,idx):''}
       <div class="m-qc-bar">
-        <div class="m-qc-cell"><span class="m-qc-lbl">Qtd.</span><div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">−</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div></div>
+        <div class="m-qc-cell"><span class="m-qc-lbl">${measOf(it.codigo)==='m'?'Metros':'Qtd.'}</span><div class="kgm-qty-box"><button type="button" class="kgm-qty-btn kgm-qty-minus" data-dec="${idx}">−</button><input class="kgm-qty-val kgm-qty-input" id="m-q${idx}" data-q="${idx}" type="text" inputmode="numeric" value="${it.qty}" aria-label="Quantidade"><button type="button" class="kgm-qty-btn kgm-qty-plus" data-inc="${idx}">+</button></div></div>
         <div class="m-qc-cell m-qc-pricecell"><span class="m-qc-lbl">Unitário${a&&u>0?` <s>${brl(u)}</s>`:''}</span><div class="m-qc-price"><button type="button" class="kgm-qi-pct-btn${a>0?' has-plus':a<0?' has-minus':''}${open?' is-open':''}" data-adj="${idx}" title="Desconto ou acréscimo (%) apenas neste produto">${pctLabel(a)}</button><input class="kgm-price-inline${(it.tier==='pscf'&&!(it.manualPrice>0))||a>0?' kgm-price-pscf':''}" id="m-u${idx}" data-u="${idx}" type="text" inputmode="decimal" value="${fin>0?fin.toFixed(2).replace('.',','):''}" placeholder="0,00" title="Preço unitário (R$)"></div></div>
       </div>
       ${oldB2b(it)?`<div class="m-qc-old"><span>⚠️ Preço antigo do B2B: ${brl(u)}.${(byCod.get(it.codigo)||{}).psd>0?` PSD da Tabela: <b>${brl(byCod.get(it.codigo).psd)}</b>`:' Este item está sem PSD na Tabela.'}</span>${(byCod.get(it.codigo)||{}).psd>0?`<button type="button" data-oldpsd="${idx}">Usar PSD</button>`:''}</div>`:''}
@@ -458,28 +458,33 @@ renderTierSeg();
 }
 // 📦 aviso de estoque nos itens, no resumo e ao lado do Enviar (só na tela: não entra na mensagem). Atualiza sem redesenhar, para não perder o que está sendo digitado
 function paintStock(){ paintOld(); const c=window.COP_estoque?window.COP_estoque.quoteCheck(items):null;
-  items.forEach((_,i)=>{ const el=$('m-w'+i); if(!el) return; const x=c&&c.lines[i]; el.hidden=!x; el.className='m-qw'+(x?' is-'+x.st:''); el.textContent=x?`${{falta:'❌',junta:'⚠️',duvida:'📦'}[x.st]} ${x.msg}`:''; });
+  items.forEach((_,i)=>{ const el=$('m-w'+i); if(!el) return; const x=c&&c.lines[i]; el.hidden=!x; el.className='m-qw'+(x?' is-'+x.st:''); el.textContent=x?`${{falta:'❌ ',junta:'⚠️ ',duvida:'📦 ',corte:''}[x.st]}${x.msg}`:''; });
   const box=$('m-q-stock'), dk=$('m-dock-w'); const pl=(n,a,b)=>`${n} ${n===1?a:b}`;
-  const p=c?[c.falta&&pl(c.falta,'produto com falta','produtos com falta'),c.junta&&pl(c.junta,'só juntando as filiais','só juntando as filiais'),c.duvida&&pl(c.duvida,'para conferir','para conferir')].filter(Boolean):[];
-  box.hidden=!c; if(c){ box.className='m-q-stock '+(c.falta?'is-falta':c.junta||c.old?'is-junta':p.length?'is-duvida':'is-ok');
+  const p=c?[c.falta&&pl(c.falta,'produto com falta','produtos com falta'),c.junta&&pl(c.junta,'só juntando as filiais','só juntando as filiais'),c.duvida&&pl(c.duvida,'para conferir','para conferir'),c.corte&&pl(c.corte,'fora da regra de corte','fora da regra de corte')].filter(Boolean):[];
+  box.hidden=!c; if(c){ box.className='m-q-stock '+(c.falta?'is-falta':c.junta||c.old||c.corte?'is-junta':p.length?'is-duvida':'is-ok');
     box.innerHTML=`<b>📦 ${p.length?esc(p.join(' · ')):'Tem estoque para tudo'}</b><small>${c.old?`⚠️ Relatório de ${esc(c.when)}. Confira no sistema antes de fechar.`:`Relatório de ${esc(c.when)}.`} O cliente não vê este aviso.</small>`; }
   dk.hidden=!(c&&(c.falta||c.junta)); if(!dk.hidden){ dk.className='m-dock-w'+(c.falta?' is-falta':''); dk.textContent=c.falta?`❌ Falta estoque em ${c.falta}`:`⚠️ ${c.junta} só juntando filiais`; } }
-function totals(){ paintStock(); const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); if($('m-dock-total')){ $('m-dock-total').textContent=brl(t); const n=items.reduce((x,i)=>x+(Number(i.qty)||0),0); $('m-dock-n').textContent=items.length+(items.length===1?' produto':' produtos')+' · '+n+' un.'; } $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); const instEl=$('kgm-q-inst-preview'); if(instEl){ const n=Math.max(1,Number(quote.installments)||1); instEl.textContent = (t>0 && n>1) ? `Parcelado: ${n}x de ${brl(t/n)}` : ''; } }
+function totals(){ paintStock(); const a=msgArgs(); const sub=a.items.reduce((s,i)=>s+i.price*i.qty,0); const t=Math.max(0,sub-sub*(a.discountPct/100)+a.shipping); $('kgm-q-total').textContent=brl(t); if($('m-dock-total')){ $('m-dock-total').textContent=brl(t); const n=items.reduce((x,i)=>x+(Number(i.qty)||0),0); $('m-dock-n').textContent=items.length+(items.length===1?' produto':' produtos')+(items.some(i=>measOf(i.codigo)==='m')?'':' · '+n+' un.'); } $('kgm-q-total').classList.toggle('kgm-total-pscf', items.some(i=>i.tier==='pscf')); const instEl=$('kgm-q-inst-preview'); if(instEl){ const n=Math.max(1,Number(quote.installments)||1); instEl.textContent = (t>0 && n>1) ? `Parcelado: ${n}x de ${brl(t/n)}` : ''; } }
+// ✂️ cabo por metro: − e + andam no múltiplo do corte (1 nos outros produtos)
+function cutOf(cod){ return window.COP_estoque&&cod?window.COP_estoque.cut(cod):null; }
+function measOf(cod){ const c=cutOf(cod); return c&&c.unit==='m'?'m':'un'; }
+function stepOf(cod){ return measOf(cod)==='m'?(cutOf(cod).step||1):1; }
+function stepQty(q,d,s){ return Math.max(1,d>0?Math.floor(q/s)+1:Math.ceil(q/s)-1)*s; }
 function addBtn(cod){ return `<button type="button" class="m-add-sheet" data-addsheet="${esc(cod)}">➕ ${lp?`Lançar ${lp.qty} no orçamento`:'Adicionar ao orçamento'}</button>`; }
 function addItem(cod,tier){ const p=byCod.get(cod); if(!p)return;
   if(tier==='b2b'){ const d=b2bOf(cod); if(!d){ showToast('⚠️ Sem preço do B2B para este produto.',true); return; }
-    const ex=items.find(i=>i.codigo===cod&&i.tier==='b2b'&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier:'b2b',manualPrice:0});
-    renderQuote(); search(); showToast(`✅ ${ex?'+1 · ':''}${p.resumo} (B2B ${brl(d.p)})`); return; }
+    const ex=items.find(i=>i.codigo===cod&&i.tier==='b2b'&&!(i.manualPrice>0)); if(ex) ex.qty+=stepOf(cod); else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:stepOf(cod),tier:'b2b',manualPrice:0});
+    renderQuote(); search(); showToast(`✅ ${ex?`+${stepOf(cod)} · `:''}${p.resumo} (B2B ${brl(d.p)})`); return; }
   if(tier==='ppplus'||tier==='pp'){
     const rule=priceRuleOf(p);
     const val=tier==='ppplus' ? (rule.canPPPlus ? rule.ppPlus : 0) : (rule.canPP ? p.pp : 0);
     if(!(val>0)){ showToast('⚠️ Este produto não permite '+(tier==='ppplus'?'PP+0,01':'PP')+' pela regra da Tabela PE.',true); return; }
-    const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier,manualPrice:0});
-    renderQuote(); search(); showToast(`✅ ${ex?'+1 · ':''}${p.resumo} (${tier==='ppplus'?'PP+0,01':'PP'} ${brl(val)})`); return;
+    const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=stepOf(cod); else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:stepOf(cod),tier,manualPrice:0});
+    renderQuote(); search(); showToast(`✅ ${ex?`+${stepOf(cod)} · `:''}${p.resumo} (${tier==='ppplus'?'PP+0,01':'PP'} ${brl(val)})`); return;
   }
   if(!(p[tier]>0)){ showToast('⚠️ Este produto está sem '+tier.toUpperCase()+' na Tabela PE.',true); return; }
-  const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=1; else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:1,tier,manualPrice:0});
-  renderQuote(); search(); showToast(`✅ ${ex?'+1 · ':''}${p.resumo} (${tier.toUpperCase()} ${brl(p[tier])})`); }
+  const ex=items.find(i=>i.codigo===cod&&i.tier===tier&&!(i.manualPrice>0)); if(ex) ex.qty+=stepOf(cod); else items.push({id:'m'+Date.now(),codigo:cod,name:p.resumo,qty:stepOf(cod),tier,manualPrice:0});
+  renderQuote(); search(); showToast(`✅ ${ex?`+${stepOf(cod)} · `:''}${p.resumo} (${tier.toUpperCase()} ${brl(p[tier])})`); }
 
 /* ---------- fotos ---------- */
 let photoCod=null;
@@ -829,8 +834,9 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
   const f=getFoto(cod); const m=document.createElement('div'); m.className='m-sheet m-so-sheet'+(isAdd?' is-add':'');
   const ruleSub = p.cat ? '🛒 Só no B2B' : (rule.hasRule ? `Cód. ${esc(p.codigo)} · Regra: ${esc(rule.ref)}` : `Cód. ${esc(p.codigo)} · reimporte o .xlsx p/ regra PP+0,01`);
   const lpCur=isAdd&&lp?lp:null;
-  let adj=0, sign=-1, dePor=!!ls.get('copc_send_depor',false), est=ls.get('copc_send_est','qtd'), qty=lpCur?lpCur.qty:1; // sempre começa em 1: os produtos são vendidos por unidade
-  const subTxt=v=>`${qty} × = ${brl(fin(v)*qty)}`;
+  let adj=0, sign=-1, dePor=!!ls.get('copc_send_depor',false), est=ls.get('copc_send_est','qtd'), qty=lpCur?lpCur.qty:stepOf(cod); // começa em 1; cabo por metro, no múltiplo do corte
+  const stp=stepOf(cod), met=measOf(cod)==='m', cutMsg=()=>window.COP_estoque?window.COP_estoque.cutCheck(cod,qty):'';
+  const subTxt=v=>`${qty}${met?' m':' ×'} = ${brl(fin(v)*qty)}`;
   const fin=(v)=>adj?D.calcAdjustedUnitPrice(v,adj,0):v;
   const estBox=()=>{ const i=window.COP_estoque&&window.COP_estoque.sendInfo(cod); if(isAdd||!i) return '';
     if(!i.ok) return `<div class="m-so-adj m-so-est"><div class="m-so-adj-top"><span>📦 Estoque para o cliente</span></div><div class="kgm-hint-xs">${esc(i.msg)}</div></div>`;
@@ -841,8 +847,9 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
   const draw=()=>{ const age=bd?b2bAgeDays(bd):0;
     m.innerHTML=`<div class="m-sheet-box"><div class="m-sheet-head">${f?`<img src="${f}" alt="">`:''}<div><strong>${esc(p.resumo)}</strong><div class="kgm-hint-xs">${ruleSub}${isAdd?'':` · ${f?'com foto':'sem foto (só texto)'}`}</div></div></div>
     ${isAdd?`<div class="m-so-title">➕ Adicionar ao orçamento${lpCur?` · item do cliente ${lpCur.pos||''}`:''}</div>
-    <div class="m-so-qty"><span>Quantidade</span>
-      <div class="m-so-step"><button type="button" data-sq="-1" ${qty<=1?'disabled':''}>−</button><input id="m-so-q" type="text" inputmode="numeric" autocomplete="off" maxlength="5" value="${qty}" aria-label="Quantidade"><button type="button" data-sq="1">+</button></div></div>`:''}
+    <div class="m-so-qty"><span>${met?'Metros':'Quantidade'}</span>
+      <div class="m-so-step"><button type="button" data-sq="-1" ${qty<=1?'disabled':''}>−</button><input id="m-so-q" type="text" inputmode="numeric" autocomplete="off" maxlength="5" value="${qty}" aria-label="Quantidade"><button type="button" data-sq="1">+</button></div></div>
+    <div class="m-qw is-junta" id="m-so-cut" ${cutMsg()?'':'hidden'}>${esc(cutMsg())}</div>${window.COP_estoque?window.COP_estoque.cutLine(cod):''}`:''}
     <div class="m-so-adj">
       <div class="m-so-adj-top"><span>Desconto / acréscimo${isAdd?'':' no envio'}</span><b style="color:${adjColor(adj)}">${adjStatus(adj)}</b></div>
       <div class="m-so-pills">${SEND_PILLS.map(v=>`<button type="button" class="kgm-qi-adj-pill${adj===v?' active':''}" data-pct="${v}" data-sp="${v}">${v>0?'+'+v:v}%</button>`).join('')}</div>
@@ -855,7 +862,7 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
     ${base.map(([t,l,v,c])=>`<button type="button" class="m-sheet-opt ${c}" data-t="${t}">${t==='ambos'?`${l}${adj?` · ${pctLabel(adj)}`:''}`:`${l} · ${adj?`<s>${brl(v)}</s> `:''}${brl(fin(v))}${isAdd?`<small class="m-so-sub" data-sub="${v}" ${qty>1?'':'hidden'}>${subTxt(v)}</small>`:''}`}${t==='b2b'&&age>B2B_OLD_DAYS?` <small>⚠️ de ${esc(b2bWhen(bd))}</small>`:''}</button>`).join('')}
     <button type="button" class="m-sheet-cancel" data-t="x">Cancelar</button></div>`; };
   // atualiza a quantidade sem redesenhar a janela: no iPhone, redesenhar ao sair do campo fazia o toque no preço se perder
-  const showQty=(field)=>{ const q=m.querySelector('#m-so-q'); if(field) q.value=qty; m.querySelector('[data-sq="-1"]').disabled=qty<=1;
+  const showQty=(field)=>{ const q=m.querySelector('#m-so-q'); if(field) q.value=qty; m.querySelector('[data-sq="-1"]').disabled=qty<=1; const cw=m.querySelector('#m-so-cut'), cm=cutMsg(); if(cw){ cw.hidden=!cm; cw.textContent=cm; }
     m.querySelectorAll('[data-sub]').forEach(x=>{ x.hidden=qty<=1; x.textContent=subTxt(Number(x.dataset.sub)); }); };
   draw();
   m.addEventListener('focusin',e=>{ if(e.target.id==='m-so-q') e.target.select(); });
@@ -863,11 +870,11 @@ function openSendOne(cod,mode){ const isAdd=mode==='add'; const p=byCod.get(cod)
   m.addEventListener('click',e=>{ const sp=e.target.closest('[data-sp]'); if(sp){ adj=Number(sp.dataset.sp); if(adj) sign=adj<0?-1:1; draw(); return; }
     const ss=e.target.closest('[data-ss]'); if(ss){ sign=Number(ss.dataset.ss); adj=D.clampItemAdjPct(sign*Math.abs(adj)); draw(); return; }
     const se=e.target.closest('[data-se]'); if(se){ est=se.dataset.se; ls.set('copc_send_est',est); draw(); return; }
-    const sq=e.target.closest('[data-sq]'); if(sq){ const d=Number(sq.dataset.sq); qty=Math.max(1,qty+d); showQty(true); return; }
+    const sq=e.target.closest('[data-sq]'); if(sq){ const d=Number(sq.dataset.sq); qty=stepQty(qty,d,stp); showQty(true); return; }
     const t=e.target.closest('[data-t]')?.dataset.t; if(e.target===m||t==='x'){ m.remove(); return; }
     if(t&&!isAdd){ m.remove(); sendOne(cod,t,adj,dePor&&adj<0,est); return; }
     if(t&&isAdd){ if(!addFromSheet(cod,t,qty,adj)) return; m.remove();
-      const msg=`✅ ${qty}× ${p.resumo} (${tierName(t)}${adj?` ${pctLabel(adj)}`:''})`;
+      const msg=`✅ ${qty}${met?' m de':'×'} ${p.resumo} (${tierName(t)}${adj?` ${pctLabel(adj)}`:''})`;
       if(lpCur){ const nx=window.COP_lerPedido.launched(lpCur.id,cod,t); showToast(msg+(nx?` · próximo: ${nx.pos} de ${nx.total}`:' · pedido concluído')); if(nx) startLp(nx); else { endLp(); openTab('quote'); } }
       else showToast(msg); } });
   m.addEventListener('change',e=>{ if(e.target.id==='m-so-inp'){ const v=Math.max(0,parseFloat(String(e.target.value||'0').replace(',','.'))||0); adj=D.clampItemAdjPct(sign*v); draw(); }
@@ -969,8 +976,8 @@ document.addEventListener('click',e=>{
   const ao=e.target.closest('[data-adjorig]'); if(ao){ const it=items[+ao.dataset.adjorig]; it.adjPct=0; it.manualPrice=0; renderQuote(); showToast('↺ Preço inicial da tabela'); return; }
   if(e.target.closest('[data-adjclose]')){ adjOpen=null; renderQuote(); return; }
   const d=e.target.closest('[data-del]'); if(d){ items.splice(+d.dataset.del,1); renderQuote(); search(); return; }
-  const inc=e.target.closest('[data-inc]'); if(inc){ items[+inc.dataset.inc].qty++; renderQuote(); return; }
-  const dec=e.target.closest('[data-dec]'); if(dec){ const it=items[+dec.dataset.dec]; if(it.qty>1){ it.qty--; renderQuote(); } return; }
+  const inc=e.target.closest('[data-inc]'); if(inc){ const it=items[+inc.dataset.inc]; it.qty=stepQty(it.qty,1,stepOf(it.codigo)); renderQuote(); return; }
+  const dec=e.target.closest('[data-dec]'); if(dec){ const it=items[+dec.dataset.dec]; if(it.qty>1){ it.qty=stepQty(it.qty,-1,stepOf(it.codigo)); renderQuote(); } return; }
 });
 document.addEventListener('input',e=>{
   const qi=e.target.dataset.q, ui=e.target.dataset.u, ai=e.target.dataset.adjinp;
