@@ -399,6 +399,9 @@ button.m-tier { min-height: 32px; border: 1px solid currentColor; padding: 3px 1
 .m-qw[hidden], .m-q-stock[hidden], .m-dock-w[hidden] { display: none; }
 .m-qw.is-falta, .m-q-stock.is-falta { border-color: rgba(251, 113, 133, .55); background: rgba(251, 113, 133, .1); color: #fda4af; }
 .m-qw.is-junta, .m-q-stock.is-junta { border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .09); color: #fcd34d; }
+.m-cut { margin: 6px 0 2px; font-size: 13px; line-height: 1.4; color: #aebac1; } .m-cut b { color: #e9edef; }
+#m-so-cut { margin: 8px 0; } #m-so-cut[hidden] { display: none; }
+.m-qw.is-corte { border-color: rgba(251, 191, 36, .5); background: rgba(251, 191, 36, .09); color: #fcd34d; }
 .m-qw.is-duvida { border-style: dashed; }
 .m-q-stock.is-ok { border-color: rgba(0, 168, 132, .4); background: rgba(0, 168, 132, .08); color: #34d399; }
 .m-q-stock b { display: block; font-size: 14px; } .m-q-stock small { display: block; margin-top: 2px; font-size: 12px; color: #aebac1; }

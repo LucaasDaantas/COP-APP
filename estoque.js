@@ -28,7 +28,12 @@
   const has = () => !!(data.r || data.o);
   // relatório completo só traz o que tem estoque: quem não está nele tem zero (menos os códigos em dúvida)
   const qty = (b, cod) => { const d = data[b]; if (!d) return null; if (isNum(d.items[cod])) return d.items[cod]; return d.complete && !(d.doubt || []).includes(cod) ? 0 : null; };
-  const pill = (b, cod) => { const n = qty(b, cod); return `<span class="m-est-p ${n === null ? 'is-nd' : n > 0 ? 'is-ok' : 'is-no'}">${NAMES[b]} <b>${n === null ? (data[b] ? 'não veio' : 'sem relatório') : n > 0 ? `${n.toLocaleString('pt-BR')} un` : 'sem estoque'}</b></span>`; };
+  // ✂️ cabo vendido por metro: "m" no lugar de "un" e a norma de corte da empresa (shared/corte-cabo.js, igual ao da extensão)
+  const cut = (cod) => { const p = cod && A().byCod(cod); return p ? window.COP_CORTE.of({ name: p.resumo, sku: String(cod).replace(/^B2B-/, '') }) : null; };
+  const unit = (cod) => { const c = cut(cod); return c && c.unit === 'm' ? 'm' : 'un'; };
+  const cutLine = (cod) => { const c = cut(cod); return c ? `<div class="m-cut"><b>✂️ ${esc(c.kind)}:</b> ${esc(c.text)}</div>` : ''; };
+  const cutCheck = (cod, q) => { const c = cut(cod); return c && !inDoubt(cod) ? window.COP_CORTE.check(c, q, ['r', 'o'].map((b) => ({ name: NAMES[b], qty: qty(b, cod) }))) : ''; };
+  const pill = (b, cod) => { const n = qty(b, cod); return `<span class="m-est-p ${n === null ? 'is-nd' : n > 0 ? 'is-ok' : 'is-no'}">${NAMES[b]} <b>${n === null ? (data[b] ? 'não veio' : 'sem relatório') : n > 0 ? `${n.toLocaleString('pt-BR')} ${unit(cod)}` : 'sem estoque'}</b></span>`; };
   const pills = (cod) => `<span class="m-est-ps">${pill('r', cod)}${pill('o', cod)}</span>`;
   function stamp() {
     const r = data.r && when(data.r.at), o = data.o && when(data.o.at);
@@ -37,7 +42,8 @@
   }
 
   /* linha no cartão da Busca */
-  function line(cod) {
+  const line = (cod) => stockLine(cod) + cutLine(cod);
+  function stockLine(cod) {
     if (!has()) return '';
     if (inDoubt(cod)) return '<div class="m-est is-nd">📦 Estoque em dúvida: o relatório traz este produto com outro código. Confira no sistema.</div>';
     if (qty('r', cod) === null && qty('o', cod) === null) return '<div class="m-est is-nd">📦 Este produto não veio no relatório de estoque</div>';
@@ -53,7 +59,7 @@
     const l = ['r', 'o'].map((b) => [NAMES[b], qty(b, cod)]).filter((x) => x[1] !== null);
     if (!l.length) return '';
     if (!l.some((x) => x[1] > 0)) return `❌ Sem estoque no momento (${l.map((x) => x[0]).join(' e ')})`;
-    return [...l.filter((x) => x[1] > 0).map(([n, q]) => `✅ Pronta entrega: ${n}${mode === 'qtd' ? ` ${q.toLocaleString('pt-BR')} un` : ''}`),
+    return [...l.filter((x) => x[1] > 0).map(([n, q]) => `✅ Pronta entrega: ${n}${mode === 'qtd' ? ` ${q.toLocaleString('pt-BR')} ${unit(cod)}` : ''}`),
       ...l.filter((x) => !(x[1] > 0)).map(([n]) => `❌ ${n}: indisponível`)].join('\n');
   }
   // situação de cada produto num envio com vários: 'ok', 'zero' (sem estoque onde foi conferido) ou 'nd' (em dúvida ou fora do relatório)
@@ -67,6 +73,7 @@
   }
 
   /* 🧾 Orçamento: a quantidade pedida cabe no estoque? Só para quem monta a cotação; não entra na mensagem nem trava o envio.
+     corte: cabe no estoque, mas foge da norma de corte do cabo
      ok: uma filial cobre sozinha · junta: só somando Recife e Olinda · falta: nem somando · duvida: não dá para afirmar */
   const un = (n) => n.toLocaleString('pt-BR');
   function check(cod, q) {
@@ -80,15 +87,20 @@
     if (sum >= q) return { st: 'junta', msg: `Nenhuma filial tem ${un(q)} sozinha. Só juntando: ${each}` };
     return { st: 'falta', msg: sum ? `${q - sum === 1 ? 'Falta 1' : `Faltam ${un(q - sum)}`}: pedido ${un(q)}, estoque ${un(sum)} (${each})` : 'Sem estoque em Recife e Olinda' };
   }
+  function withCut(cod, q, x) {
+    const msg = cutCheck(cod, q);
+    if (!msg) return x;
+    return x.st === 'ok' ? { st: 'corte', msg } : { ...x, msg: `${x.msg}. ${msg}` };
+  }
   // items do Orçamento → aviso de cada linha e o resumo. O mesmo produto em duas linhas conta somado.
   function quoteCheck(items) {
     if (!has()) return null;
     const tot = new Map(), n = new Map();
     items.forEach((i) => { if (i.codigo) { tot.set(i.codigo, (tot.get(i.codigo) || 0) + (Number(i.qty) || 0)); n.set(i.codigo, (n.get(i.codigo) || 0) + 1); } });
     if (!tot.size) return null;
-    const res = new Map([...tot].map(([c, q]) => [c, check(c, q)])), w = stamp(), count = (st) => [...res.values()].filter((x) => x.st === st).length;
-    return { lines: items.map((i) => { const x = i.codigo && res.get(i.codigo); if (!x || x.st === 'ok') return null; return n.get(i.codigo) > 1 && x.st !== 'duvida' ? { st: x.st, msg: `${x.msg}. Somei as ${n.get(i.codigo)} linhas deste produto.` } : x; }),
-      falta: count('falta'), junta: count('junta'), duvida: count('duvida'), when: w.txt, old: w.old };
+    const res = new Map([...tot].map(([c, q]) => [c, withCut(c, q, check(c, q))])), w = stamp(), count = (st) => [...res.values()].filter((x) => x.st === st).length;
+    return { lines: items.map((i) => { const x = i.codigo && res.get(i.codigo); if (!x || x.st === 'ok') return null; return n.get(i.codigo) > 1 && !['duvida', 'corte'].includes(x.st) ? { st: x.st, msg: `${x.msg}. Somei as ${n.get(i.codigo)} linhas deste produto.` } : x; }),
+      falta: count('falta'), junta: count('junta'), duvida: count('duvida'), corte: count('corte'), when: w.txt, old: w.old };
   }
 
   /* 📦 lista em Ajustes */
@@ -153,6 +165,6 @@
   }
   // dados da leitura antiga pelo B2B
   ['copc_estoque', 'copc_estoque_marca'].forEach((k) => localStorage.removeItem(k));
-  window.COP_estoque = { line, open, sync, put, reports, forClient, sendInfo, quoteCheck, state, oldest, stamp: () => (has() ? stamp() : null) };
+  window.COP_estoque = { line, open, sync, put, reports, forClient, sendInfo, quoteCheck, cut, cutLine, cutCheck, state, oldest, stamp: () => (has() ? stamp() : null) };
   A().stock(); // o Orçamento pode ter sido desenhado antes deste arquivo carregar
 })();
