@@ -4,6 +4,7 @@ App de celular do **Vendaliado — Da conversa ao pedido!** (antes, COP Cotaçã
 
 - Mesmo visual, mesma mensagem e mesma imagem de cotação da extensão (usa `styles/whatsapp.css` e `shared/defaults.js` da extensão).
 - **📂 Importar relatórios** (⚙️ Ajustes, primeiro cartão; `relatorios.js`): um lugar só. **➕ Adicionar relatório** aceita um ou vários arquivos e reconhece cada um pelo conteúdo: a **Tabela PE** (.xlsx, a mesma do Dashboard), o **relatório de estoque** (PDF da rotina 286 do WinThor, .xlsx ou .csv) e as **fotos** (`COP-fotos-AAAA-MM-DD.json`). O cartão mostra a data de cada um. Sem tabela, a Busca mostra um botão que abre a mesma escolha.
+  - No PDF da 286, cabo guardado em metros entra em caixas, rolos ou bobinas inteiras, como o B2B vende (18.605 m em CAIXA 305M = 61). O que é vendido por metro continua em metros. Mesma regra da extensão (versão 52).
   - O estoque passa por uma conferência antes de gravar: soma e linhas iguais às do rodapé do PDF, filtros, filiais e hora. Precisa da Tabela PE no celular; ela agora guarda também o código de barras e os códigos trocados (aba Troca de Codigo).
   - O estoque importado no celular fica só nele (`cel: true`) e vale até o computador mandar um relatório mais novo. Os arquivos são lidos no aparelho e não são enviados.
   - O leitor de PDF (`shared/pdf.min.js` e `shared/pdf.worker.min.js`) só é baixado no primeiro PDF.

@@ -8,6 +8,38 @@
   const HEAD = { filial: 'filial', codigo: 'codigo', fabrica: 'fab', descricao: 'desc', marca: 'marca', 'emb.': 'emb', fisico: 'fis', 'bloq.': 'bloq', 'reserv.': 'res', 'disp.': 'disp', 'qt. pendente': 'pend' };
   const cx = (i) => i.x + i.w / 2;
 
+  // Cabo em caixa, rolo ou bobina: a "Emb." diz os metros de cada um ("CAIXA 305M", "ROLO 100", "BOBINA 1KM")
+  function metersOf(emb) {
+    const m = /^(?:caixa|rolo|bobina)\s*(\d+)\s*(km|m)?$/.exec(norm(emb));
+    const n = m ? Number(m[1]) * (m[2] === 'km' ? 1000 : 1) : 0;
+    return n >= 50 ? n : 0;
+  }
+  // O sistema guarda alguns cabos em metros (18.605 = 61 caixas de 305 m) e outros já em caixas, conforme a marca.
+  // Marca em metros: pelo menos metade das quantidades são múltiplos exatos da embalagem. Nela, qtd = caixas inteiras
+  // "METRO": quase tudo é vendido por metro mesmo (carretel, incêndio, PP, solar, óptico). Conferido no B2B em 29/12/2026:
+  // são vendidos fechados os que trazem o tamanho no nome ("CAIXA 305M", "50MT"), o flex 750V fora do carretel e o cabo de áudio
+  const BY_METER = new Set(['8400']); // flex 750V 10MM azul: no B2B, por metro
+  function rollOf(r) {
+    if (norm(r.emb) !== 'metro' || BY_METER.has(String(r.codigo))) return 0;
+    const name = norm(r.desc), size = /(?:^|[\sx-])(\d{2,3})\s*(?:m|mt|mts)(?![a-z0-9²])/.exec(name);
+    if (size && Number(size[1]) >= 25) return Number(size[1]);
+    return /^cabo flex (atox )?750v/.test(name) && !/carretel/.test(name) || /^cabo de audio polarizado/.test(name) ? 100 : 0;
+  }
+  function toBoxes(rows) {
+    const marks = {}; const keyOf = (r) => norm(r.marca) || `#${r.codigo}`;
+    rows.forEach((r) => {
+      const m = metersOf(r.emb); if (!m || !(r.disp > 0)) return;
+      const k = marks[keyOf(r)] = marks[keyOf(r)] || { all: 0, exact: 0 };
+      k.all++; if (r.disp % m === 0) k.exact++;
+    });
+    rows.forEach((r) => {
+      const roll = rollOf(r);
+      const m = roll || metersOf(r.emb), k = roll ? { all: 1, exact: 1 } : m && marks[keyOf(r)];
+      r.qtd = k && k.exact * 2 >= k.all ? Math.floor(r.disp / m + 0.02) : r.disp; // 4.269 m em caixas de 305 são 14: falta 1 metro no sistema
+    });
+    return rows;
+  }
+
   // páginas: [[{ x, y, w, s, rot }]] na ordem do PDF
   function parse(pages) {
     let cols = null, descX = 0, foot = null, bad = 0; const rows = [];
@@ -45,11 +77,12 @@
         if (!codigo || disp === null) { bad++; return; }
         const desc = items.filter((i) => isDesc(i) && Math.abs(i.y - a.y) < 8).sort((p, q) => q.y - p.y || p.x - q.x).map((i) => i.s.trim()).join(' ');
         const fab = items.filter((i) => !isDesc(i) && !i.rot && near(i) === 'fab' && Math.abs(i.y - a.y) < 8).sort((p, q) => q.y - p.y).map((i) => i.s.trim()).join('');
-        rows.push({ filial: a.s.trim(), codigo, fab, desc, marca: cell('marca'), disp });
+        rows.push({ filial: a.s.trim(), codigo, fab, desc, marca: cell('marca'), emb: cell('emb'), disp });
       });
     });
     if (!cols) return { error: 'Este PDF não é o relatório "Consultar Produtos". Use esse relatório, ou Excel/CSV.' };
     const sum = Math.round(rows.reduce((t, r) => t + r.disp, 0) * 100) / 100;
+    toBoxes(rows); // depois da soma: o rodapé do relatório é em metros
     return {
       rows, bad, foot, sum, ok: !!foot && !bad && foot.n === rows.length && foot.disp !== null && Math.abs(foot.disp - sum) < 0.01,
       filters, oneBranch, complete: !filters.length, // completo: produto ausente = sem estoque, nas filiais que vieram
@@ -66,6 +99,6 @@
     doc.destroy(); return parse(pages);
   }
   // mesma forma das planilhas, para passar pelo mesmo leitor
-  const toRows = (r) => [[r.stamp], ['Filial', 'Código', 'Fábrica', 'Descrição', 'Marca', 'Disponível'], ...r.rows.map((x) => [x.filial, x.codigo, x.fab, x.desc, x.marca, x.disp])];
-  root.COP_RELATORIO_PDF = { parse, readPdf, toRows };
+  const toRows = (r) => [[r.stamp], ['Filial', 'Código', 'Fábrica', 'Descrição', 'Marca', 'Disponível'], ...r.rows.map((x) => [x.filial, x.codigo, x.fab, x.desc, x.marca, x.qtd])];
+  root.COP_RELATORIO_PDF = { parse, toBoxes, readPdf, toRows };
 })(typeof self !== 'undefined' ? self : globalThis);
