@@ -377,6 +377,7 @@ function search(){
       ${estLine(a.codigo)}
       ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
+      ${lp?'':`<div class="kt-host kt-busca" data-kt-cod="${esc(a.codigo.replace(/^B2B-/,'b'))}" data-kt-nome="${esc(a.resumo)}"></div>`}
       </div>`; }
     const rule=priceRuleOf(a);
     const rulePill = rule.canPPPlus ? '<span class="m-rule-pill m-rule-pp">⚡ Regra PP · PP+0,01</span>'
@@ -397,6 +398,7 @@ function search(){
       ${estLine(a.codigo)}
       ${addBtn(a.codigo)}
       <button type="button" class="kgm-pe-mini-btn m-send-one" data-sendone="${esc(a.codigo)}">📤 Enviar foto + preço</button>
+      ${lp?'':`<div class="kt-host kt-busca" data-kt-cod="${esc(a.codigo.replace(/^B2B-/,'b'))}" data-kt-nome="${esc(a.resumo)}"></div>`}
       </div>`; }).join('')+(vr&&allHits.length>hits.length?`<div class="kgm-empty">Mostrando ${hits.length} de ${allHits.length}. Escreva mais do nome, ou use ☑️ Selecionar vários para ver todos.</div>`:'');
 }
 

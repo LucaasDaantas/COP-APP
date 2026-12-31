@@ -1,8 +1,8 @@
-/* COP-Vendas · Tela do 📦 Montar kit e da faixa 🧩 Vai junto, igual na extensão e no aplicativo.
+/* Vendaliado · Tela do 📦 Montar kit e da faixa 🧩 Vai junto, igual na extensão e no aplicativo.
    COPKitsUI.start(host): host lê e grava a cotação, traz os produtos (Tabela PE) e guarda os kits do vendedor. */
 (() => {
   'use strict';
-  const K = window.COPKits;
+  const K = window.COPKits, J = window.COPJunto;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const brl = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -12,7 +12,11 @@
   function start(host) {
     let P = {}, ALL = [];
     let quote = [], kits = [], tab = 'cam', view = 'home', S = {}, box = null, find = null, naming = '', lastAdd = null;
-    let gone = new Set(), never = new Set(), lastGone = null, more = false; // Vai junto: escondidos nesta cotação e para sempre
+    let meus = {}, X = {}, adding = null; // itens que o vendedor pôs em cada produto { código: [{ code, name, price }] }, produtos só do B2B e a procura aberta { at, q }
+    let gone = new Set(), never = new Set(), lastGone = null; // Vai junto: escondidos nesta cotação e para sempre
+    // Sugestão ao cliente: abertas, desmarcadas e quantidades por lugar ('' = cotação, ou o código do produto na Busca), já oferecidas e cabo da câmera
+    const seen = new Set(), closed = new Set(), asked = new Set(), pick = {}; let wire = 'coax';
+    const mark = (at) => pick[at] || (pick[at] = { off: {}, qty: {}, put: new Set() });
 
     const fresh = (type) => ({ type, inp: K.TYPES[type] ? K.defaults(type) : {}, picks: {}, off: {}, qty: {}, extras: [], id: '', name: '' });
     const cur = () => S[tab] || (S[tab] = fresh(tab));
@@ -35,41 +39,141 @@
     async function load() {
       const list = await host.products(); if (!list.some((p) => !/^b/.test(p.k))) return false;
       P = {}; ALL = list; list.forEach((p) => { P[p.k] = p; p._s = norm(`${codeTxt(p.k)} ${p.n} ${p.f}`); });
+      X = {}; (host.others ? await host.others() : []).forEach((p) => { if (P[p.k]) return; p._s = norm(`${codeTxt(p.k)} ${p.n}`); X[p.k] = p; });
+      know();
       return true;
     }
 
     /* ---------- embaixo dos produtos: aviso com Desfazer e faixa Vai junto ---------- */
     const sig = (l) => l.map((x) => `${x.code || x.name}:${x.qty}`).sort().join('|');
-    async function strip() {
-      const el = host.barEl(); if (!el) return;
-      quote = await host.items();
-      const t = K.together(quote, P), all = t.list.filter((r) => !never.has(r.role)), list = all.filter((r) => !gone.has(r.role));
-      const hidden = t.list.length - list.length, show = more ? list : list.slice(0, 3);
-      el.innerHTML = `${lastAdd ? `<div class="kt-done"><span>✅ ${esc(lastAdd.text)}</span><button type="button" data-kt="undo">Desfazer</button></div>` : ''}
-        ${t.warns.map((w) => `<div class="kt-warn">⚠️ ${esc(w)}</div>`).join('')}
-        ${list.length ? `<div class="kt-strip"><div class="kt-strip-h"><b>🧩 Vai junto <small>só você vê</small></b><button type="button" data-kt="addall">Colocar ${list.length === 1 ? 'este' : `os ${list.length}`}</button></div>
-          ${show.map((r) => { const p = P[r.code]; return `<div class="kt-s"><div class="kt-s-i"><b>${r.qty}× ${esc(r.label)}</b><span>${esc(p.n)}</span><small>${r.ok ? '' : '⚠️ '}${esc(r.why)}</small></div><div class="kt-s-p">${brl(p.p)}</div><button type="button" class="kt-plus" data-kt="add1" data-r="${r.role}" aria-label="Colocar ${esc(r.label)} no orçamento">+</button><button type="button" class="kt-x" data-kt="hide" data-r="${r.role}" aria-label="Não quero ${esc(r.label)}">✕</button></div>`; }).join('')}
-          ${list.length > 3 ? `<button type="button" class="kt-link" data-kt="more">${more ? 'Mostrar menos' : `Mostrar mais ${list.length - 3}`}</button>` : ''}<button type="button" class="kt-offer" data-kt="offer">💬 Oferecer ao cliente</button></div>` : ''}
-        ${hidden ? `<div class="kt-hid">${lastGone ? `<span>${esc(lastGone.label)} escondido.</span><button type="button" class="kt-link" data-kt="never">Nunca mais sugerir</button>` : `<span>${hidden} ${hidden === 1 ? 'sugestão escondida' : 'sugestões escondidas'}</span>`}<button type="button" class="kt-link" data-kt="back">Mostrar de novo</button></div>` : ''}`;
-      el._list = list;
+    // Foto e descrição de cada acessório. A foto entra depois (host.photo) e fica guardada enquanto a tela está aberta
+    const nameOf = (r) => P[r.code].t || P[r.code].n, img = {};
+    const pic = (code) => `<span class="kt-f" data-f="${esc(code)}" aria-hidden="true"></span>`;
+    const photo = (code) => img[code] || (img[code] = Promise.resolve(host.photo(code, J.FOTO[code])).then((d) => (img[code].d = d || ''), () => { setTimeout(() => delete img[code], 0); return ''; }));
+    const paint = (el) => el.querySelectorAll('.kt-f:not([data-ok])').forEach((s) => { s.dataset.ok = 1; photo(s.dataset.f).then((d) => { if (d) { const i = new Image(); i.alt = ''; i.src = d; s.replaceChildren(i); } else s.classList.add('none'); }); });
+    const row = (r) => `<div class="kt-j${r.mine ? ' mine' : ''}${r.has ? ' has' : r.on ? '' : ' off'}"><label>${r.has ? '<i class="kt-ok">✓</i>' : `<input type="checkbox" data-kt-on="${r.role}" ${r.on ? 'checked' : ''} aria-label="${esc(nameOf(r))}">`}${pic(r.code)}<span><b>${esc(nameOf(r))}</b><small>Cód. ${esc(codeTxt(r.code))}${r.ok ? '' : ' · <em title="Não achei confirmação no manual. Confira antes de oferecer.">⚠️ confira</em>'}${r.why ? `<br>${esc(r.why)}` : ''}</small></span></label><div class="kt-j-l">${r.has ? `<span>${r.has} un.</span>` : `<div class="kt-j-q"><button type="button" data-kt="less" data-r="${r.role}" aria-label="Menos">−</button><i>${r.qty}</i><button type="button" data-kt="plus" data-r="${r.role}" aria-label="Mais">+</button></div>`}<strong>${brl(P[r.code].p * (r.has || r.qty))}</strong>${r.has ? `<span class="kt-in">✓ ${host.inLabel}</span>` : `<button type="button" class="kt-add" data-kt="add" data-r="${r.role}" aria-label="Pôr ${esc(nameOf(r))} ${host.where}">${host.addLabel}</button>`}</div>${r.mine && !r.has ? `<button type="button" class="kt-x" data-kt="mine-del" data-c="${esc(r.code)}" title="Tirar dos seus itens" aria-label="Tirar ${esc(r.label)} dos seus itens">✕</button>` : r.on || r.has ? '' : `<button type="button" class="kt-x" data-kt="hide" data-r="${r.role}" aria-label="Esconder ${esc(r.label)}">✕</button>`}</div>`;
+    const inQ = (code) => quote.filter((x) => x.code === code).reduce((a, x) => a + x.qty, 0);
+    // Item dele que só existe no B2B entra na lista de produtos; fora do catálogo de hoje, vale o nome e o preço guardados
+    const know = () => Object.values(meus).flat().forEach((x) => { if (!P[x.code]) P[x.code] = X[x.code] || { k: x.code, n: x.name, p: x.price, f: '', old: 1, _s: norm(x.name) }; });
+    // As sugestões da extensão mais os itens dele para este produto (na cotação, para todos os produtos dela)
+    function withMine(res, at, q) {
+      const list = [...res.list], here = new Set(list.map((r) => r.code)), base = at ? [at] : [...new Set(q.map((x) => x.code))];
+      for (const k of base) for (const x of meus[k] || []) {
+        if (here.has(x.code) || !P[x.code] || (at ? !mark(at).put.has(x.code) && inQ(x.code) : inQ(x.code))) continue;
+        here.add(x.code); list.push({ role: 'm-' + x.code, label: P[x.code].n, code: x.code, qty: 1, why: '', ok: 1, g: J.GRUPOS.length, mine: 1 });
+      }
+      return { ...res, list };
     }
-    async function put(list, text) { await host.change(list, 1); lastAdd = { list, text, sig: sig(await host.items()) }; await strip(); }
+    const GR = [...J.GRUPOS.map(([, l]) => l), 'Também recomendo'];
+    function achados() {
+      const w = norm(adding.q).split(/\s+/).filter(Boolean); if (w.join('').length < 2) return '<p>Escreva o nome ou o código. Pode ser qualquer produto da Tabela ou do B2B.</p>';
+      const l = [...ALL, ...Object.values(X)].filter((p) => p.p > 0 && p.k !== adding.at && w.every((t) => p._s.includes(t))).slice(0, 8);
+      return l.length ? l.map((p) => `<button type="button" class="kt-hit" data-kt="mine-put" data-c="${esc(p.k)}">${pic(p.k)}<span><b>${esc(p.t || p.n)}</b><small>Cód. ${esc(codeTxt(p.k))} · ${brl(p.p)}</small></span><i>+</i></button>`).join('') : '<p>Nenhum produto com esse nome.</p>';
+    }
+    const maisItem = (at) => adding && adding.at === at ? `<div class="kt-more"><label>Qual item vai junto com este produto?</label><div><input type="search" data-kt-find placeholder="Nome ou código" autocomplete="off"><button type="button" class="kt-add" data-kt="mine-close">${host.icon('fecha')}Fechar</button></div><div class="kt-hits"></div></div>` : `<button type="button" class="kt-plus" data-kt="mine-open">${host.icon('mais')}Adicionar sugestão</button>`;
+    const showHits = (el) => { const h = el.querySelector('.kt-hits'), i = el.querySelector('[data-kt-find]'); if (!h || !adding) return; if (i.value !== adding.q) i.value = adding.q; h.innerHTML = achados(); paint(h); };
+    async function saveMine() { know(); await host.saveMine(meus); await strip(); }
+    // Desenha a sugestão em el. at = '' na cotação, ou o código do produto na Busca
+    function band(el, res, at, o) {
+      const m = mark(at), list = (res = withMine(res, at, quote)).list.filter((r) => !never.has(r.role) && !gone.has(r.role)).map((r) => { const has = m.put.has(r.code) ? inQ(r.code) : 0; return { ...r, has, on: !has && !(m.off[r.role] ?? r.off), qty: m.qty[r.role] || r.qty }; });
+      const hidden = res.list.length - list.length, last = lastGone && lastGone.at === at ? lastGone : null, on = list.filter((r) => r.on), done = asked.has(at);
+      const sum = brl(on.reduce((a, r) => a + P[r.code].p * r.qty, 0)), first = [...on, ...list.filter((r) => !r.on)].slice(0, 4);
+      const box = !list.length ? (at && !res.list.length && !o.many ? `<div class="kt-strip kt-only">${maisItem(at)}</div>` : '') : o.shut ? `<button type="button" class="kt-shut" data-kt="see"><b>🧩 ${o.title}</b><span>${first.map((r) => pic(r.code)).join('')}${list.length > 4 ? `<u>+${list.length - 4}</u>` : ''}</span><i>▾</i></button>` : `<div class="kt-strip"><button type="button" class="kt-strip-h" data-kt="shut"><b>🧩 ${o.title}</b><small>${on.length} de ${list.length}</small><i>▴</i></button>
+          ${res.alt ? `<div class="kt-wire" role="group" aria-label="Cabo das câmeras"><span>Cabo:</span>${[['coax', 'Coaxial com BNC'], ['utp', 'Rede com balun']].map(([v, l]) => `<button type="button" data-kt="wire" data-v="${v}" aria-pressed="${wire === v}">${l}</button>`).join('')}</div>` : ''}
+          ${GR.map((l, g) => { const x = list.filter((r) => r.g === g); return x.length ? `<h5>${g === J.GRUPOS.length ? '⭐ Seus itens' : l}</h5>${x.map(row).join('')}` : ''; }).join('')}${at ? maisItem(at) : ''}
+          <div class="kt-end">${on.length ? `<p><span>${on.length} ${on.length === 1 ? 'item para sugerir' : 'itens para sugerir'}</span><b>${sum}</b></p>` : ''}
+          <button type="button" class="kt-ask" data-kt="offer" ${on.length ? '' : 'disabled'}>${host.icon('scripts')}${done ? 'Sugerir de novo' : 'Sugerir ao cliente'}</button></div></div>`;
+      const html = `${lastAdd && !at ? `<div class="kt-done"><span>✅ ${esc(lastAdd.text)}</span><button type="button" data-kt="undo">Desfazer</button></div>` : ''}
+        ${o.warns.map((w) => `<div class="kt-warn">⚠️ ${esc(w)}</div>`).join('')}
+        ${box}
+        ${hidden && !(at && !last && list.length) ? `<div class="kt-hid">${last ? `<span>${esc(last.label)} escondido.</span><button type="button" class="kt-link" data-kt="never">Nunca mais sugerir</button>` : `<span>${hidden} ${hidden === 1 ? 'sugestão escondida' : 'sugestões escondidas'}</span>`}<button type="button" class="kt-link" data-kt="back">Mostrar de novo</button></div>` : ''}`;
+      const txt = html.trim(); if (el._html !== txt || !el.firstChild) { const foco = el.contains(document.activeElement) && document.activeElement.matches('[data-kt-find]'); el.innerHTML = txt; el._html = txt; paint(el); showHits(el); if (foco) el.querySelector('[data-kt-find]')?.focus({ preventScroll: true }); }
+      el._list = list; el._at = at;
+    }
+    // Câmeras demais para o gravador da cotação
+    function short(q) {
+      const its = q.map((x) => ({ p: P[x.code], q: x.qty })).filter((x) => x.p), sum = (f) => its.filter(f).reduce((a, x) => a + x.q, 0), g = its.filter((x) => x.p.ch);
+      const n = sum((x) => /^Cameras (Analogicas|IP)$/.test(x.p.f)), ch = g.reduce((a, x) => a + x.p.ch * x.q, 0);
+      return ch && n > ch ? [`O gravador da cotação tem ${ch} canais e são ${n} câmeras.`] : [];
+    }
+    async function strip() {
+      quote = await host.items();
+      const bar = host.barEl();
+      if (bar) band(bar, J.cotacao(quote, P, wire), '', { warns: short(quote), shut: !seen.has(''), title: 'Falta para o kit' });
+      // Busca: um espaço (data-kt-cod) em cada produto da tela. Um só já vem aberto; em lista, fica uma linha para abrir
+      const slots = [...document.querySelectorAll('[data-kt-cod]')];
+      slots.forEach((el) => {
+        const code = el.dataset.ktCod, f = J.produto({ code, name: el.dataset.ktNome || '' }, quote.filter((x) => !mark(code).put.has(x.code)), P, wire);
+        band(el, f, code, { warns: [], many: slots.length > 1, shut: slots.length > 1 ? !seen.has(code) : closed.has(code), title: 'Sugira ao cliente' });
+      });
+    }
+    async function put(list, text, at) { await host.change(list, 1); lastAdd = { list, text, at: at || '', sig: sig(await host.items()) }; await strip(); }
     async function undo() { if (!lastAdd) return; const l = lastAdd.list; lastAdd = null; await host.change(l, -1); await strip(); host.toast('↩ Desfeito'); }
     const asItem = (r) => ({ code: r.code, name: r.name || P[r.code].n, price: r.price != null ? r.price : P[r.code].p, qty: r.qty });
 
-    /* ---------- oferecer ao cliente: escreve a mensagem, nunca envia ---------- */
-    async function offer(list) {
+    /* ---------- sugerir ao cliente: imagem com foto e descrição, ou só texto. Escreve, nunca envia ---------- */
+    async function offer(list, el, at) {
       // Preço da mensagem = o que o cliente vai ver na cotação (com o acréscimo ou a tabela em uso)
-      const price = await host.clientPrice(), val = (r) => price(P[r.code]) * r.qty, to = await host.offerTo();
+      const price = await host.clientPrice(el), val = (r) => price(P[r.code]) * r.qty, to = await host.offerTo();
+      const who = at ? (P[at] ? P[at].n : el.dataset.ktNome || '').split(/ - (?=\D)/)[0].trim() : '';
       const m = document.createElement('div'); m.className = 'kt-back kt-of';
-      m.innerHTML = `<div class="kt-box" role="dialog" aria-modal="true" aria-label="Oferecer ao cliente" tabindex="-1"><div class="kt-head"><strong>💬 Oferecer ao cliente</strong><button type="button" class="kt-close" data-x>✕ Fechar</button></div><div class="kt-body"><div class="kt-of-l">${list.map((r, n) => `<label><input type="checkbox" data-n="${n}" checked><span>${r.qty}× ${esc(r.label)}<small>${esc(P[r.code].n)}</small></span><b>${brl(val(r))}</b></label>`).join('')}</div><div class="kt-of-t">${to ? `<p>Vai para a conversa de <b>${esc(to)}</b>.</p>` : ''}<label for="kt-msg">Mensagem, pode mudar o texto</label><textarea id="kt-msg" rows="10"></textarea></div></div><div class="kt-foot"><button type="button" class="kt-go" data-w>${host.offerLabel}</button></div></div>`;
-      const ta = m.querySelector('textarea'), go = m.querySelector('[data-w]');
-      const text = () => { const l = list.filter((_, n) => m.querySelector(`[data-n="${n}"]`).checked); go.disabled = !l.length;
-        ta.value = !l.length ? '' : `Para completar o seu pedido, sugiro também:\n\n${l.map((r) => `• ${r.qty}x ${r.label} (${P[r.code].n}): ${brl(val(r))}`).join('\n')}\n\nTotal desses itens: ${brl(l.reduce((a, r) => a + val(r), 0))}\n\nQuer que eu inclua na sua cotação?`; };
-      m.addEventListener('change', (e) => { if (e.target.dataset.n) text(); });
+      m.innerHTML = `<div class="kt-box" role="dialog" aria-modal="true" aria-label="Sugerir ao cliente" tabindex="-1"><div class="kt-head"><strong>💬 Sugerir ao cliente</strong><button type="button" class="kt-close" data-x>${host.icon('fecha')}Fechar</button></div><div class="kt-body"><div class="kt-of-t">${to ? `<p>Vai para a conversa de <b>${esc(to)}</b>.</p>` : ''}<div class="kt-seg2" role="group" aria-label="Como mandar"><button type="button" data-m="foto" aria-pressed="true">${host.icon('camera')}Com foto</button><button type="button" data-m="txt" aria-pressed="false">${host.icon('orc')}Só texto</button></div><div class="kt-of-c"><label><input type="checkbox" data-p checked> Preços</label><label><input type="checkbox" data-w checked> Para que serve</label></div><img class="kt-of-i" alt="Imagem que o cliente recebe"><label for="kt-msg">Mensagem, pode mudar o texto</label><textarea id="kt-msg"></textarea></div></div><div class="kt-foot"><button type="button" class="kt-go"></button></div></div>`;
+      const ta = m.querySelector('textarea'), go = m.querySelector('.kt-go'), im = m.querySelector('.kt-of-i'), on = (x) => m.querySelector(x).checked;
+      let mode = 'foto', cv = null, turn = 0;
+      const total = () => brl(list.reduce((a, r) => a + val(r), 0)), ask = 'Já tem algum desses? O que faltar eu incluo no seu orçamento.';
+      const groups = () => GR.map((l, g) => [l, list.filter((r) => r.g === g)]).filter(([, x]) => x.length);
+      async function form() {
+        const pr = on('[data-p]'), wy = on('[data-w]'), my = ++turn;
+        m.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === mode)));
+        go.innerHTML = mode === 'foto' ? host.icon('camera') + host.photoLabel : host.icon('scripts') + host.offerLabel; im.hidden = mode !== 'foto'; ta.rows = mode === 'foto' ? 3 : 14;
+        const line = (r) => `• ${r.qty}x ${nameOf(r)} (cód. ${codeTxt(r.code)})${pr ? `: ${brl(val(r))}` : ''}${wy && r.why ? `\n   ${r.why}` : ''}`;
+        ta.value = mode === 'foto' ? `${who ? `Para o seu ${who} ficar completo, sugiro levar também estes itens.` : 'Para o seu kit ficar completo, sugiro levar também estes itens.'}\n\n${ask}`
+          : `${who ? `Para usar com ${who}, o kit completo leva também:` : 'Para o seu kit ficar completo, sugiro também:'}\n\n${groups().map(([l, x]) => `*${l}*\n${x.map(line).join('\n')}`).join('\n\n')}${pr ? `\n\nTotal dos acessórios: ${total()}` : ''}\n\n${ask}`;
+        if (mode !== 'foto') return;
+        go.disabled = true; const c = await sheet(who, groups(), { pr, wy, val, total: total() }); if (my !== turn) return;
+        cv = c; im.src = c.toDataURL('image/png'); go.disabled = false;
+      }
+      m.addEventListener('change', (e) => { if (e.target.type === 'checkbox') form(); });
       m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') m.remove(); });
-      m.addEventListener('click', async (e) => { if (e.target.closest('[data-x]')) m.remove(); else if (e.target === go && ta.value.trim()) { await host.offer(ta.value); m.remove(); } });
-      document.body.append(m); text(); m.querySelector('.kt-box').focus({ preventScroll: true });
+      m.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; go.disabled = false; form(); return; }
+        if (e.target.closest('[data-x]')) { m.remove(); return; }
+        if (e.target !== go || !ta.value.trim()) return;
+        const text = ta.value, blob = mode === 'foto' ? await new Promise((ok) => cv.toBlob(ok, 'image/png')) : null;
+        m.remove(); // sai da frente antes: a imagem é colada na conversa
+        try { await (blob ? host.offerPhoto(blob, text) : host.offer(text)); asked.add(at); } catch (_) { return; }
+        strip();
+      });
+      document.body.append(m); form(); m.querySelector('.kt-box').focus({ preventScroll: true });
+    }
+    // A imagem do cliente: foto pequena, descrição, código, para que serve e preço, separados por grupo
+    async function sheet(who, groups, o) {
+      const L = 1080, M = 48, F = 112, X = M + F + 26, R = L - M, font = (g, w, s) => { g.font = `${w} ${s}px "Segoe UI", -apple-system, Roboto, sans-serif`; };
+      const pics = {}; await Promise.all(groups.flatMap(([, x]) => x).map(async (r) => { const d = await photo(r.code); if (d) await new Promise((ok) => { const i = new Image(); i.onload = () => { pics[r.code] = i; ok(); }; i.onerror = ok; i.src = d; }); }));
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      const wrap = (t, w, max) => { const out = []; let l = ''; for (const p of String(t).split(' ')) { if (l && g.measureText(l + ' ' + p).width > w) { out.push(l); l = p; } else l = l ? l + ' ' + p : p; } out.push(l); if (out.length > max) { out.length = max; out[max - 1] += '…'; } return out; };
+      const run = (draw) => { // a primeira passada só mede a altura
+        let y = 56; const text = (t, x, w, s, color, align) => { font(g, w, s); g.textAlign = align || 'left'; g.fillStyle = color; if (draw) g.fillText(t, x, y); };
+        font(g, 700, 44); const head = wrap(who ? `Complete o seu ${who}` : 'Complete o seu kit', R - M, 2);
+        y += 14; head.forEach((t) => { text(t, M, 700, 44, '#0f172a'); y += 52; }); y += 4;
+        for (const [l, x] of groups) {
+          if (draw) { g.fillStyle = '#e0f2fe'; g.fillRect(M, y - 20, R - M, 50); } y += 15; text(l, M + 18, 700, 27, '#075985'); y += 41;
+          x.forEach((r, n) => {
+            const top = y; if (n && draw) { g.fillStyle = '#e2e8f0'; g.fillRect(X, top - 12, R - X, 2); }
+            font(g, 700, 28); const pw = o.pr ? g.measureText(brl(o.val(r))).width + 30 : 0, nm = wrap(`${r.qty > 1 ? r.qty + 'x ' : ''}${nameOf(r)}`, R - X - pw, 3);
+            y = top + 28; if (o.pr) text(brl(o.val(r)), R, 700, 30, '#0f172a', 'right');
+            nm.forEach((t) => { text(t, X, 700, 28, '#0f172a'); y += 35; });
+            text(`Cód. ${codeTxt(r.code)}`, X, 400, 23, '#475569'); y += 31;
+            if (o.wy && r.why) { font(g, 400, 25); wrap(r.why, R - X, 2).forEach((t) => { text(t, X, 400, 25, '#0369a1'); y += 32; }); }
+            if (draw) { const i = pics[r.code]; if (i) { const k = Math.min(F / i.width, F / i.height); g.drawImage(i, M + (F - i.width * k) / 2, top + (F - i.height * k) / 2, i.width * k, i.height * k); } else { g.fillStyle = '#f1f5f9'; g.fillRect(M, top, F, F); font(g, 400, 20); g.textAlign = 'center'; g.fillStyle = '#64748b'; g.fillText('sem foto', M + F / 2, top + F / 2 + 7); } }
+            y = Math.max(y, top + F) + 24;
+          });
+          y += 16;
+        }
+        if (o.pr) { if (draw) { g.fillStyle = '#0f172a'; g.fillRect(M, y - 14, R - M, 76); } y += 34; text('Total dos acessórios', M + 24, 600, 29, '#fff'); text(o.total, R - 24, 700, 33, '#fff', 'right'); y += 58; }
+        return y + 10;
+      };
+      c.width = L; const h = run(false); c.height = h; g.fillStyle = '#fff'; g.fillRect(0, 0, L, h); run(true); return c;
     }
 
     /* ---------- janela Montar kit: 1 o que o cliente quer, 2 perguntas, 3 padrão, 4 conferir ---------- */
@@ -221,18 +325,33 @@
 
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-kt-open]')) { open(); return; }
-      const el = host.barEl(), b = el && el.contains(e.target) && e.target.closest('[data-kt]'); if (!b) return;
-      const r = (el._list || []).find((x) => x.role === b.dataset.r);
+      const bar = host.barEl(), el = e.target.closest('[data-kt-cod]') || (bar && bar.contains(e.target) ? bar : null), b = el && e.target.closest('[data-kt]'); if (!b) return;
+      const at = el._at || '', role = b.dataset.r, r = (el._list || []).find((x) => x.role === role), on = (el._list || []).filter((x) => x.on);
       switch (b.dataset.kt) {
         case 'undo': undo(); break;
-        case 'add1': lastGone = null; put([asItem(r)], `${r.qty}× ${r.label} no orçamento`); break;
-        case 'addall': lastGone = null; put(el._list.map(asItem), `${el._list.length} ${el._list.length === 1 ? 'produto' : 'produtos'} no orçamento`); break;
-        case 'offer': offer(el._list); break;
-        case 'hide': gone.add(r.role); lastGone = r; strip(); break;
+        case 'add': // um por vez. Na Busca o item fica na lista com ✓; na cotação ele sobe para os produtos
+          lastGone = null; b.disabled = true; if (at) mark(at).put.add(r.code); host.change([asItem(r)], 1).then(strip); host.toast(`🧾 ${r.label} ${host.where}`); break;
+        case 'mine-open': adding = { at, q: '' }; strip().then(() => el.querySelector('[data-kt-find]')?.focus({ preventScroll: true })); break;
+        case 'mine-close': adding = null; strip(); break;
+        case 'mine-put': { // vale para sempre neste produto, com qualquer cliente
+          const c = b.dataset.c, p = P[c] || X[c], l = meus[at] || [];
+          if ((el._list || []).some((x) => x.code === c) || l.some((x) => x.code === c)) { host.toast('Esse item já está na lista.'); break; }
+          meus[at] = [...l, { code: c, name: p.n, price: p.p }]; adding = null; host.toast('⭐ Item guardado. Vai aparecer sempre neste produto.'); saveMine(); break; }
+        case 'mine-del': { const c = b.dataset.c; (at ? [at] : quote.map((x) => x.code)).forEach((k) => { if (!meus[k]) return; meus[k] = meus[k].filter((x) => x.code !== c); if (!meus[k].length) delete meus[k]; }); host.toast('Item tirado das suas sugestões.'); saveMine(); break; }
+        case 'offer': offer(on, el, at); break;
+        case 'less': case 'plus': mark(at).qty[role] = int(r.qty + (b.dataset.kt === 'plus' ? 1 : -1), 1); mark(at).off[role] = false; strip(); break;
+        case 'wire': wire = b.dataset.v; strip(); break;
+        case 'hide': gone.add(role); lastGone = { ...r, at }; strip(); break;
         case 'never': never.add(lastGone.role); host.saveNever([...never]); host.toast(`${lastGone.label} não será mais sugerido`); lastGone = null; strip(); break;
         case 'back': gone.clear(); never.clear(); host.saveNever([]); lastGone = null; strip(); break;
-        case 'more': more = !more; strip(); break;
+        case 'see': seen.add(at); closed.delete(at); strip(); break;
+        case 'shut': seen.delete(at); closed.add(at); strip(); break;
       }
+    });
+    document.addEventListener('input', (e) => { if (!e.target.matches || !e.target.matches('[data-kt-find]') || !adding) return; adding.q = e.target.value; showHits(e.target.closest('.kt-host')); e.target.closest('.kt-more').scrollIntoView({ block: 'nearest' }); });
+    document.addEventListener('change', (e) => {
+      const role = e.target.dataset && e.target.dataset.ktOn; if (!role) return;
+      const el = e.target.closest('.kt-host'), m = mark(el._at || ''); m.off[role] = !e.target.checked; strip();
     });
     host.onQuote(async () => {
       const now = await host.items(); if (!now.length) { gone.clear(); lastGone = null; }
@@ -241,8 +360,9 @@
       strip();
     });
     // Tabela nova, backup importado ou painel que acabou de aparecer
-    const reload = async () => { never = new Set(await host.loadNever()); await load(); await strip(); };
+    const reload = async () => { never = new Set(await host.loadNever()); meus = (await host.loadMine()) || {}; await load(); await strip(); };
     host.onData(reload); reload();
+    if (host.onSearch) host.onSearch(strip); // resultado novo na Busca
   }
   window.COPKitsUI = { start };
 })();

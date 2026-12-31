@@ -1,4 +1,4 @@
-/* COP-Vendas · Regras do 📦 Montar kit e do 🧩 Vai junto.
+/* Vendaliado · Regras do 📦 Montar kit e do 🧩 Vai junto.
    Só contas, sem tela: o mesmo arquivo serve para a extensão e para o aplicativo.
    ok: 1 = conta tirada do manual, da ficha técnica ou da Tabela; ok: 0 = proposta nossa, o vendedor confere. */
 (function (root) {
@@ -465,7 +465,7 @@
       else {
         const v = { 127: 0, 220: 1, bi: 2 }[i.volt], T = [[300, ['4822200', '4822201', '4822202'], '600 VA'], [350, ['4822203', '4822204', '4822205'], '700 VA'], [600, ['4822207', '4822208', '4822209'], '1200 VA'], [750, ['4822210', '4822211', '4822212'], '1500 VA']];
         const w = i.w * 1.2; let k = T.findIndex(([m]) => w <= m); if (k < 0) k = 3;
-        if (i.pad === 'top') { const S = [[350, '4820060', '700 VA'], [500, '4820083', '1000 VA'], [900, '4820158', '1800 VA']], s = S[Math.min(2, S.findIndex(([m]) => w <= m) + 1 || 2)]; add('nob', 'Nobreak senoidal', s[1], i.n, `${i.w} W + 20% = ${num(w)} W. ${s[2]}, bivolt. Confira os watts na ficha`, 0); }
+        if (i.pad === 'top') { const S = [[350, '4820060', '700 VA'], [500, '4820083', '1000 VA'], [900, '4820158', '1800 VA']], si = S.findIndex(([m]) => w <= m), s = S[si < 0 ? 2 : si]; add('nob', 'Nobreak senoidal', s[1], i.n, `${i.w} W + 20% = ${num(w)} W. ${s[2]}, bivolt. Confira os watts na ficha`, 0); }
         else { if (i.pad === 'pop') k = Math.min(3, k < 2 ? 2 : k + 1); add('nob', 'Nobreak', T[k][1][v], i.n, `${i.w} W + 20% = ${num(w)} W. ${T[k][2]} aguenta ${T[k][0]} W`, k === 0 || k === 2); }
         if (w > 750 && i.pad !== 'top') warns.push('Passou de 750 W com a folga. Divida em dois nobreaks ou use o senoidal.');
       }
@@ -482,44 +482,6 @@
       add('fone', 'Telefone de mesa', by('4090401', '4080051', '4000074'), cf, '1 por ramal com fio', 1);
       add('fsf', 'Telefone sem fio', by('4123110', '4123110', '4125120'), sf, '1 por ramal sem fio', 1);
     }
-  }
-
-  // Papéis que já estão na cotação (para não sugerir de novo)
-  const HAVE = {
-    grav: (p) => p.f === 'DVR' || p.f === 'NVR',
-    hd: (p) => p.f === 'HD' || /WD\d{2,3}PU|DISCO R[IÍ]G|^HD \d+ ?TB/i.test(p.n) || HAS_HD.test(p.n),
-    fonte: (p) => /^FONTE|\bEFM? \d{4}/i.test(p.n), bnc: (p) => /\bBNC\b/i.test(p.n), p4: (p) => /\bP4\b/i.test(p.n),
-    cabo: (p) => /^CABO|COAXIAL|\bUTP\b/i.test(p.n), balun: (p) => /BALUN|^VB \d/i.test(p.n), switch: (p) => /SWITCH|^S\d{4}/i.test(p.n), rj45: (p) => /RJ-?45/i.test(p.n),
-    bat: (p) => p.f === 'Baterias' || /BATERIA 12/i.test(p.n), sir: (p) => /\bSIR(ENE)? |^XSS/i.test(p.n + ' '), placaadv: (p) => /ADVERT/i.test(p.n),
-    xas: (p) => /\bXAS/i.test(p.n), ivp: (p) => /\bIVP/i.test(p.n), ctl: (p) => /\bXAC/i.test(p.n), placa: (p) => /\bRM C[MP]/i.test(p.n), fone: (p) => /TDMI|INTERFONE/i.test(p.n), tag: (p) => /\bTH \d{4}/i.test(p.n)
-  };
-
-  /* Vai junto: só sugere o que falta e só para produtos que as regras acima conhecem. list = [{code, name, qty}] */
-  function together(list, P) {
-    const its = list.map((x) => ({ p: P[x.code] || { k: x.code, n: x.name || '', f: '' }, q: Number(x.qty) || 1 }));
-    const have = (r) => its.some((x) => HAVE[r] && HAVE[r](x.p));
-    const out = [], warns = [];
-    const push = (r) => { if (!have(r.role) && !out.some((o) => o.role === r.role)) out.push(r); };
-    const mk = (role, label, code, qty, why, ok) => P[code] && push({ role, label, code, qty, why, ok });
-    const cams = (fam) => its.filter((x) => x.p.f === fam && /VHD|VHL|VIP/i.test(x.p.n));
-    for (const [fam, tec] of [['Cameras Analogicas', 'ana'], ['Cameras IP', 'ip']]) {
-      const c = cams(fam); if (!c.length) continue;
-      const n = c.reduce((s, x) => s + x.q, 0), g = its.find((x) => HAVE.grav(x.p));
-      const k = build('cam', { n, tec, cabo: have('balun') ? 'utp' : 'coax' }, { cam: c[0].p.k, ...(g ? { grav: g.p.k } : {}) }, P);
-      k.rows.filter((r) => !['cam', 'camd', 'caixa'].includes(r.role)).forEach((r) => push({ ...r, why: r.role === 'cabo' ? 'Conta com 25 m por câmera. Ajuste a quantidade' : r.why }));
-      if (g && g.p.ch && g.p.ch * g.q < n) warns.push(`O gravador da cotação tem ${g.p.ch * g.q} canais e são ${n} câmeras.`);
-    }
-    if (its.some((x) => HAVE.grav(x.p) && !HAS_HD.test(x.p.n))) mk('hd', 'HD', '4600075', 1, 'O gravador vem sem HD. O tamanho depende de quantos dias quer gravar', 0);
-    for (const { p, q } of its) {
-      if (p.f === 'Cercas Eletricas' && /^ELC|ELC \d/i.test(p.n)) { mk('bat', 'Bateria', '4821000', q, 'A central vem sem bateria. 12 V 7 Ah', /6012/.test(p.n) ? 1 : 0); mk('sir', 'Sirene', '4543544', q, '1 por central', 0); mk('placaadv', 'Placa de advertência', 'b4031', 4, 'Uma a cada 10 metros de muro. Ajuste a quantidade', 0); }
-      if (p.k === '4543512' || p.k === '4543516') { const b = p.k === '4543516';
-        mk('xas', 'Sensor de abertura', b ? '4541032' : '4540040', 1, '1 por porta ou janela', 1); mk('ivp', 'Sensor de presença', b ? '4541034' : '4541073', 1, '1 por ambiente', b ? 1 : 0); mk('ctl', 'Controle remoto', b ? '4543513' : '4540005', 1, 'Para ligar e desligar', 1); mk('sir', 'Sirene', b ? '4543514' : '4543544', q, '1 por central', b ? 1 : 0); if (!b) mk('bat', 'Bateria', '4821000', q, '12 V 7 Ah, para funcionar sem energia', 0); }
-      const pl8 = { 4503003: '4503300', 4503001: '4503300', 4500037: '4920439', 4920433: '4920439', 4920519: '4920464', 4503204: '4920464' }[p.k];
-      if (pl8) { mk('placa', 'Placa de ramais', pl8, 1, 'A central vem sem placa. Ajuste a quantidade', 1); mk('fone', 'Interfone', '4502101', 1, '1 por apartamento. Ajuste a quantidade', 1); }
-      const col = /^Collective (\d+)i$/.exec(p.n);
-      if (col) { const n = Number(col[1]) * q; mk('fone', 'Interfone', '4502101', n, '1 por apartamento', 1); mk('fonte', 'Fonte 12 V 1 A', '4301240', q, 'O porteiro não vem com fonte', 0); mk('tag', 'Chaveiro de acesso', '4684015', n, '1 por apartamento', 0); }
-    }
-    return { list: out, warns };
   }
 
   /* Produtos que as contas usam e não estão na Tabela PE, pelo código do B2B: nome e preço de dez/2026.
@@ -546,9 +508,35 @@
     ['894', 'CABO CCI 50 X 01 (ROLO 200 MTS) MEGATRON', 226],
     ['893', 'CABO CCI 50 X 02 (ROLO 200 MTS) MEGATRON', 454],
     ['2817', 'CABO DE FORCA PARA CFTV SANTANA', 29.95],
-    ['10100', 'RACK VERTICAL CFTV LIGHT CCL 4038 INTELBRAS', 143.1]
+    ['10100', 'RACK VERTICAL CFTV LIGHT CCL 4038 INTELBRAS', 143.1],
+    ['7467', 'PROTETOR DE SURTO DPS SPW02 20KA 275V', 90.86],
+    ['8690', 'MINIDISJUNTOR BIPOLAR MDWP-C10-2 3/5KA', 36.58],
+    ['975', 'TOMADA MODULAR RJ11 PT', 4.85],
+    ['6794', 'SUPORTE SIMPLES ARTICULADO P/SENSOR BR', 2.3],
+    ['10735', 'TRAVA DOG STEEL CUSTOM 220V PT', 95.56],
+    ['6444', 'SINALEIRA BIVOLT BRANCA', 118.45],
+    ['332', 'BANDEJA 19”- FIXA - BF1U X 290MM PT', 90.67],
+    ['348', 'CALHA 1U x 19 - 4 TOMADAS 2P+T - PRETO', 62.64],
+    ['1637', 'GUIA DE CABO 1U P/ RACK 40MM', 70.08],
+    ['369', 'KIT FIXACAO PORCA GAIOLA', 1.05],
+    ['6007', 'PATCH PANEL 24 PORTAS LAN CAT5E PP524', 250.55],
+    ['7119', 'PATCH CORD CAT6 1,5M - AZUL', 19.42],
+    ['5308', 'RACK PAREDE DESMONTAVEL 19” 5U X 470MM', 603.47],
+    ['3639', 'CONECTOR FEMEA RJ45 CAT5E KEYSTONE BR', 9.0],
+    ['79', 'ESPELHO 4x2 P/ 1 POSICAO BRANCO', 5.45],
+    ['6108', 'CAIXA DE SOM REDONDA EMBUTIR CS6” CX 50W', 224.83],
+    ['4072', 'PLACA ADVERTENCIA P/CONCERTINA', 6.28],
+    ['4066', 'HASTE P/ CONCERTINA DE CHUMBAR 45 CM PR', 16.35],
+    ['3451', 'CABO ALARME FIRE 2 X 1,5 MM 600V VM', 6.99]
   ];
   // Alguns nomes da Tabela trazem a descrição inteira: fica só o começo
+  // Descrição que o cliente entende: "FX 500" vira "Fechadura Elétrica Cilindro Fixo FX 500"
+  function full(name, desc) {
+    const tidy = (x) => String(x || '').replace(/\s+/g, ' ').trim(), r = tidy(name), d = tidy(desc).split(/, (?=[A-ZÇÃÁÉ]{3})/)[0];
+    const bare = !/\d/.test(r) || r.length < 14 || /^([A-Z]{1,6}[ -]?\d|\d+ RM|TDMI|BCS|CONEX|VBOX)/.test(r); // só o modelo, ou sem modelo
+    const mod = /^[A-Z]{1,6}[ -]?\d/, best = bare && d && (d.length > r.length || (!/\d/.test(r) && /\d/.test(d)) || (mod.test(r) && !mod.test(d) && d.length > 14)) ? d : r || d;
+    return best.length <= 100 ? best : best.slice(0, 100).split(' - ').slice(0, -1).join(' - ') || best.slice(0, 100);
+  }
   function short(name) {
     const n = String(name || '').replace(/\s+/g, ' ').trim(); if (n.length <= 64) return n;
     const m = n.split(/ - (?=GRAV|C[ÂA]M|CAIXA|SPEED|SUPORTE|BALUN|POWER|CONT|TEST|M[ÓO]D|EXT|DIV|CONV)|, |: /)[0];
@@ -560,7 +548,7 @@
     const out = [];
     for (const r of rows) {
       const n = short(r.name || r.desc); if (!r.code || !n) continue;
-      const o = { k: String(r.code), n, p: Number(r.price) || 0, f: r.fam || '' }, d = `${r.desc || ''} ${r.name || ''}`.toUpperCase();
+      const o = { k: String(r.code), n, t: full(r.name, r.desc), p: Number(r.price) || 0, f: r.fam || '' }, d = `${r.desc || ''} ${r.name || ''}`.toUpperCase();
       if (Number(r.site) > 0 && Math.abs(r.site - o.p) >= 0.01) o.s = Number(r.site);
       if (/^(DVR|NVR)$/.test(o.f) || (!r.fam && /\bI?(MHDX|NVD|NVU) \d/.test(d))) {
         const a = /(?:MHDX|NVD|NVU) \d*?(04|08|16|32|64)(?:\b|-)/.exec(d) || /(\d+) CANAIS/.exec(d); if (a) o.ch = Number(a[1]);
@@ -571,5 +559,5 @@
     return out;
   }
 
-  root.COPKits = { TYPES, PADS, defaults, clean, asked, optsOf, answers, catalog, build, together };
+  root.COPKits = { TYPES, PADS, defaults, clean, asked, optsOf, answers, catalog, build };
 })(typeof window !== 'undefined' ? window : globalThis);
