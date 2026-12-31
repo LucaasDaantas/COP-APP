@@ -12,7 +12,7 @@
   function start(host) {
     let P = {}, ALL = [];
     let quote = [], kits = [], tab = 'cam', view = 'home', S = {}, box = null, find = null, naming = '', lastAdd = null;
-    let meus = {}, X = {}, adding = null; // itens que o vendedor pôs em cada produto { código: [{ code, name, price }] }, produtos só do B2B e a procura aberta { at, q }
+    let meus = {}, X = {}, adding = null, eng = null; // itens que o vendedor pôs em cada produto { código: [{ code, name, price, qty, why }] }; com role = sugestão da extensão que ele editou (ed) ou excluiu (out), produtos só do B2B e a procura aberta { at, q }
     let gone = new Set(), never = new Set(), lastGone = null; // Vai junto: escondidos nesta cotação e para sempre
     // Sugestão ao cliente: abertas, desmarcadas e quantidades por lugar ('' = cotação, ou o código do produto na Busca), já oferecidas e cabo da câmera
     const seen = new Set(), closed = new Set(), asked = new Set(), pick = {}; let wire = 'coax';
@@ -51,16 +51,25 @@
     const pic = (code) => `<span class="kt-f" data-f="${esc(code)}" aria-hidden="true"></span>`;
     const photo = (code) => img[code] || (img[code] = Promise.resolve(host.photo(code, J.FOTO[code])).then((d) => (img[code].d = d || ''), () => { setTimeout(() => delete img[code], 0); return ''; }));
     const paint = (el) => el.querySelectorAll('.kt-f:not([data-ok])').forEach((s) => { s.dataset.ok = 1; photo(s.dataset.f).then((d) => { if (d) { const i = new Image(); i.alt = ''; i.src = d; s.replaceChildren(i); } else s.classList.add('none'); }); });
-    const row = (r) => `<div class="kt-j${r.mine ? ' mine' : ''}${r.has ? ' has' : r.on ? '' : ' off'}"><label>${r.has ? '<i class="kt-ok">✓</i>' : `<input type="checkbox" data-kt-on="${r.role}" ${r.on ? 'checked' : ''} aria-label="${esc(nameOf(r))}">`}${pic(r.code)}<span><b>${esc(nameOf(r))}</b><small>Cód. ${esc(codeTxt(r.code))}${r.ok ? '' : ' · <em title="Não achei confirmação no manual. Confira antes de oferecer.">⚠️ confira</em>'}${r.why ? `<br>${esc(r.why)}` : ''}</small></span></label><div class="kt-j-l">${r.has ? `<span>${r.has} un.</span>` : `<div class="kt-j-q"><button type="button" data-kt="less" data-r="${r.role}" aria-label="Menos">−</button><i>${r.qty}</i><button type="button" data-kt="plus" data-r="${r.role}" aria-label="Mais">+</button></div>`}<strong>${brl(P[r.code].p * (r.has || r.qty))}</strong>${r.has ? `<span class="kt-in">✓ ${host.inLabel}</span>` : `<button type="button" class="kt-add" data-kt="add" data-r="${r.role}" aria-label="Pôr ${esc(nameOf(r))} ${host.where}">${host.addLabel}</button>`}</div>${r.mine && !r.has ? `<button type="button" class="kt-x" data-kt="mine-del" data-c="${esc(r.code)}" title="Tirar dos seus itens" aria-label="Tirar ${esc(r.label)} dos seus itens">✕</button>` : r.on || r.has ? '' : `<button type="button" class="kt-x" data-kt="hide" data-r="${r.role}" aria-label="Esconder ${esc(r.label)}">✕</button>`}</div>`;
+    const row = (r) => `<div class="kt-j${r.mine ? ' mine' : ''}${r.has ? ' has' : r.on ? '' : ' off'}"><label>${r.has ? '<i class="kt-ok">✓</i>' : `<input type="checkbox" data-kt-on="${r.role}" ${r.on ? 'checked' : ''} aria-label="${esc(nameOf(r))}">`}${pic(r.code)}<span><b>${esc(nameOf(r))}</b><small>Cód. ${esc(codeTxt(r.code))}${r.ok ? '' : ' · <em title="Não achei confirmação no manual. Confira antes de oferecer.">⚠️ confira</em>'}${r.why ? `<br>${esc(r.why)}` : ''}</small></span></label><div class="kt-j-l">${r.has ? `<span>${r.has} un.</span>` : `<div class="kt-j-q"><button type="button" data-kt="less" data-r="${r.role}" aria-label="Menos">−</button><i>${r.qty}</i><button type="button" data-kt="plus" data-r="${r.role}" aria-label="Mais">+</button></div>`}<strong>${brl(P[r.code].p * (r.has || r.qty))}</strong>${r.has ? `<span class="kt-in">✓ ${host.inLabel}</span>` : `<button type="button" class="kt-add" data-kt="add" data-r="${r.role}" aria-label="Pôr ${esc(nameOf(r))} ${host.where}">${host.addLabel}</button>`}</div>${r.mine || r.on || r.has ? '' : `<button type="button" class="kt-x" data-kt="hide" data-r="${r.role}" aria-label="Esconder ${esc(r.label)}">✕</button>`}</div>`;
     const inQ = (code) => quote.filter((x) => x.code === code).reduce((a, x) => a + x.qty, 0);
     // Item dele que só existe no B2B entra na lista de produtos; fora do catálogo de hoje, vale o nome e o preço guardados
-    const know = () => Object.values(meus).flat().forEach((x) => { if (!P[x.code]) P[x.code] = X[x.code] || { k: x.code, n: x.name, p: x.price, f: '', old: 1, _s: norm(x.name) }; });
+    const know = () => Object.values(meus).flat().forEach((x) => { if (x.code && !P[x.code]) P[x.code] = X[x.code] || { k: x.code, n: x.name, p: x.price, f: '', old: 1, _s: norm(x.name) }; });
     // As sugestões da extensão mais os itens dele para este produto (na cotação, para todos os produtos dela)
     function withMine(res, at, q) {
-      const list = [...res.list], here = new Set(list.map((r) => r.code)), base = at ? [at] : [...new Set(q.map((x) => x.code))];
+      // Na Busca vale o que ele editou ou excluiu naquele produto; na cotação, só se valer em todos os produtos dela que pedem o item
+      const pede = {}, dele = (k, role, f) => (meus[k] || []).find((x) => x.role === role && x[f]);
+      const quem = (role) => at ? [{ code: at, qty: 1 }] : q.filter((x) => (pede[x.code] || (pede[x.code] = J.produto({ code: x.code, name: (P[x.code] || {}).n || '' }, [], P, wire).list.map((r) => r.role))).includes(role));
+      const mexeu = at || q.some((x) => (meus[x.code] || []).some((i) => i.role));
+      const list = !mexeu ? [...res.list] : res.list.map((r) => { const w = quem(r.role); if (!w.length) return r;
+        const vivos = w.filter((x) => !dele(x.code, r.role, 'out')); if (!vivos.length) return null;
+        const es = vivos.map((x) => dele(x.code, r.role, 'ed')), e = es[0]; if (!e || es.some((x) => !x || x.code !== e.code) || !P[e.code]) return r;
+        if (inQ(e.code) && !(at && mark(at).put.has(e.code))) return null;
+        const troca = e.code !== r.code; return { ...r, code: e.code, qty: vivos.reduce((a, x, n) => a + es[n].qty * (x.qty || 1), 0), why: e.why, ok: troca ? 1 : r.ok, label: troca ? P[e.code].n : r.label, ed: 1 };
+      }).filter(Boolean), here = new Set(list.map((r) => r.code)), base = at ? [at] : [...new Set(q.map((x) => x.code))];
       for (const k of base) for (const x of meus[k] || []) {
-        if (here.has(x.code) || !P[x.code] || (at ? !mark(at).put.has(x.code) && inQ(x.code) : inQ(x.code))) continue;
-        here.add(x.code); list.push({ role: 'm-' + x.code, label: P[x.code].n, code: x.code, qty: 1, why: '', ok: 1, g: J.GRUPOS.length, mine: 1 });
+        if (x.role || x.out || here.has(x.code) || !P[x.code] || (at ? !mark(at).put.has(x.code) && inQ(x.code) : inQ(x.code))) continue;
+        here.add(x.code); list.push({ role: 'm-' + x.code, label: P[x.code].n, code: x.code, qty: x.qty || 1, why: x.why || '', ok: 1, g: J.GRUPOS.length, mine: 1 });
       }
       return { ...res, list };
     }
@@ -70,19 +79,39 @@
       const l = [...ALL, ...Object.values(X)].filter((p) => p.p > 0 && p.k !== adding.at && w.every((t) => p._s.includes(t))).slice(0, 8);
       return l.length ? l.map((p) => `<button type="button" class="kt-hit" data-kt="mine-put" data-c="${esc(p.k)}">${pic(p.k)}<span><b>${esc(p.t || p.n)}</b><small>Cód. ${esc(codeTxt(p.k))} · ${brl(p.p)}</small></span><i>+</i></button>`).join('') : '<p>Nenhum produto com esse nome.</p>';
     }
-    const maisItem = (at) => adding && adding.at === at ? `<div class="kt-more"><label>Qual item vai junto com este produto?</label><div><input type="search" data-kt-find placeholder="Nome ou código" autocomplete="off"><button type="button" class="kt-add" data-kt="mine-close">${host.icon('fecha')}Fechar</button></div><div class="kt-hits"></div></div>` : `<button type="button" class="kt-plus" data-kt="mine-open">${host.icon('mais')}Adicionar sugestão</button>`;
-    const showHits = (el) => { const h = el.querySelector('.kt-hits'), i = el.querySelector('[data-kt-find]'); if (!h || !adding) return; if (i.value !== adding.q) i.value = adding.q; h.innerHTML = achados(); paint(h); };
+    const procura = (at, titulo) => `<div class="kt-more"><label>${titulo}</label><div><input type="search" data-kt-find placeholder="Nome ou código" autocomplete="off"><button type="button" class="kt-add" data-kt="mine-close">${host.icon('fecha')}Fechar</button></div><div class="kt-hits"></div></div>`;
+    const maisItem = (at) => adding && adding.at === at ? procura(at, 'Qual item vai junto com este produto?') : `<button type="button" class="kt-plus" data-kt="mine-open">${host.icon('mais')}Adicionar sugestão</button>`;
+    // ⚙️ igual à dos Scripts e do FUP: Adicionar (e ♻️ Excluídos), Editar e Excluir, só para este produto
+    const mexe = (at) => eng && eng.at === at ? eng : null, modo = (at) => (mexe(at) || {}).modo;
+    const barra = (at) => { const e = mexe(at); if (!e) return ''; const m = e.modo, x = (meus[at] || []).filter((i) => i.out), n = e.s.size;
+      const bt = (k, on, t, c = '') => `<button type="button" class="kgm-se-vars-btn ${c}${on ? ' active' : ''}" data-kt="${k}">${t}</button>`;
+      return `<div class="kt-bar"><div class="kgm-se-vars-head kgm-fam-head"><span class="kgm-hint-xs">Sugestões:</span><span class="kgm-se-vars-actions">${bt('g-add', m === 'add' || m === 'lixo', '➕ Adicionar')}${bt('g-edit', m === 'edit', m === 'edit' ? '✕ Cancelar' : '✏️ Editar', 'kgm-fam-btn-ren')}${bt('g-del', m === 'del', m === 'del' ? '✕ Cancelar' : '🗑 Excluir', 'kgm-se-vars-btn-del')}</span></div>
+        ${m === 'add' || m === 'lixo' ? `<div class="kgm-ed-addmenu"><span class="kgm-hint-xs">Adicionar:</span>${bt('mine-open', adding, '📦 Sugestão')}${bt('g-lixo', m === 'lixo', `♻️ Excluídos${x.length ? ` (${x.length})` : ''}`)}</div>` : ''}
+        ${m === 'add' && adding ? maisItem(at) : ''}
+        ${m === 'lixo' ? `<div class="kt-more kt-lixo">${x.length ? x.map((i) => `<div><span><b>${esc(P[i.code] ? P[i.code].t || P[i.code].n : i.name)}</b><small>Cód. ${esc(codeTxt(i.code))}</small></span><button type="button" class="kgm-se-vars-btn" data-kt="g-volta" data-c="${esc(i.code)}">♻️ Trazer de volta</button></div>`).join('') : '<p>Nada excluído neste produto.</p>'}</div>` : ''}
+        ${m === 'del' ? `<div class="kgm-fam-pick-note del"><span>🗑 Marque na lista o que quer excluir deste produto (pode marcar vários).</span><button type="button" class="kgm-se-vars-btn kgm-se-vars-btn-del kgm-del-go" data-kt="g-tira" ${n ? '' : 'disabled'}>🗑 Excluir marcados (${n})</button></div>` : ''}
+        ${m === 'edit' && !e.role ? '<div class="kgm-fam-pick-note">✏️ Clique na lista no item que quer editar.</div>' : ''}</div>`; };
+    // Linhas na hora de excluir (marcar) e de editar (escolher)
+    const mini = (r) => `${pic(r.code)}<span><b>${esc(nameOf(r))}</b><small>Cód. ${esc(codeTxt(r.code))}</small></span>`;
+    const rowX = (r) => `<div class="kt-j kt-jx${eng.s.has(r.role) ? ' sel' : ''}"><label><input type="checkbox" data-kt-out="${esc(r.role)}" ${eng.s.has(r.role) ? 'checked' : ''} aria-label="Excluir ${esc(nameOf(r))}">${mini(r)}</label></div>`;
+    const rowE = (r) => eng.role !== r.role ? `<button type="button" class="kt-j kt-je" data-kt="ed-pick" data-r="${esc(r.role)}">${mini(r)}</button>` : `<div class="kt-j kt-ed"><div class="kt-ed-p">${mini({ ...r, code: eng.code })}<button type="button" class="kgm-se-vars-btn" data-kt="ed-troca">🔄 Trocar</button></div>
+      ${adding ? procura(eng.at, 'Trocar por qual produto?') : ''}
+      <label>Quantidade<input type="number" min="1" max="9999" inputmode="numeric" data-kt-ed="qty"></label><label>Explicação para o cliente<textarea rows="2" maxlength="140" data-kt-ed="why" placeholder="Para que serve (opcional)"></textarea></label>
+      <div class="kt-ed-b">${r.ed ? '<button type="button" class="kgm-se-vars-btn" data-kt="ed-orig">↩️ Voltar ao original</button>' : ''}<button type="button" class="kgm-se-vars-btn" data-kt="ed-no">Cancelar</button><button type="button" class="kgm-se-vars-btn kt-salva" data-kt="ed-ok">💾 Salvar</button></div></div>`;
+    const showHits = (el) => { if (eng) el.querySelectorAll('[data-kt-ed]').forEach((i) => { const v = String(eng[i.dataset.ktEd]); if (i.value !== v) i.value = v; }); const h = el.querySelector('.kt-hits'), i = el.querySelector('[data-kt-find]'); if (!h || !adding) return; if (i.value !== adding.q) i.value = adding.q; h.innerHTML = achados(); paint(h); };
+    function devolve(at, c) { meus[at] = meus[at].filter((x) => !(x.out && x.role && !x.ed && x.code === c)).map((x) => { if (x.out && x.code === c) { const { out, ...y } = x; return y; } return x; }); if (!meus[at].length) delete meus[at]; }
     async function saveMine() { know(); await host.saveMine(meus); await strip(); }
     // Desenha a sugestão em el. at = '' na cotação, ou o código do produto na Busca
     function band(el, res, at, o) {
       const m = mark(at), list = (res = withMine(res, at, quote)).list.filter((r) => !never.has(r.role) && !gone.has(r.role)).map((r) => { const has = m.put.has(r.code) ? inQ(r.code) : 0; return { ...r, has, on: !has && !(m.off[r.role] ?? r.off), qty: m.qty[r.role] || r.qty }; });
       const hidden = res.list.length - list.length, last = lastGone && lastGone.at === at ? lastGone : null, on = list.filter((r) => r.on), done = asked.has(at);
       const sum = brl(on.reduce((a, r) => a + P[r.code].p * r.qty, 0)), first = [...on, ...list.filter((r) => !r.on)].slice(0, 4);
-      const box = !list.length ? (at && !res.list.length && !o.many ? `<div class="kt-strip kt-only">${maisItem(at)}</div>` : '') : o.shut ? `<button type="button" class="kt-shut" data-kt="see"><b>🧩 ${o.title}</b><span>${first.map((r) => pic(r.code)).join('')}${list.length > 4 ? `<u>+${list.length - 4}</u>` : ''}</span><i>▾</i></button>` : `<div class="kt-strip"><button type="button" class="kt-strip-h" data-kt="shut"><b>🧩 ${o.title}</b><small>${on.length} de ${list.length}</small><i>▴</i></button>
+      const gear = at ? `<button type="button" class="kgm-btn-gear${mexe(at) ? ' active' : ''}" data-kt="eng" title="Adicionar, editar ou excluir sugestões deste produto" aria-label="Adicionar, editar ou excluir sugestões deste produto" aria-expanded="${!!mexe(at)}">⚙️</button>` : '';
+      const box = !list.length ? (at && !res.list.length && !o.many ? `<div class="kt-strip${(meus[at] || []).some((x) => x.out) ? `"><div class="kt-h"><button type="button" class="kt-strip-h" disabled><b>🧩 ${o.title}</b></button>${gear}</div>${barra(at)}` : ` kt-only">${maisItem(at)}`}</div>` : '') : o.shut ? `<button type="button" class="kt-shut" data-kt="see"><b>🧩 ${o.title}</b><span>${first.map((r) => pic(r.code)).join('')}${list.length > 4 ? `<u>+${list.length - 4}</u>` : ''}</span><i>▾</i></button>` : `<div class="kt-strip"><div class="kt-h"><button type="button" class="kt-strip-h" data-kt="shut"><b>🧩 ${o.title}</b><small>${on.length} de ${list.length}</small><i>▴</i></button>${gear}</div>${at ? barra(at) : ''}
           ${res.alt ? `<div class="kt-wire" role="group" aria-label="Cabo das câmeras"><span>Cabo:</span>${[['coax', 'Coaxial com BNC'], ['utp', 'Rede com balun']].map(([v, l]) => `<button type="button" data-kt="wire" data-v="${v}" aria-pressed="${wire === v}">${l}</button>`).join('')}</div>` : ''}
-          ${GR.map((l, g) => { const x = list.filter((r) => r.g === g); return x.length ? `<h5>${g === J.GRUPOS.length ? '⭐ Seus itens' : l}</h5>${x.map(row).join('')}` : ''; }).join('')}${at ? maisItem(at) : ''}
-          <div class="kt-end">${on.length ? `<p><span>${on.length} ${on.length === 1 ? 'item para sugerir' : 'itens para sugerir'}</span><b>${sum}</b></p>` : ''}
-          <button type="button" class="kt-ask" data-kt="offer" ${on.length ? '' : 'disabled'}>${host.icon('scripts')}${done ? 'Sugerir de novo' : 'Sugerir ao cliente'}</button></div></div>`;
+          ${GR.map((l, g) => { const x = list.filter((r) => r.g === g); return x.length ? `<h5>${g === J.GRUPOS.length ? '⭐ Seus itens' : l}</h5>${x.map(at && modo(at) === 'del' ? rowX : at && modo(at) === 'edit' ? rowE : row).join('')}` : ''; }).join('')}
+          <div class="kt-end">${at && modo(at) === 'del' ? `<button type="button" class="kt-ask kt-tira" data-kt="g-tira" ${eng.s.size ? '' : 'disabled'}>🗑 Excluir marcados (${eng.s.size})</button></div></div>` : `${on.length ? `<p><span>${on.length} ${on.length === 1 ? 'item para sugerir' : 'itens para sugerir'}</span><b>${sum}</b></p>` : ''}
+          <button type="button" class="kt-ask" data-kt="offer" ${on.length && !(at && modo(at) === 'edit') ? '' : 'disabled'}>${host.icon('scripts')}${done ? 'Sugerir de novo' : 'Sugerir ao cliente'}</button></div></div>`}`;
       const html = `${lastAdd && !at ? `<div class="kt-done"><span>✅ ${esc(lastAdd.text)}</span><button type="button" data-kt="undo">Desfazer</button></div>` : ''}
         ${o.warns.map((w) => `<div class="kt-warn">⚠️ ${esc(w)}</div>`).join('')}
         ${box}
@@ -331,13 +360,31 @@
         case 'undo': undo(); break;
         case 'add': // um por vez. Na Busca o item fica na lista com ✓; na cotação ele sobe para os produtos
           lastGone = null; b.disabled = true; if (at) mark(at).put.add(r.code); host.change([asItem(r)], 1).then(strip); host.toast(`🧾 ${r.label} ${host.where}`); break;
-        case 'mine-open': adding = { at, q: '' }; strip().then(() => el.querySelector('[data-kt-find]')?.focus({ preventScroll: true })); break;
+        case 'eng': eng = mexe(at) ? null : { at, modo: '', s: new Set() }; adding = null; strip(); break;
+        case 'g-add': case 'g-edit': case 'g-del': case 'g-lixo': { const m = { 'g-add': 'add', 'g-edit': 'edit', 'g-del': 'del', 'g-lixo': 'lixo' }[b.dataset.kt]; adding = null;
+          eng = { at, modo: eng.modo === m || (m === 'add' && eng.modo === 'lixo') ? '' : m, s: new Set() }; if (m === 'lixo' && !eng.modo) eng.modo = 'add'; strip(); break; }
+        case 'g-tira': { // vale para sempre neste produto, com qualquer cliente. Vai para ♻️ Excluídos
+          const n = eng.s.size, l = [...(meus[at] || [])];
+          (el._list || []).filter((x) => eng.s.has(x.role)).forEach((x) => { const i = l.findIndex((y) => x.mine ? y.code === x.code && !y.role : y.role === x.role); if (i >= 0) l[i] = { ...l[i], out: 1 }; else l.push({ code: x.code, name: P[x.code].n, price: P[x.code].p, role: x.role, out: 1 }); });
+          meus[at] = l; eng = { at, modo: '', s: new Set() }; host.toast(`🗑 ${n} ${n === 1 ? 'item excluído' : 'itens excluídos'}. Para trazer de volta: ⚙️ Adicionar, Excluídos.`); saveMine(); break; }
+        case 'g-volta': devolve(at, b.dataset.c); host.toast('♻️ Item de volta às sugestões.'); saveMine(); break;
+        case 'ed-pick': adding = null; eng = { ...eng, role, code: r.code, qty: r.qty, why: r.why || '' }; strip().then(() => el.querySelector('.kt-ed')?.scrollIntoView({ block: 'nearest' })); break;
+        case 'ed-troca': adding = adding ? null : { at, q: '' }; strip().then(() => el.querySelector('[data-kt-find]')?.focus({ preventScroll: true })); break;
+        case 'ed-no': adding = null; eng = { at, modo: 'edit', s: new Set() }; strip(); break;
+        case 'ed-orig': meus[at] = meus[at].filter((x) => x.role !== eng.role); if (!meus[at].length) delete meus[at]; delete mark(at).qty[eng.role]; adding = null; eng = { at, modo: '', s: new Set() }; host.toast('↩️ Voltou a sugestão original.'); saveMine(); break;
+        case 'ed-ok': { const x = el._list.find((y) => y.role === eng.role), l = [...(meus[at] || [])], i = l.findIndex((y) => x.mine ? y.code === x.code && !y.role : y.role === x.role), p = P[eng.code] || X[eng.code];
+          const novo = { code: eng.code, name: p.n, price: p.p, qty: int(eng.qty, 1), why: String(eng.why).trim(), ...(x.mine ? {} : { role: x.role, ed: 1 }) }; if (i >= 0) l[i] = novo; else l.push(novo);
+          meus[at] = l; delete mark(at).qty[x.role]; adding = null; eng = { at, modo: '', s: new Set() }; host.toast('✅ Sugestão editada. Vale sempre neste produto.'); saveMine(); break; }
+        case 'mine-open': if (adding) { adding = null; strip(); break; } adding = { at, q: '' }; strip().then(() => el.querySelector('[data-kt-find]')?.focus({ preventScroll: true })); break;
         case 'mine-close': adding = null; strip(); break;
         case 'mine-put': { // vale para sempre neste produto, com qualquer cliente
           const c = b.dataset.c, p = P[c] || X[c], l = meus[at] || [];
+          const troca = eng && eng.at === at && eng.modo === 'edit', fora = l.find((x) => x.out && x.code === c);
+          if (troca && c === eng.code) { adding = null; strip(); break; }
+          if (fora && !troca) { devolve(at, c); adding = null; host.toast('♻️ Item de volta às sugestões.'); saveMine(); break; }
           if ((el._list || []).some((x) => x.code === c) || l.some((x) => x.code === c)) { host.toast('Esse item já está na lista.'); break; }
+          if (troca) { P[c] = p; eng.code = c; eng.why = ''; adding = null; strip(); break; }
           meus[at] = [...l, { code: c, name: p.n, price: p.p }]; adding = null; host.toast('⭐ Item guardado. Vai aparecer sempre neste produto.'); saveMine(); break; }
-        case 'mine-del': { const c = b.dataset.c; (at ? [at] : quote.map((x) => x.code)).forEach((k) => { if (!meus[k]) return; meus[k] = meus[k].filter((x) => x.code !== c); if (!meus[k].length) delete meus[k]; }); host.toast('Item tirado das suas sugestões.'); saveMine(); break; }
         case 'offer': offer(on, el, at); break;
         case 'less': case 'plus': mark(at).qty[role] = int(r.qty + (b.dataset.kt === 'plus' ? 1 : -1), 1); mark(at).off[role] = false; strip(); break;
         case 'wire': wire = b.dataset.v; strip(); break;
@@ -348,8 +395,9 @@
         case 'shut': seen.delete(at); closed.add(at); strip(); break;
       }
     });
-    document.addEventListener('input', (e) => { if (!e.target.matches || !e.target.matches('[data-kt-find]') || !adding) return; adding.q = e.target.value; showHits(e.target.closest('.kt-host')); e.target.closest('.kt-more').scrollIntoView({ block: 'nearest' }); });
+    document.addEventListener('input', (e) => { const c = e.target.dataset && e.target.dataset.ktEd; if (c && eng) { eng[c] = e.target.value; return; } if (!e.target.matches || !e.target.matches('[data-kt-find]') || !adding) return; adding.q = e.target.value; showHits(e.target.closest('.kt-host')); e.target.closest('.kt-more').scrollIntoView({ block: 'nearest' }); });
     document.addEventListener('change', (e) => {
+      const fora = eng && e.target.dataset && e.target.dataset.ktOut; if (fora) { eng.s[e.target.checked ? 'add' : 'delete'](fora); strip(); return; }
       const role = e.target.dataset && e.target.dataset.ktOn; if (!role) return;
       const el = e.target.closest('.kt-host'), m = mark(el._at || ''); m.off[role] = !e.target.checked; strip();
     });
