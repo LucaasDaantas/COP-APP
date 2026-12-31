@@ -1,4 +1,4 @@
-/* COP-Vendas · 📦 Montar kit e 🧩 Vai junto (também usado pelo aplicativo) */
+/* Vendaliado · 📦 Montar kit e 🧩 Vai junto (também usado pelo aplicativo) */
 .kt-open { display: block; width: 100%; box-sizing: border-box; min-height: 38px; margin: 0; border-radius: 8px; border: 1px solid rgba(0, 168, 132, .6); background: rgba(0, 168, 132, .16); color: #7ff0d2; font: 700 13px/1.2 "Segoe UI", -apple-system, sans-serif; cursor: pointer; }
 .kt-open small { font-weight: 500; color: #a9bcc5; font-size: 11.5px; }
 .kt-back { position: fixed; inset: 0; z-index: 2147483647; background: rgba(5, 12, 16, .72); display: flex; align-items: center; justify-content: center; padding: 16px; font: 14px/1.4 "Segoe UI", -apple-system, Roboto, sans-serif; color: #e9edef; }
@@ -81,28 +81,49 @@
 
 /* Aviso com Desfazer, embaixo dos produtos da cotação */
 .kt-host { font: 13px/1.35 "Segoe UI", -apple-system, Roboto, sans-serif; color: #e9edef; display: grid; gap: 6px; }
+.kt-host { grid-template-columns: minmax(0, 1fr); }
 .kt-host:empty { display: none; }
 .kt-done { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: rgba(0, 168, 132, .18); border-radius: 9px; padding: 5px 10px; } .kt-done button { background: none; border: 0; color: #7dd3fc; font-weight: 700; min-height: 32px; }
 
 /* Faixa 🧩 Vai junto e janela 💬 Oferecer ao cliente */
 .kt-host .kt-warn { margin: 0; }
-.kt-strip { background: #17242b; border-radius: 10px; padding: 8px 10px 4px; }
-.kt-strip-h { display: flex; justify-content: space-between; align-items: center; } .kt-strip-h button { background: none; border: 0; color: #34d399; font-weight: 700; min-height: 30px; padding: 0 2px; }
-.kt-s { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px 26px; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid #22313a; }
-.kt-s-i b { color: #7ff0d2; font-size: 12.5px; } .kt-s-i span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .kt-s-i small { display: block; color: #a9bcc5; font-size: 12px; }
-.kt-s-p { font-weight: 700; white-space: nowrap; }
-.kt-plus { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #00a884; color: #04241c !important; font-size: 19px !important; font-weight: 800 !important; line-height: 1; padding: 0; }
-.kt-s .kt-x { min-width: 26px; padding: 0; }
+.kt-strip { background: #17242b; border: 1px solid #2a3942; border-radius: 12px; overflow: hidden; }
+.kt-strip-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 0 12px; background: #1d2e36; border: 0; text-align: left; } .kt-strip-h b { flex: 1; color: #7ff0d2; font-size: 14px; } .kt-strip-h small { font-size: 12px; color: #a9bcc5; } .kt-strip-h i { font-style: normal; color: #a9bcc5; }
+.kt-strip h5 { margin: 0; padding: 11px 12px 3px; font-size: 12.5px; font-weight: 700; color: #fdba74; }
+.kt-wire { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px 0; font-size: 12.5px; color: #a9bcc5; } .kt-wire button { min-height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid #3b4a54; background: none; } .kt-wire button[aria-pressed=true] { background: rgba(0, 168, 132, .2); border-color: #00a884; color: #7ff0d2; font-weight: 700; }
+.kt-f { display: block; flex: none; width: 44px; height: 44px; border-radius: 8px; background: #fff; overflow: hidden; } .kt-f img { display: block; width: 100%; height: 100%; object-fit: contain; padding: 2px; } .kt-f.none { background: #2a3942; } .kt-f.none::after { content: "sem foto"; display: grid; place-items: center; height: 100%; font-size: 10px; line-height: 1.1; text-align: center; color: #a9bcc5; }
+.kt-j { position: relative; padding: 9px 12px; } .kt-j + .kt-j::before { content: ""; position: absolute; top: 0; left: 94px; right: 12px; border-top: 1px solid #263740; }
+.kt-j label { display: grid; grid-template-columns: 18px 44px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; cursor: pointer; } .kt-j input { width: 18px; height: 18px; margin: 13px 0 0; accent-color: #00a884; }
+.kt-j b { display: block; color: #e9edef; font-size: 13px; font-weight: 600; line-height: 1.32; overflow-wrap: anywhere; } .kt-j small { display: block; margin-top: 2px; color: #a9bcc5; font-size: 12px; line-height: 1.35; }
+.kt-j-l { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 7px 0 0 28px; } .kt-j-l strong { margin-left: auto; font-size: 14px; white-space: nowrap; color: #e9edef; } .kt-j em { font-style: normal; font-size: 11.5px; color: #fcd34d; white-space: nowrap; }
+.kt-j-q { flex: none; display: flex; align-items: center; border: 1px solid #3b4a54; border-radius: 8px; overflow: hidden; } .kt-j-q button { width: 28px; height: 26px; padding: 0; border: 0; background: #202c33; } .kt-j-q i { font-style: normal; font-weight: 700; min-width: 26px; text-align: center; font-size: 13px; }
+.kt-j.off label { padding-right: 30px; } .kt-j.off b, .kt-j.off small { color: #8fa3ad; font-weight: 500; } .kt-j.off .kt-f { opacity: .6; } .kt-j .kt-x { position: absolute; right: 6px; top: 12px; }
+.kt-j.mine label { padding-right: 30px; }
+.kt-host .kt-plus { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 24px); height: 36px; margin: 8px 12px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.1); color: #7dd3fc !important; font-size: 12.5px !important; font-weight: 600 !important; } .kt-host .kt-plus:hover { background: rgba(255, 255, 255, 0.18); } .kt-only { border-style: dashed; } .kt-only .kt-plus { width: 100%; margin: 0; border: 0; }
+.kt-more { margin: 8px 12px; padding: 10px; border: 1px solid #3b4a54; border-radius: 10px; background: #111b21; } .kt-more > label { display: block; margin-bottom: 6px; font-size: 12.5px; color: #a9bcc5; } .kt-more > div:nth-child(2) { display: flex; gap: 8px; align-items: center; } .kt-more input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #3b4a54; border-radius: 8px; background: #2a3942; color: #fff; font-size: 14px; } .kt-hits p { margin: 8px 0 0; font-size: 12.5px; color: #a9bcc5; }
+.kt-hit { display: grid; grid-template-columns: 36px minmax(0, 1fr) 24px; gap: 9px; align-items: center; width: 100%; padding: 7px 0; border: 0; border-top: 1px solid #22313a; background: none; text-align: left; } .kt-hit:first-child { border-top: 0; margin-top: 4px; } .kt-hit .kt-f { width: 36px; height: 36px; } .kt-hit b { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.3; } .kt-hit small { font-size: 12px; color: #a9bcc5; } .kt-hit i { font-style: normal; font-size: 18px; font-weight: 700; color: #7ff0d2; text-align: center; }
+.kt-end { padding: 10px 12px 12px; margin-top: 6px; border-top: 1px solid #2a3942; } .kt-end p { display: flex; justify-content: space-between; margin: 0 0 9px; font-size: 13px; color: #a9bcc5; } .kt-end p b { font-size: 16px; color: #e9edef; }
+.kt-host .vd-ic, .kt-of .vd-ic { width: 15px; height: 15px; flex: none; } :is(.kt-ask, .kt-of .kt-go) .vd-ic > :not(.d) { stroke: #fff; }
+.kt-of :is(.kt-go, .kt-seg2 button, .kt-close) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.kt-ask { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 42px; margin: 0; border: 0; border-radius: 9px; background: #00a884; color: #04241c !important; font-weight: 800 !important; }
+.kt-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.1); color: #fff !important; font-size: 12.5px !important; font-weight: 600 !important; white-space: nowrap; } .kt-add:hover { background: rgba(255, 255, 255, 0.18); } #kgm-wa-panel .kt-add .vd-ic { width: 15px; height: 15px; }
+.kt-in { font-size: 12.5px; font-weight: 700; color: #4ade80; white-space: nowrap; } .kt-j-l > span:first-child { font-size: 12.5px; color: #a9bcc5; } .kt-ok { width: 18px; margin-top: 12px; font-style: normal; font-weight: 700; text-align: center; color: #4ade80; } .kt-j.has label { cursor: default; }
+.kt-seg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; } .kt-seg2 button { min-height: 40px; border-radius: 9px; border: 1px solid transparent; background: rgba(255, 255, 255, 0.1); font-weight: 600; } .kt-seg2 button[aria-pressed=true] { background: rgba(0, 168, 132, .2); border-color: #00a884; color: #7ff0d2; font-weight: 700; }
+.kt-of-i { display: block; width: 100%; min-height: 120px; margin-bottom: 12px; border-radius: 10px; background: #fff; } .kt-of-i[hidden] { display: none; }
 .kt-hid { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; color: #a9bcc5; font-size: 12.5px; }
-.kt-strip-h small { font-weight: 500; color: #a9bcc5; margin-left: 4px; }
-.kt-offer { display: block; width: 100%; min-height: 38px; margin: 6px 0 4px; border-radius: 8px; border: 1px solid #3b4a54; background: #202c33; font-weight: 600 !important; }
 .kt-of .kt-box { height: auto; max-height: 94vh; width: 520px; }
-.kt-of-l { padding: 6px 16px; } .kt-of-l label { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; padding: 8px 0; border-bottom: 1px solid #22313a; font-weight: 600; cursor: pointer; } .kt-of-l input { width: 20px; height: 20px; margin: 0; accent-color: #00a884; } .kt-of-l small { display: block; font-weight: 500; color: #a9bcc5; font-size: 12.5px; }
+.kt-of-c { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 8px; } .kt-of .kt-of-c label { display: flex; align-items: center; gap: 7px; min-height: 32px; margin: 0; font-size: 14px; color: #e9edef; cursor: pointer; } .kt-of-c input { width: 18px; height: 18px; margin: 0; accent-color: #00a884; }
 .kt-of-t { padding: 10px 16px 14px; } .kt-of-t label { display: block; font-size: 13px; color: #a9bcc5; margin-bottom: 5px; } .kt-of-t textarea { width: 100%; background: #2a3942; border: 1px solid #3b4a54; border-radius: 10px; color: #fff; font: 14px/1.45 "Segoe UI", -apple-system, sans-serif; padding: 10px; resize: vertical; }
 .kt-of .kt-go { flex: 1; }
 .kt-of-t p { margin: 0 0 8px; font-size: 13.5px; }
 
+/* 🧩 Vai junto na 🔍 Busca, embaixo do produto */
+.kt-busca { margin-top: 8px; }
+.kt-shut { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 5px 10px; border-radius: 10px; border: 1px solid #2a3942; background: #17242b; text-align: left; } .kt-shut b { flex: 1; min-width: 0; color: #7ff0d2; font-size: 12.5px; } .kt-shut span { display: flex; align-items: center; gap: 4px; } .kt-shut .kt-f { width: 30px; height: 30px; border-radius: 6px; } .kt-shut .kt-f.none::after { content: ""; } .kt-shut u { text-decoration: none; font-size: 12px; color: #a9bcc5; } .kt-shut i { font-style: normal; color: #a9bcc5; }
+
 /* Celular: a janela ocupa a tela e os botões crescem */
+@media (max-width: 430px) { .kt-j-l { gap: 6px; } .kt-host .kt-j-q button { width: 34px; } .kt-host .kt-j-q i { min-width: 24px; } .kt-host .kt-add { padding: 0 8px; } }
+@media (max-width: 350px) { .kt-host .kt-j-q button { width: 28px; } .kt-host .kt-add { gap: 3px; padding: 0 6px; font-size: 11.5px !important; } }
 @media (max-width: 700px) {
   .kt-back { padding: 0; align-items: flex-end; }
   .kt-box { width: 100%; height: 96vh; height: 96dvh; border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
@@ -114,6 +135,6 @@
   .kt-foot { flex-wrap: wrap; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); } .kt-foot .kt-sum { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: center; } .kt-foot > button { flex: 1; min-height: 48px; } .kt-foot > .kt-go { flex: 1.7; }
   .kt-name { flex-wrap: wrap; } .kt-name input { flex: 1 1 100%; } .kt-name button { flex: 1; min-height: 46px; }
   .kt-open { min-height: 46px; }
-  .kt-plus { width: 38px; height: 38px; } .kt-s { grid-template-columns: minmax(0, 1fr) auto 38px 30px; } .kt-s .kt-x { min-height: 40px; }
+  .kt-j-q button { width: 40px; height: 36px; } .kt-j-q i { min-width: 32px; } .kt-j b { font-size: 14.5px; } .kt-j small { font-size: 13px; } .kt-wire button { min-height: 38px; } .kt-j-l { margin-left: 0; gap: 8px; } .kt-host .kt-plus { height: 44px; font-size: 14px !important; } .kt-more input { height: 44px; font-size: 16px; } .kt-add { height: 40px; } .kt-ask { min-height: 48px; }
 }
 @media (max-width: 700px) { .kt-of-t textarea { font-size: 16px; } }

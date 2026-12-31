@@ -1,5 +1,5 @@
 /* 📦 Montar kit e 🧩 Vai junto no 🧾 Orçamento do celular. As contas (shared/kits.js) e a tela (shared/kits-ui.js) são as mesmas da extensão.
-   Os kits do vendedor ficam só neste celular (copc_kits), assim como as sugestões que ele não quer mais (copc_kits_never). */
+   Os kits do vendedor ficam só neste celular (copc_kits), assim como as sugestões que ele não quer mais (copc_kits_never) e os itens dele por produto (copc_kits_mine). */
 (() => {
   'use strict';
   const api = window.COP_api, K = window.COPKits;
@@ -37,7 +37,18 @@
   const stamp = () => `${api.currentTier()}|${api.getProducts().length}`;
   new MutationObserver(() => { const now = stamp(); if (now !== last) { last = now; onData(); } onQuote(); }).observe(document.getElementById('kgm-quote-list'), { childList: true });
 
+  // Os mesmos desenhos de shared/brand.js da extensão
+  const TRACOS = {
+    mais: '<rect x="9" y="9" width="46" height="46" rx="11"/><path class="d" stroke="#fb923c" d="M32 23V41M23 32H41"/>',
+    scripts: '<path d="M18 10H46a9 9 0 0 1 9 9V34a9 9 0 0 1-9 9H33L20 55V43H18a9 9 0 0 1-9-9V19a9 9 0 0 1 9-9Z"/><path class="d" stroke="#fb923c" d="M24 26.500H40"/>',
+    camera: '<path d="M16 18H21L25 11H39L43 18H48a8 8 0 0 1 8 8V45a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8V26a8 8 0 0 1 8-8Z"/><circle class="d" stroke="none" fill="#fb923c" cx="32" cy="35" r="7.500"/>',
+    orc: '<rect x="13" y="8" width="38" height="48" rx="9"/><path class="d" stroke="#fb923c" d="M26 25H38M26 39H38"/>',
+    fecha: '<path d="M15 15 49 49M49 15 15 49"/>'
+  };
+  const icon = (n) => `<svg class="vd-ic" viewBox="0 0 64 64" fill="none" stroke="${n === 'fecha' ? 'currentColor' : '#0284c7'}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRACOS[n]}</svg>`;
+
   window.COPKitsUI.start({
+    icon,
     phone: true, products, change,
     toast: (t) => api.toast(t),
     noTable: '📦 Para montar kit, importe a Tabela Intelbras PE em ⚙️ Ajustes.',
@@ -46,11 +57,24 @@
     loadKits: async () => read('copc_kits'),
     saveKits: async (l) => write('copc_kits', l),
     onQuote: (f) => { onQuote = f; },
+    others: async () => api.getProducts().filter((p) => p.cat).map((p) => ({ k: 'b' + p.codigo.slice(4), n: p.resumo, p: (api.b2bOf(p.codigo) || {}).p || 0, f: '' })),
+    loadMine: async () => { const m = read('copc_kits_mine'); return Array.isArray(m) ? {} : m; },
+    saveMine: async (m) => write('copc_kits_mine', m),
     loadNever: async () => read('copc_kits_never'),
     saveNever: async (l) => write('copc_kits_never', l),
+    onSearch: (f) => { new MutationObserver(f).observe(document.getElementById('m-results'), { childList: true }); f(); }, // 🧩 na Busca
     onData: (f) => { onData = f; last = stamp(); },
     clientPrice: async () => (p) => p.p, // já vem em PSD ou PSCF, conforme o orçamento
-    offerLabel: '📋 Copiar mensagem',
+    where: 'no orçamento',
+    addLabel: `${icon('mais')}Orçamento`,
+    inLabel: 'No orçamento',
+    photoLabel: 'Enviar ao cliente',
+    photo: async (code, twin) => api.foto(isB(code) ? 'B2B-' + catId(code) : code) || (twin && api.foto('B2B-' + twin)) || '',
+    offerPhoto: async (blob, text) => {
+      const f = new File([blob], 'sugestao.png', { type: 'image/png' }), r = await api.share({ files: [f], text, preview: [URL.createObjectURL(blob)] });
+      if (r === 'cancel') throw new Error('cancelado');
+    },
+    offerLabel: 'Copiar mensagem',
     offerTo: async () => '',
     offer: async (text) => {
       try { await navigator.clipboard.writeText(text); api.toast('📋 Mensagem copiada. Cole na conversa do cliente.'); } catch (e) { api.toast('Não consegui copiar. Segure o texto e toque em Copiar.', true); throw e; }
